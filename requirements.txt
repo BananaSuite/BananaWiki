@@ -17,7 +17,7 @@ itsdangerous>=2.2,<3
 gunicorn>=26.2,<27
 # Pure-Python WSGI server used by the desktop launcher and on Windows.
 waitress>=3.0.1,<4
-filelock>=3.20.3,<5
+filelock>=4.3.0,<5
 
 # Content
 Markdown>=3.8.1,<4
@@ -38,6 +38,6 @@ urllib3>=2.8,<3
 piper-tts==1.4.2
 
 # Hosting portal: custom-domain DNS checks and Google Drive backups
-dnspython>=2.8,<3
+dnspython>=2.9.2,<3
 google-api-python-client>=2.100,<3
 google-auth>=2.23,<3

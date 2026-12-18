@@ -23,7 +23,7 @@ def _enable_two_step(platform, user_id: str) -> str:  # noqa: F811
     return secret
 
 
-# A sign-in through BananaWiki Hosting no longer stops at the wiki's two-step code (the portal asks for its own;
+# A sign-in through E-PEEL no longer stops at the wiki's two-step code (the portal asks for its own;
 # CHANGELOG, "Sign-in methods"), so no sign-in can be left waiting at that step when the owner changes. What
 # OW1-1 protected remains: once the link that let the old owner in is gone, the platform session ends at the
 # next run of the sign-outs job (every minute), and the wiki's administration is closed to that browser.

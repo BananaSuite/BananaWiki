@@ -132,7 +132,8 @@ def _challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-_CALLBACKS = {"link": "auth.platform_oauth_link_callback", "confirm": "auth.platform_oauth_confirm_callback"}
+_CALLBACKS = {"link": "auth.platform_oauth_link_callback", "confirm": "auth.platform_oauth_confirm_callback",
+              "password": "auth.password_setup_callback"}
 
 
 def redirect_uri(purpose: str) -> str:

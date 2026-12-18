@@ -96,6 +96,7 @@ SECTIONS: list[tuple[str, list[Field]]] = [
         Field("signin_mode", "choice", options=signin_modes.MODES, locked=_signin_mode_locked,
               visible=signin_modes.configured, check=_signin_mode_check, optional=True),
         Field("platform_allow_acting", "flag", visible=signin_modes.configured),
+        Field("platform_removes_passwords", "flag", visible=signin_modes.configured),
         Field("login_app_selector", "flag"),
         Field("session_limit_enabled", "flag"),
         Field("auto_logout_enabled", "flag"),
@@ -206,5 +207,10 @@ def general():
     settings.update(values)
     if changed:
         record("settings.updated", details={"changed": ", ".join(changed)})
+    if {"signin_mode", "platform_removes_passwords"} & set(changed):
+        # Hosting accounts only, with the option on: connected members lose their password now.
+        from ..auth import hosting_passwords
+
+        hosting_passwords.remove_connected()
     auth.flash_t("site_admin.settings.saved", "success")
     return redirect(_tab_url(shown))

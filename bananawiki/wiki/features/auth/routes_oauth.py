@@ -28,7 +28,7 @@ from ... import accounts, auth, settings
 from ...db import db
 from ...i18n import t
 from ..audit.service import record
-from . import invites, reauth, routes_signup, signin, signin_modes, signup, two_step
+from . import hosting_passwords, invites, reauth, routes_signup, signin, signin_modes, signup, two_step
 from . import platform_oauth as oauth
 from .blueprint import SIGN_IN_GATES, bp
 
@@ -71,8 +71,19 @@ def _finish(user: dict[str, Any], next_url: str, account_id: str, acting: dict[s
     """Sign *user* in; *keep* is the portal sign-in's "Keep me signed in" (never while someone acts)."""
     session.pop(oauth.PENDING_KEY, None)
     session.pop(oauth.INVITE_KEY, None)
-    return signin.finish(user, remember=keep and acting is None, next_url=next_url, method="platform_oauth",
-                         platform_account=account_id, acting=acting)
+    prompt = False
+    if acting is None:
+        # While the wiki takes hosting accounts only, a connected member has no password of its own; once it
+        # takes passwords again, a member who lost one is asked to set one (hosting_passwords).
+        if hosting_passwords.remove(user):
+            user = accounts.by_id(user["id"]) or user
+        prompt = hosting_passwords.waiting(user)
+    response = signin.finish(user, remember=keep and acting is None, method="platform_oauth",
+                             next_url=url_for("users.security") + "#password" if prompt else next_url,
+                             platform_account=account_id, acting=acting)
+    if prompt and auth.current_user() is not None:
+        hosting_passwords.prompt_after_sign_in(user)
+    return response
 
 
 # Sign in
@@ -290,6 +301,8 @@ def _merge_code_step(pending: dict[str, Any], local: dict[str, Any]):
                                  existing_username=local["username"])
         session.pop(MERGE_CODE_KEY, None)
         session.pop(oauth.PENDING_KEY, None)
+        if hosting_passwords.remove(local):  # connected now: its password was needed this once
+            local = accounts.by_id(local["id"]) or local
         response = signin.finish_second_step(local, {"remember": bool(pending.get("keep")), "next": pending.get("next") or "",
                                                      "method": "platform_oauth", "default": "/",
                                                      "platform_account": pending["sub"]}, method)
@@ -416,6 +429,7 @@ def platform_oauth_link_callback():
         return _fail(error, METHODS_PAGE)
     record("user.platform_linked", target_type="user", target_id=user["id"],
            details={"username": user["username"], "via": "settings"})
+    hosting_passwords.remove(user)
     auth.flash_t("auth.oauth.linked", "success")
     return _methods_page()
 

@@ -175,7 +175,7 @@ def test_platform_mode_refuses_passwords_everywhere_but_recovery(build):
     client = wiki.test_client()
     refused = password_sign_in(client, bob)
     assert refused.status_code == 403
-    assert "only accepts sign-in with BananaWiki Hosting" in refused.get_data(as_text=True)
+    assert "only accepts sign-in with E-PEEL" in refused.get_data(as_text=True)
     assert not signed_in(client)
     assert client.get("/admin/sign-in").headers["Location"].endswith("/login")
     assert password_sign_in(client, chief, path="/admin/sign-in").status_code == 403
@@ -316,7 +316,7 @@ def test_switching_to_hosting_only_needs_your_own_link(build, portal):
     password_sign_in(client, chief)
     refused = client.post("/admin/settings?section=security", data={"section": "security", "signin_mode": "platform"})
     assert refused.status_code == 400
-    assert "Connect your own account to BananaWiki Hosting first" in refused.get_data(as_text=True)
+    assert "Connect your own account to E-PEEL first" in refused.get_data(as_text=True)
     assert database(wiki).scalar("SELECT signin_mode FROM site_settings") == "both"
     link(wiki, portal, chief, "acct-chief")
     assert client.post("/admin/settings?section=security", data={"section": "security", "signin_mode": "platform"}) \

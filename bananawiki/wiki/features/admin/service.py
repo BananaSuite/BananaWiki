@@ -505,6 +505,11 @@ def reset_password(actor: dict[str, Any], target: dict[str, Any], password: str,
     with db.transaction():
         actor, target = _current_accounts(actor, target)
         _require_other(actor, target, "admin.password.error.use_settings")
+        from ..auth import hosting_passwords
+
+        closed = hosting_passwords.refusal(target)
+        if closed:  # only hosting accounts sign in: members have no password here
+            raise AccountError(closed)
         if keep_original and not target.get("original_password_backup"):
             db.execute("UPDATE users SET original_password_backup = ? WHERE id = ?",
                        (target["password"], target["id"]))

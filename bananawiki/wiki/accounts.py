@@ -222,7 +222,7 @@ def set_password(user_id: str, new_password: str, *, keep_session_id: str | None
         ) != expected_password_hash:
             raise AccountError("auth.error.current_password_wrong")
         db.execute(
-            "UPDATE users SET password = ?, force_password_change = ?, password_set = 1"
+            "UPDATE users SET password = ?, force_password_change = ?, password_set = 1, password_prompt = 0"
             + ("" if keep_backup else ", original_password_backup = NULL") + " WHERE id = ?",
             (hashed, 1 if require_change else 0, user_id),
         )

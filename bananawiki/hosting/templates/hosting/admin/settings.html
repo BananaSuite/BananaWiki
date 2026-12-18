@@ -169,7 +169,7 @@
 <section class="settings-group" aria-labelledby="settings-integrations">
 <h2 class="settings-group__title" id="settings-integrations">{{ t('hosting.settings.group.integrations') }}</h2>
 {#- Apps need platform sign-in, and the limit applies only while accounts may register them. -#}
-{% call section('save_oauth', t('hosting.settings.oauth')) %}{{ ui.check('platform_oauth_enabled', t('hosting.settings.oauth_enabled'), s.platform_oauth_enabled) }}
+{% call section('save_oauth', t('hosting.settings.oauth'), hint=t('hosting.settings.oauth_about', long=signin_long_name()) if signin_long_name() else t('hosting.settings.oauth_about_plain')) %}{{ ui.check('platform_oauth_enabled', t('hosting.settings.oauth_enabled'), s.platform_oauth_enabled) }}
 <div class="sub-option">{{ ui.check('oauth_apps_enabled', t('hosting.settings.oauth_apps_enabled'), s.oauth_apps_enabled, hint=t('hosting.settings.oauth_apps_enabled_hint')) }}
 <div class="sub-option">{{ ui.field('oauth_apps_per_account', t('hosting.settings.oauth_apps_per_account'), value=s.oauth_apps_per_account, type='number', attrs={'min': 0, 'max': 100, 'class': 'hosting-num hosting-num--sm'}, hint=t('hosting.settings.oauth_apps_per_account_hint')) }}</div></div>{% endcall %}
 {% call section('save_api', t('hosting.settings.api')) %}{{ ui.check('api_enabled', t('hosting.settings.api_enabled'), s.api_enabled) }}{% endcall %}

@@ -26,6 +26,8 @@
   {% endif %}
   {% if signin_recovery_url %}
   <p class="hint">{{ t('site_admin.settings.signin_mode.recovery', url=signin_recovery_url) }}</p>
+  {#- What E-PEEL is and whose accounts it uses; a renamed portal's sign-in has no such name to explain. -#}
+  {% if signin_long_name() %}<p class="hint">{{ t('site_admin.settings.signin_mode.about', long=signin_long_name()) }}</p>{% endif %}
   {% endif %}
   {% if section == 'content' %}
   <p class="hint">{{ t('site_admin.settings.features_hint') }} <a href="{{ url_for('plugin_manager.index') }}">{{ t('site_admin.settings.features_link') }}</a></p>

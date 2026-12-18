@@ -69,7 +69,7 @@ fieldset[data-feature-list]:disabled { opacity: .7; }
 /* "Recommended" ignores the feature list: it is shown only for "Choose the features". */
 form[data-onboarding]:has(input[name="mode"][value="easy"]:checked) [data-feature-list] { display: none; }
 
-/* The first sign-in with BananaWiki Hosting: the new account's form, then a button that opens the form
+/* The first sign-in with E-PEEL: the new account's form, then a button that opens the form
    connecting an account that already exists here. */
 .connect-card .btn[type="submit"], .connect-existing > summary { width: 100%; justify-content: center; }
 .connect-existing > summary { list-style: none; }

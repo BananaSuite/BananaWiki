@@ -1,0 +1,4 @@
+{#- E-PEEL: what signing in to a wiki or an app through the platform is called (core/epeel.py). The pages of that
+    flow show the name with what it stands for underneath, in English in every language. A renamed platform has no
+    such name: its own is already in the top bar. -#}
+{% if signin_long_name() %}<p class="signin-brand"><strong class="signin-brand__name">{{ signin_name() }}</strong> <span class="signin-brand__long" lang="en">{{ signin_long_name() }}</span></p>{% endif %}

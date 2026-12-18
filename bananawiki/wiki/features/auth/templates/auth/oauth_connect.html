@@ -2,7 +2,7 @@
 {% block head %}<link rel="stylesheet" href="{{ asset_url('auth.css', blueprint='auth') }}">{% endblock %}
 {% block title %}{{ t('auth.connect.title') }}{% endblock %}
 {% block content %}
-{#- The first sign-in with BananaWiki Hosting: the new account's form, then a button that opens the form
+{#- The first sign-in with E-PEEL: the new account's form, then a button that opens the form
     connecting an account that already exists here (open when that is the likely case). A refused form comes
     back with what was typed (passwords excepted) and its message next to it. -#}
 {%- set existing_open = existing_error or same_name_free or not signup_available %}

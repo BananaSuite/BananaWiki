@@ -46,7 +46,8 @@ as a hosting platform that gives each customer their own wiki.
   Docker Compose, and a desktop launcher for Windows, macOS and Linux.
 * **Hosting platform**: sign-up, a separate wiki in its own container for each
   customer, custom domains, collaborators, quotas and expiry, platform
-  sign-in, its own API and Google Drive backups. New wikis get an HTTPS
+  sign-in (E-PEEL, its optional OAuth 2.0 authentication service), its own API
+  and Google Drive backups. New wikis get an HTTPS
   certificate right away, including behind Cloudflare, and stopped wikis are
   restarted automatically.
 

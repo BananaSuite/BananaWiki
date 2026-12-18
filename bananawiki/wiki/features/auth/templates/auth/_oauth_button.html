@@ -1,1 +1,3 @@
 <p class="btn-row auth-platform"><a class="btn btn--block{% if primary %} btn--primary{% endif %}" href="{{ url_for('auth.platform_oauth_login', next=next_url or None) }}">{{ t('auth.oauth.sign_in') }}</a></p>
+{#- Under "Sign in with E-PEEL": what the name stands for, in English in every language. A renamed portal has none. -#}
+{% if signin_long_name() %}<p class="auth-platform__long small muted" lang="en">{{ signin_long_name() }}</p>{% endif %}

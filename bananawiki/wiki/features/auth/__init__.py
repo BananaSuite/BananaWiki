@@ -3,6 +3,7 @@ onboarding and the tour."""
 
 from ...registry import Feature, Job
 from . import (  # noqa: F401 - the route modules register views
+    hosting_passwords,
     jobs,
     onboarding,
     platform_oauth,
@@ -10,6 +11,7 @@ from . import (  # noqa: F401 - the route modules register views
     routes,
     routes_oauth,
     routes_onboarding,
+    routes_password_setup,
     routes_recovery,
     routes_signup,
     routes_two_step,

@@ -4,7 +4,21 @@
 
 ### Upgrading
 
-* Wiki databases move to schema 27 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, people's own permissions and requests for edit access, then the authors of edits by deleted accounts) and the hosting portal's database to schema 19; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+* Wiki databases move to schema 28 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, people's own permissions and requests for edit access, the authors of edits by deleted accounts, then passwords on wikis that take hosting accounts only) and the hosting portal's database to schema 19; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+
+### E-PEEL
+
+* Signing in to a wiki or an app through the hosting portal now has a name: **E-PEEL**, short for Electronic Pass for Entry, Enrolment and Login. It is the authentication service behind the portal's OAuth 2.0 sign-in. It is optional, and it has no accounts of its own: it works with the hosting platform's accounts, passwords, two-step codes and database.
+* The name appears only in that flow. A wiki's button reads **Sign in with E-PEEL**, with the long name underneath. The portal's sign-in, sign-up and permission pages show **E-PEEL** and the long name above their heading when a wiki or an app sent the person there, with a line saying whose account it uses. Messages about such sign-ins say E-PEEL (**Confirm with E-PEEL**, "Sign-in with E-PEEL was cancelled."), and **Settings → Security → Sign-in methods** lists it under that name.
+* The portal keeps its name, BananaWiki Hosting (`HOSTING_SERVICE_NAME`), and so do its accounts ("your BananaWiki Hosting account"). A portal with a name of its own shows that name in the flow, as before, and no "E-PEEL".
+* The portal's **Admin → Settings → Wiki sign-in with platform accounts** and a wiki's **Admin → Site settings → Security** say what E-PEEL is and whose accounts it uses.
+
+### No passwords on a wiki that takes hosting accounts only
+
+* **Fixed: a member could set a password on a wiki that only takes E-PEEL sign-ins.** In that mode members now have no password of their own: **Settings → Security** shows no password form, and an administrator or the API cannot give them one.
+* **Passwords are removed** from members connected to the portal: when an administrator switches the wiki to hosting accounts only, and otherwise at the member's next sign-in. An account that is not connected yet keeps its password until it connects (connecting asks for it once). Administrators keep theirs: `/login/recovery` is their way in when the portal cannot be reached. API tokens and remembered devices keep working.
+* **When the wiki takes passwords again**, those members are asked to set one at their next sign-in. With both ways open, signing in with E-PEEL opens **Settings → Security** with a note, once. With wiki accounts only, the sign-in page shows **No password yet? Set one with E-PEEL**: the person proves at the portal that the account is theirs and chooses a password. Before, such members were locked out until an administrator gave them a password.
+* **Changeable**: **Admin → Site settings → Security → No passwords while only hosting accounts sign in**, on by default. Off keeps passwords and lets members set one, as before.
 
 ### One interface for the suite
 
@@ -13,7 +27,7 @@
 * **The account menu** starts with the account itself (a link to the profile); Appearance stays a tab of Settings and Administration a section of the top bar, so neither is listed twice.
 * **Page actions** is one flat list in groups: Export (PDF, Markdown) is a group of it instead of a menu inside the menu, and History is listed only when the line under the title, which links it, is missing.
 * Fewer duplicates: no "Back to the wiki" in the administration menu (the top bar leads back), no "New category" in the sidebar (on **All pages**, next to the tree), no **Groups** button on Messages, no **Settings** button on one's own profile, no **View profile** on Settings.
-* The sign-in page matches BananaChat's: full-width buttons, "or" between the password form and BananaWiki Hosting, "No account yet?" under the card.
+* The sign-in page matches BananaChat's: full-width buttons, "or" between the password form and E-PEEL, "No account yet?" under the card.
 * **One message at a time on the sign-in pages** of the wikis, the portal and BananaChat, at the top of the card and in the same words: what just happened ("Incorrect username or password.", "You are signed out.", a sign-out after inactivity), else why the page asks ("Sign in to continue."), never both. The portal now says so after signing out too.
 * `/` focuses the page search, as it focuses the chat search in BananaChat.
 * **Page history in BM mode**: the History link no longer disappears for wikis in BM mode. Its simplification (`pages.simple_reading`, "Simpler page view"), which hid only that link and could not be switched off since every simplification applies together, is retired.
@@ -30,12 +44,12 @@
 * **Keep them, unlinked** (the default) or **Delete them too**. Kept accounts lose their link within a minute and stay as ordinary accounts. Deleted ones go within a minute, except a wiki's or an app's last administrator and a BananaGit user who owns repositories, packages or belongs to an organization, which stay, unlinked. The sign-out event says which (`deleted` or the new `deleted_everywhere`); older wikis and apps only end the sessions. A scheduled deletion remembers the choice (portal schema 19), the bulk action has a box for it and `bananawiki hosting-admin account delete --linked delete` does it from the server. See [Deleting an account](docs/hosting.md#deleting-an-account).
 * **Edits by a deleted account stay, credited to a deleted account**: a page's "Last edited by", its history and the administration dashboard show *Deleted account* instead of making them look like the wiki's own automatic edits (wiki schema 27). This holds for every deletion of a wiki account, not only those from the portal.
 
-### Sign-in with BananaWiki Hosting (BananaSuite sign-in round 3)
+### Sign-in with E-PEEL (BananaSuite sign-in round 3)
 
 * **Fresh sign-in on request** (portal): `/oauth/authorize` takes `prompt=login` and `max_age`; the token response and userinfo carry `auth_time` and `amr` (also listed in the OAuth metadata).
-* **Confirm with BananaWiki Hosting** (wiki): every form that asks for the password before a change offers a fresh portal sign-in instead to connected accounts; it stands for the password for ten minutes. Accounts made through the portal have no password of their own (`users.password_set`) and see only this option until they set one.
-* **Sign-in methods** (wiki): one section under **Settings → Security** for BananaWiki Hosting (connect, disconnect), the password (set or change), two-step codes and the email address. The first sign-in page keeps what was typed (its layout: see below).
-* A sign-in through BananaWiki Hosting no longer asks for the wiki's two-step code; password sign-ins still do.
+* **Confirm with E-PEEL** (wiki): every form that asks for the password before a change offers a fresh portal sign-in instead to connected accounts; it stands for the password for ten minutes. Accounts made through the portal have no password of their own (`users.password_set`) and see only this option until they set one.
+* **Sign-in methods** (wiki): one section under **Settings → Security** for E-PEEL (connect, disconnect), the password (set or change), two-step codes and the email address. The first sign-in page keeps what was typed (its layout: see below).
+* A sign-in through E-PEEL no longer asks for the wiki's two-step code; password sign-ins still do.
 * **Acting as an account** (portal): needs the administrator's password or two-step code, ends by itself after `admin_act_minutes` (30), can email the account (`admin_act_notify`), never targets administrators, and is in the moderation log from start to end. With `admin_app_signin` (off) acting administrators also sign in to wikis and apps as the account (`act`, `act_expires_at`); wikis show a banner, end the session with the acting, name the administrator in the audit log and refuse changes to the password, two-step codes, email, sign-in methods, API keys and deleting the account (**Allow hosting administrators to sign in as users**, on, lets a wiki refuse).
 * **Sign-up from a wiki or an app**: `/oauth/authorize` takes `prompt=create` and opens the portal's sign-up form (all its rules), naming the wiki or app, then continues; pages for confirming the address or waiting for approval link back to it. The OAuth metadata lists `create` while sign-up is not closed and says `signup` (`open`, `invite`, `closed`). A wiki that takes hosting accounts only starts it at `/platform-oauth/login?create=1` and creates the wiki account at once on the way back, under the wiki's sign-up policy (no page links to it: see below). The portal sign-in page hides its sign-up link while sign-up is closed.
 * **Account lookup** (portal API): scope `accounts:lookup` for administrators' tokens, `GET/POST /api/v1/admin/accounts/lookup`.
@@ -44,8 +58,8 @@
 
 ### Simpler first sign-in, acting without a reason
 
-* **First sign-in with BananaWiki Hosting** (wiki): one page. The form that creates the account comes first (name suggested, invite code asked unless the wiki has open sign-up); the button **I already have an account here** opens the form that connects an existing account. It is open from the start when an unconnected account has the hosting account's name.
-* The sign-in page of a wiki that offers BananaWiki Hosting has no "No account yet? Create an account": the first sign-in creates the account. Wikis with their own accounts only keep the link. `/platform-oauth/login?create=1` still works; the wiki no longer asks the portal whether it takes new accounts.
+* **First sign-in with E-PEEL** (wiki): one page. The form that creates the account comes first (name suggested, invite code asked unless the wiki has open sign-up); the button **I already have an account here** opens the form that connects an existing account. It is open from the start when an unconnected account has the hosting account's name.
+* The sign-in page of a wiki that offers E-PEEL has no "No account yet? Create an account": the first sign-in creates the account. Wikis with their own accounts only keep the link. `/platform-oauth/login?create=1` still works; the wiki no longer asks the portal whether it takes new accounts.
 * **Acting as an account** (portal) no longer asks for a reason; the administrator's password or two-step code is still needed and every start and end stays in the moderation log.
 * Acting administrators can sign in to the account's wikis and apps: `admin_app_signin` is on (portal schema 17 switches it on; it started off, which answered 403 to every such sign-in). It can be switched off under **Settings → Acting as an account**.
 
@@ -131,7 +145,7 @@
 
 ### Consistency with BananaChat and BananaGit
 
-* **"Sign in with BananaWiki Hosting"**: the sign-in button and the messages about portal sign-in name the portal as BananaChat and BananaGit do, instead of "the hosting portal". A portal renamed with `HOSTING_SERVICE_NAME` passes its name to its wikis (`BW_PLATFORM_SERVICE_NAME`), so they use that name; a wiki shows it after its next restart.
+* **"Sign in with E-PEEL"**: the sign-in button and the messages about portal sign-in call it E-PEEL, as BananaChat and BananaGit do, instead of "the hosting portal". A portal renamed with `HOSTING_SERVICE_NAME` passes its name to its wikis (`BW_PLATFORM_SERVICE_NAME`), and they use that name instead of E-PEEL; a wiki shows it after its next restart.
 * `bananawiki signin-mode hosting` and `bananawiki hosting-admin instance signin-mode WIKI hosting` take `hosting`, the name BananaChat and BananaGit use, for hosting accounts only (stored as `platform`, which still works).
 * **Copy** on every code block of a page, as on answers in BananaChat (on hover and keyboard focus; always on touch screens; not printed).
 * "Listen to this page" is a small label again: the rule for headings in cards had made it 15px.
@@ -139,10 +153,14 @@
 * The licence is named the same way everywhere: "AGPL-3.0" in the wikis' footer, as in BananaChat, and "Source code (AGPL-3.0)" on the portal.
 * The documentation calls the sign-in box by its label, **Stay signed in**.
 
+### Dependencies
+
+* The locked dependencies with published advisories move to fixed releases: filelock 4.2.1 to 4.6.2 (30 advisories, fixed by 4.3.0), dnspython 2.9.0 to 2.9.2 and opentelemetry-api 1.45.1 to 1.45.3. `pip-audit` reports nothing for the three lock files again. The minimum versions follow: filelock 4.3.0, dnspython 2.9.2.
+
 ### Checks
 
 * New `scripts/check_browser.py` and a CI job: a temporary wiki and portal opened in Chromium on a desktop and a phone, every section of their menus, failing on JavaScript errors, Content-Security-Policy violations, server errors, pages wider than a phone, enlarged labels, code blocks without a working Copy button, a theme switch that does not switch and a banana touching the name. See [CONTRIBUTING](CONTRIBUTING.md#browser-check).
-* `.env.example` lists `BW_IDLE_MINUTES` and `HOSTING_IDLE_MINUTES` (the test that compares it with the configuration reference failed), the two templates no page used any more (editor access, canvas settings) are removed (the test for texts named by templates failed on them), and the import order ruff asked for is fixed. Five tests follow this release's own changes: the 1.4 upgrade test boots with `BW_IDLE_MINUTES=0` (its old session would be signed out for inactivity, as UPGRADING.md says), the custom domain and canvas tests look for the current wording, and the OW1-1 security tests check what remains to protect now that a BananaWiki Hosting sign-in skips the wiki's two-step code: the old owner's platform session ends at the next sign-outs run after a change of owner. Lint and the test suite pass.
+* `.env.example` lists `BW_IDLE_MINUTES` and `HOSTING_IDLE_MINUTES` (the test that compares it with the configuration reference failed), the two templates no page used any more (editor access, canvas settings) are removed (the test for texts named by templates failed on them), and the import order ruff asked for is fixed. Five tests follow this release's own changes: the 1.4 upgrade test boots with `BW_IDLE_MINUTES=0` (its old session would be signed out for inactivity, as UPGRADING.md says), the custom domain and canvas tests look for the current wording, and the OW1-1 security tests check what remains to protect now that an E-PEEL sign-in skips the wiki's two-step code: the old owner's platform session ends at the next sign-outs run after a change of owner. Lint and the test suite pass.
 
 ## 1.8.0 — 2026-11-09
 

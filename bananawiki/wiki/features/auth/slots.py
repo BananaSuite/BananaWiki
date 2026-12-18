@@ -21,8 +21,8 @@ def login_below_form(next_url: str = "") -> str:
 
 
 def account_settings_sections() -> str:
-    """``account.settings_sections`` (Settings → Security): the one "Sign-in methods" section (BananaWiki
-    Hosting, the password, two-step codes, the email address)."""
+    """``account.settings_sections`` (Settings → Security): the one "Sign-in methods" section (E-PEEL,
+    the password, two-step codes, the email address)."""
     from ...registry import is_enabled
     from . import platform_oauth, reauth
     from .routes_oauth import disconnect_refusal

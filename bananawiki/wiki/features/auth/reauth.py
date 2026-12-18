@@ -3,7 +3,7 @@
 Wherever the wiki asks for the account's password before a change (the
 password itself, two-step verification, the email address, the username,
 deleting the account, merges, the owner role, plugins, site export and
-import), a linked account may choose **Confirm with BananaWiki Hosting**:
+import), a linked account may choose **Confirm with E-PEEL**:
 the portal is asked for a fresh sign-in (``prompt=login``, ``max_age=0``),
 with a state bound to this session, the account and the page to return to.
 The answer counts only for the portal account linked here, only when it

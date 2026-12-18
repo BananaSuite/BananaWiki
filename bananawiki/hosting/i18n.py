@@ -5,7 +5,9 @@ key 1.4 used, so the choice survives the upgrade), then ``Accept-Language``
 (a bare ``*`` gets English), then English.
 
 Every string may name the platform with ``{service}``: ``t()`` fills it with
-``HOSTING_SERVICE_NAME`` unless the caller passes its own value.
+``HOSTING_SERVICE_NAME`` unless the caller passes its own value. Strings about
+signing in to a wiki or an app through the platform say ``{signin}`` instead:
+E-PEEL, or a renamed platform's own name (:mod:`bananawiki.core.epeel`).
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from typing import Any
 
 from flask import current_app, g, has_request_context, request, session
 
+from ..core import epeel
 from ..core.i18n import FALLBACK, Catalog
 
 LANGUAGES = {"de": "Deutsch", "en": "English", "it": "Italiano"}
@@ -42,8 +45,22 @@ def service_name() -> str:
     return current_app.config["HOSTING"].service_name
 
 
+def signin_name() -> str:
+    """What signing in to a wiki or an app through the platform is called: E-PEEL, or a renamed platform's name."""
+    return epeel.signin_name(service_name())
+
+
+def signin_long_name() -> str:
+    """The line under "E-PEEL" (never translated); empty for a renamed platform."""
+    return epeel.signin_long_name(service_name())
+
+
+def _names() -> dict[str, str]:
+    return {"service": service_name(), "signin": signin_name()}
+
+
 def t(key: str, default: str | None = None, /, **values: Any) -> str:
-    return catalog().translate(current_language(), key, default, **{"service": service_name(), **values})
+    return catalog().translate(current_language(), key, default, **{**_names(), **values})
 
 
 def tn(key: str, count: Any, /, **values: Any) -> str:
@@ -62,8 +79,7 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
 
 
 def t_lang(lang: str, key: str, default: str | None = None, /, **values: Any) -> str:
-    return catalog().translate(lang if lang in LANGUAGES else FALLBACK, key, default,
-                               **{"service": service_name(), **values})
+    return catalog().translate(lang if lang in LANGUAGES else FALLBACK, key, default, **{**_names(), **values})
 
 
 def js_strings() -> dict[str, str]:

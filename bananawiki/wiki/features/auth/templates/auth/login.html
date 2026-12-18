@@ -13,7 +13,7 @@
     {% include "auth/_login_form.html" %}
   {% endwith %}
   {% endif %}
-  {#- The same card as BananaChat's sign-in: the form, "or", then the BananaWiki Hosting button. -#}
+  {#- The same card as BananaChat's sign-in: the form, "or", then the E-PEEL button. -#}
   {% set platform = slot('auth.login.below_form', next_url=next_url) %}
   {% if password_sign_in and platform|trim %}<p class="auth-or">{{ t('auth.login.or') }}</p>{% endif %}
   {{ platform }}
@@ -21,6 +21,9 @@
   <p class="small muted">{{ t('auth.signin_mode.platform_only_notice') }}</p>
   {% endif %}
 </div>
+{% if password_setup %}
+<p class="auth-below">{{ t('auth.password.setup.link_intro') }} <a href="{{ url_for('auth.password_setup') }}" rel="nofollow">{{ t('auth.password.setup.link') }}</a></p>
+{% endif %}
 {% if password_sign_in and signup_available %}
 <p class="auth-below">{{ t('auth.login.no_account') }} <a href="{{ url_for('auth.signup') }}">{{ t('auth.signup.link') }}</a></p>
 {% endif %}

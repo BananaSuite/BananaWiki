@@ -28,7 +28,7 @@ from ...permissions import ADMIN_ROLES
 from ...registry import emit
 from ...templating import nav_items
 from ..audit.service import record
-from . import signin, signin_modes, signup
+from . import hosting_passwords, signin, signin_modes, signup
 from .blueprint import ALL_GATES, SIGN_IN_GATES, bp
 
 # Guesses at the setup token per client network, shared by all workers. The
@@ -128,7 +128,9 @@ def _login_context() -> dict[str, Any]:
     password = signin_modes.password_allowed()
     # With the portal's sign-in on the page there is no "Create an account": the first sign-in creates it.
     return {"password_sign_in": password,
-            "signup_available": password and not signin_modes.platform_allowed() and signup.signup_available()}
+            "signup_available": password and not signin_modes.platform_allowed() and signup.signup_available(),
+            # Accounts whose password was removed while the wiki took hosting accounts only choose one here.
+            "password_setup": password and hosting_passwords.setup_offered()}
 
 
 def _password_closed():

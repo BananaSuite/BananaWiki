@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from filelock import FileLock
 
+from ..core import epeel
 from ..core.env import ConfigError, Env
 from ..core.mail import MailSettings, settings_from_env
 
@@ -122,7 +123,8 @@ class Config:
     # How members sign in, chosen by the host (BW_PLATFORM_SIGNIN_MODE); "" lets the wiki decide.
     platform_signin_mode: str = ""
     # What the hosting portal is called ({portal} in the interface; BW_PLATFORM_SERVICE_NAME, set by the portal).
-    platform_service_name: str = "BananaWiki Hosting"
+    # Signing in through it is called E-PEEL ({signin}) unless the portal was renamed (core/epeel.py).
+    platform_service_name: str = epeel.PORTAL_NAME
     # Database tuning
     db_busy_timeout_ms: int = 5000
     db_cache_kib: int = 4096
@@ -247,7 +249,7 @@ def _platform_signin_mode(env: Env) -> str:
     return value
 
 
-PLATFORM_SERVICE_NAME = "BananaWiki Hosting"
+PLATFORM_SERVICE_NAME = epeel.PORTAL_NAME
 PLATFORM_SERVICE_NAME_MAX_LENGTH = 60
 
 

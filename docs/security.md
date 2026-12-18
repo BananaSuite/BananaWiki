@@ -196,9 +196,29 @@ With hosting accounts only:
   or when the portal already knows a link that 1.4 made. An account linked to
   another hosting account cannot be connected. This is how existing members
   move to hosting accounts, and it keeps working in this mode.
-* Passwords are still used to confirm changes in the settings, to connect
-  an account and at the recovery page. API tokens and the userbot key are
-  not affected.
+* **Members have no password** (**Admin → Site settings → Security → No
+  passwords while only hosting accounts sign in**, on by default). A member
+  cannot set one: the settings show no password form, and an administrator
+  or the API cannot give them one. A member connected to the portal loses
+  the one it had: when the mode is switched on, and otherwise at its next
+  sign-in (the hash is replaced by that of a random value nobody knows, and
+  the audit log says so). An account that is not connected yet keeps its
+  password until it connects, which asks for it once. Members confirm
+  changes in the settings with **Confirm with E-PEEL**. Administrators keep
+  their password, for the recovery page. API tokens, device cookies and the
+  userbot key are not affected. With the option off, passwords stay and can
+  be set as before.
+* **When the wiki takes passwords again**, the members whose password was
+  removed are asked to set one at their next sign-in. With both ways open,
+  the sign-in with E-PEEL opens **Settings → Security** with a note, once.
+  With wiki accounts only, the sign-in page links to `/login/password` while
+  such accounts exist: the person signs in at the portal once more, and only
+  a wiki account connected to that portal account (and still confirmed by
+  the portal) that has no password gets the form. Every other answer is
+  refused in the same words, a hosting administrator acting as someone is
+  refused, nobody is signed in by these pages, attempts are limited per
+  client network, and the new password is written to the audit log. The
+  password sign-in that follows asks for the two-step code as usual.
 * **Lock-out guard:** an administrator can only choose this mode once their
   own account is linked to a hosting account.
 * **Recovery:** administrators (the `admin` and `owner` roles) can still sign
@@ -217,13 +237,13 @@ With hosting accounts only:
   the portal is asked to drop it after the merge), so its hosting account can
   connect another account on its next sign-in.
 
-### Confirming with BananaWiki Hosting and acting administrators
+### Confirming with E-PEEL and acting administrators
 
 * **Instead of the password.** Every form that asks for the account's own
   password before a change (the password, two-step verification, the user
   name, the owner role, deleting the account, merges, plugins, the site
   export and import, connecting and disconnecting the portal) also offers
-  **Confirm with BananaWiki Hosting** to a connected account. The wiki asks
+  **Confirm with E-PEEL** to a connected account. The wiki asks
   the portal for a fresh sign-in (`prompt=login`, `max_age=0`) with a state
   bound to this session, the account and the page; it accepts only the
   linked portal account, only an `auth_time` from after the confirmation
@@ -333,7 +353,7 @@ Chromium-based browsers also apply `form-action` to the redirect that follows
 a form submission. Two pages answer their form with a redirect to another
 site, so their own response adds that origin (never a path) to `form-action`:
 the wiki's **Settings → Security** (Connect) and every page offering
-**Confirm with BananaWiki Hosting** add the portal's (from
+**Confirm with E-PEEL** add the portal's (from
 `BW_PLATFORM_OAUTH_AUTHORIZE_URL`), and the portal's OAuth consent page adds
 the wiki's, taken from a redirect URI already checked against the wiki's
 address and verified domain. Every other page keeps `form-action 'self'`.

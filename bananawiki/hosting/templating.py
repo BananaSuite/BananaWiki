@@ -428,7 +428,8 @@ def install(app: Flask) -> None:
     def _globals() -> dict[str, Any]:
         cfg = current_app.config["HOSTING"]
         return {
-            "t": i18n.t, "tn": i18n.tn, "lang": i18n.current_language(), "languages": i18n.LANGUAGES,
+            "t": i18n.t, "tn": i18n.tn, "signin_name": i18n.signin_name, "signin_long_name": i18n.signin_long_name,
+            "lang": i18n.current_language(), "languages": i18n.LANGUAGES,
             "csrf_token": web.csrf_token, "csp_nonce": web.csp_nonce, "asset_url": asset_url,
             "idle_seconds": auth.idle_seconds,
             "current_account": auth.current_account(), "real_account": auth.real_account(),

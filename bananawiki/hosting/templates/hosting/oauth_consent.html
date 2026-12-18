@@ -3,6 +3,7 @@
 {% block title %}{{ t('hosting.apps.consent.title', app=app.name) if app else t('hosting.oauth.title') }}{% endblock %}
 {% block content %}
 <div class="card card--narrow">
+  {% include "hosting/_signin_brand.html" %}
   {% if app %}
   <h1>{{ t('hosting.apps.consent.title', app=app.name) }}</h1>
   <p>{{ tm('hosting.apps.consent.body', app=strong(app.name), username=strong(current_account.username)) }}</p>
@@ -19,6 +20,7 @@
   <p class="small muted">{{ t('hosting.oauth.shared') }}</p>
   {% if not remembered %}<p class="small muted">{{ t('hosting.oauth.remembered') }}</p>{% endif %}
   {% endif %}
+  {% if signin_long_name() %}<p class="small muted">{{ t('hosting.oauth.about') }}</p>{% endif %}
   {% if acting %}<div class="alert alert--warning" role="status"><div class="alert__body">{{ t('hosting.oauth.acting', username=current_account.username, admin=real_account.username) }}</div></div>{% endif %}
   {# Asked on every sign-in, so nobody is signed in to a wiki or an app without seeing which account it gets. #}
   <form method="post">{{ ui.csrf() }}

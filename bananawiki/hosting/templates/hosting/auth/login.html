@@ -3,6 +3,8 @@
 {% block title %}{{ t('hosting.login.title') }}{% endblock %}
 {% block content %}
 <div class="card card--narrow">
+  {#- Sent here by a wiki or an app to sign in: the first page of that flow. -#}
+  {% if next_url and next_url.startswith('/oauth/authorize') %}{% include "hosting/_signin_brand.html" %}{% endif %}
   {#- Sent here from a page that needs an account: say why (unless a message above the heading already does). -#}
   {% if request.args.get('idle') and not again and request.method == 'GET' and not get_flashed_messages() %}<div class="alert" role="status"><div class="alert__body">{{ t('hosting.auth.idle_signed_out', minutes=config.HOSTING.idle_minutes) }}</div></div>
   {% elif next_url and next_url != '/' and not again and request.method == 'GET' and not get_flashed_messages() %}<div class="alert" role="status"><div class="alert__body">{{ t('hosting.auth.login_required_notice') }}</div></div>{% endif %}
@@ -26,6 +28,7 @@
     <button class="btn btn--primary" type="submit">{{ t('hosting.login.submit') }}</button>
   </form>
   {#- The separator between the two links is drawn by CSS and hidden when the second link wraps. -#}
+  {% if next_url and next_url.startswith('/oauth/authorize') %}{% if signin_long_name() %}<p class="small muted">{{ t('hosting.oauth.about') }}</p>{% endif %}{% endif %}
   <p class="small recovery-links"><a href="{{ url_for('auth.forgot_password') }}">{{ t('hosting.login.forgot_password') }}</a> <a href="{{ url_for('auth.forgot_username') }}">{{ t('hosting.login.forgot_username') }}</a></p>
 </div>
 {#- Under the card, as on the wikis' and BananaChat's sign-in. -#}

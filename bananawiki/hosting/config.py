@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 
 from filelock import FileLock
 
+from ..core import epeel
 from ..core.env import ConfigError, Env
 from ..core.i18n import FALLBACK
 
@@ -41,7 +42,7 @@ LEGACY_DATA_DIR = REPO_ROOT / "hosting" / "data"
 DEFAULT_SOURCE_URL = "https://github.com/BananaSuite/BananaWiki"
 CONTACT_EMAIL_PLACEHOLDER = "contact@localhost"
 # The name the platform goes by in its pages, emails and authenticator apps (HOSTING_SERVICE_NAME).
-DEFAULT_SERVICE_NAME = "BananaWiki Hosting"
+DEFAULT_SERVICE_NAME = epeel.PORTAL_NAME
 SERVICE_NAME_MAX_LENGTH = 60
 # The pages /terms and /privacy lead to (HOSTING_TERMS_URL, HOSTING_PRIVACY_URL; /compliance is the terms).
 LEGAL_PAGES = ("terms", "privacy")

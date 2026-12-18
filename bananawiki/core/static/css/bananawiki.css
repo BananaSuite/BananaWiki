@@ -545,6 +545,9 @@ html:has(.page-header--save) { scroll-padding-top: calc(var(--topbar-height) + 5
    "No account yet?" line under the card. */
 .card--narrow .form > .btn--primary, .auth-platform .btn--block { width: 100%; min-height: 2.25rem; }
 .auth-platform { margin: 0; }
+/* What "E-PEEL" stands for, under its button and under its title in Sign-in methods. */
+.auth-platform__long { margin: .4rem 0 0; text-align: center; }
+.signin-method__long { margin: 0 0 .5rem; }
 .auth-or { display: flex; align-items: center; gap: .75rem; margin: 1rem 0; color: var(--faint); font: var(--label);
   letter-spacing: var(--label-tracking); text-transform: uppercase; }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }

@@ -32,7 +32,7 @@ dependencies = [
     "nh3>=0.3.7,<0.4",
     "Pillow>=13.0,<14",
     "cryptography>=50.0.1,<51",
-    "filelock>=3.20.3,<5",
+    "filelock>=4.3.0,<5",
     "fpdf2>=2.8,<3",
     "qrcode>=7.4,<9",
     "gunicorn>=26.2,<27; sys_platform != 'win32'",
@@ -43,7 +43,7 @@ dependencies = [
 [project.optional-dependencies]
 tts = ["piper-tts==1.4.2"]
 hosting = [
-    "dnspython>=2.8,<3",
+    "dnspython>=2.9.2,<3",
     "urllib3>=2.8,<3",
     "google-api-python-client>=2.100,<3",
     "google-auth>=2.23,<3",

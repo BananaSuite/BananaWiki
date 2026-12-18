@@ -303,6 +303,9 @@ def cmd_signin_mode(args: argparse.Namespace) -> int:
             settings.update({"signin_mode": args.mode})
             record("settings.updated", actor_id=None, ip=None,
                    details={"changed": "signin_mode", "via": "command line"})
+            from .wiki.features.auth import hosting_passwords
+
+            hosting_passwords.remove_connected()  # hosting accounts only: connected members have no password
         result = {"stored": signin_modes.stored(), "effective": signin_modes.current(),
                   "host_override": signin_modes.override() or None,
                   "platform_sign_in_configured": signin_modes.configured()}

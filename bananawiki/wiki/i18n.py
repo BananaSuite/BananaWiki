@@ -12,6 +12,7 @@ from typing import Any
 
 from flask import current_app, g, has_request_context, request, session
 
+from ..core import epeel
 from ..core.i18n import FALLBACK, Catalog, valid_code
 
 BUILTIN_LANGUAGES = {"de": "Deutsch", "en": "English", "it": "Italiano"}
@@ -106,14 +107,27 @@ def current_language() -> str:
 
 
 def portal_name() -> str:
-    """The hosting portal's name, which strings use as ``{portal}`` ("Sign in with {portal}")."""
+    """The hosting portal's name, which strings use as ``{portal}`` ("your {portal} account")."""
     cfg = current_app.config.get("BW")
-    return getattr(cfg, "platform_service_name", "") or "BananaWiki Hosting"
+    return getattr(cfg, "platform_service_name", "") or epeel.PORTAL_NAME
+
+
+def signin_name() -> str:
+    """What signing in through the portal is called, ``{signin}`` in strings ("Sign in with {signin}"):
+    E-PEEL, or the portal's own name when its operator renamed it (:mod:`bananawiki.core.epeel`)."""
+    return epeel.signin_name(portal_name())
+
+
+def signin_long_name() -> str:
+    """The line under "E-PEEL" (never translated); empty for a renamed portal."""
+    return epeel.signin_long_name(portal_name())
 
 
 def t(key: str, default: str | None = None, /, **values: Any) -> str:
-    """Translate *key* into the current language (``{name}`` placeholders; ``{portal}`` is filled in)."""
+    """Translate *key* into the current language (``{name}`` placeholders; ``{portal}`` and ``{signin}`` are
+    filled in)."""
     values.setdefault("portal", portal_name())
+    values.setdefault("signin", signin_name())
     return catalog().translate(current_language(), key, default, **values)
 
 
@@ -125,6 +139,7 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
     """
     values.setdefault("count", count)
     values.setdefault("portal", portal_name())
+    values.setdefault("signin", signin_name())
     try:
         single = int(count) == 1
     except (TypeError, ValueError):
@@ -141,6 +156,8 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
 
 
 def t_lang(lang: str, key: str, default: str | None = None, /, **values: Any) -> str:
+    values.setdefault("portal", portal_name())
+    values.setdefault("signin", signin_name())
     return catalog().translate(lang, key, default, **values)
 
 

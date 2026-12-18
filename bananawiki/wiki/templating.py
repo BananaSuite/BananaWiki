@@ -373,6 +373,8 @@ def install(app: Flask) -> None:
         return {
             "t": i18n.t,
             "tn": i18n.tn,
+            "signin_name": i18n.signin_name,
+            "signin_long_name": i18n.signin_long_name,
             "t_code": translate_with_code,
             "lang": i18n.current_language(),
             "rtl": i18n.is_rtl(),

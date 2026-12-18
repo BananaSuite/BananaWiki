@@ -16,7 +16,7 @@ section, then the 1.7.0 to 1.7.1, 1.7.1 to 1.7.2, 1.7.2 to 1.7.3, 1.7.3 to
 
 ## Upgrading from 1.8.0 to unreleased
 
-The first start migrates the wiki database from schema 19 to 27 (and the hosting
+The first start migrates the wiki database from schema 19 to 28 (and the hosting
 portal's from 11 to 19, see below): how members
 sign in (`site_settings.signin_mode`, `both` on every existing wiki, which is
 the behaviour of 1.8.0), then the easter eggs (`site_settings.easter_egg_configs`
@@ -189,7 +189,21 @@ Behaviour that changes:
 * **Admin menu** groups: People and permissions, Content, Features,
   Appearance, System. Site settings have four tabs (General, Access,
   Security, Uploads); the daily sign-out moved there from Sessions.
-* **Sign-in with BananaWiki Hosting** (wiki schema 25, portal schema 15; the
+* **Passwords with hosting accounts only** (wiki schema 28). A wiki that
+  already takes hosting accounts only starts removing its members' passwords:
+  each connected member loses theirs at their next sign-in, and none can be
+  set. Administrators keep theirs. To keep passwords as they were, turn off
+  **Admin → Site settings → Security → No passwords while only hosting
+  accounts sign in** (`site_settings.platform_removes_passwords`). When such
+  a wiki later takes passwords again, those members set one at their next
+  sign-in (see [security](docs/security.md#sign-in-modes)).
+* **E-PEEL.** Signing in to a wiki or an app through the portal is now called
+  E-PEEL (Electronic Pass for Entry, Enrolment and Login) in that flow: on the
+  sign-in button, on the portal's pages of the flow and in the messages about
+  it. There is nothing to do: no setting, address or database changes, and the
+  portal and its accounts keep their name. A portal that sets
+  `HOSTING_SERVICE_NAME` shows its own name in the flow instead.
+* **Sign-in with E-PEEL** (wiki schema 25, portal schema 15; the
   BananaSuite sign-in round 3, see [hosting](docs/hosting.md#platform-sign-in)):
   * Wiki accounts made through the portal's sign-in get `password_set = 0`;
     existing ones are found once (linked within a minute of being created,
@@ -204,7 +218,7 @@ Behaviour that changes:
     **Require two-step verification for administrators** if wiki
     administrators must always pass a second factor.
   * Every form that asks for the password before a change also offers
-    **Confirm with BananaWiki Hosting** to connected accounts. It needs a
+    **Confirm with E-PEEL** to connected accounts. It needs a
     portal that sends `auth_time` (this release): an older portal never
     confirms, and the password keeps working.
   * **Acting administrators** (portal operators). Starting to act as an

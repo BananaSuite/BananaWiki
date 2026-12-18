@@ -1,5 +1,5 @@
-"""The wiki side of the BananaSuite sign-in round 3 (SIGNIN-SPEC.md, section E): confirming with BananaWiki
-Hosting instead of the password (C1), no wiki two-step code after a hosting sign-in (C2), one Sign-in methods
+"""The wiki side of the BananaSuite sign-in round 3 (SIGNIN-SPEC.md, section E): confirming with E-PEEL
+instead of the password (C1), no wiki two-step code after a hosting sign-in (C2), one Sign-in methods
 section (C3), connecting from the settings and on the first sign-in (C4), and hosting administrators acting
 as a member (A2)."""
 
@@ -64,7 +64,7 @@ def _acting(portal, *, seconds: int = 900, admin: str = "chief-admin") -> None:
 
 
 def _confirm(client, portal, *, auth_time: int | None, back: str = "/settings/security"):
-    """Start "Confirm with BananaWiki Hosting" and come back with a portal sign-in made at *auth_time*."""
+    """Start "Confirm with E-PEEL" and come back with a portal sign-in made at *auth_time*."""
     started = client.post("/settings/confirm-with-hosting", data={"confirm_next": back})
     assert started.status_code == 302
     query = parse_qs(urlsplit(started.headers["Location"]).query)
@@ -75,7 +75,7 @@ def _confirm(client, portal, *, auth_time: int | None, back: str = "/settings/se
     return client.get(f"/platform-oauth/confirm-callback?code=abc&state={query['state'][0]}"), query
 
 
-# C1: confirming with BananaWiki Hosting
+# C1: confirming with E-PEEL
 
 
 def test_a_fresh_hosting_sign_in_stands_for_the_password(oauth_app, oauth_client, oauth_db, portal, make_user, login):
@@ -83,7 +83,7 @@ def test_a_fresh_hosting_sign_in_stands_for_the_password(oauth_app, oauth_client
     _link(oauth_db, portal, user)
     login(oauth_client, user)
     page = oauth_client.get("/settings").get_data(as_text=True)
-    assert "Confirm with BananaWiki Hosting" in page and 'name="password"' in page
+    assert "Confirm with E-PEEL" in page and 'name="password"' in page
     answer, _query = _confirm(oauth_client, portal, auth_time=int(time.time()))
     assert answer.headers["Location"].endswith("/settings/security")
     assert oauth_db.scalar("SELECT reverified_at FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL",
@@ -139,7 +139,7 @@ def test_the_confirmation_lasts_ten_minutes(oauth_client, oauth_db, portal, make
 def test_unlinked_accounts_only_get_the_password_field(oauth_client, make_user, login):
     login(oauth_client, make_user("bob"))
     page = oauth_client.get("/settings").get_data(as_text=True)
-    assert "Confirm with BananaWiki Hosting" not in page
+    assert "Confirm with E-PEEL" not in page
     assert oauth_client.post("/settings/confirm-with-hosting", data={"confirm_next": "/settings"}).headers[
         "Location"].endswith("/settings")
 
@@ -152,7 +152,7 @@ def test_an_account_made_through_hosting_has_no_password_and_sets_one(oauth_clie
     assert user["password_set"] == 0
     page = oauth_client.get("/settings/security").get_data(as_text=True)
     assert "Not set" in page and "Set password" in page and 'name="current_password" type="password"' not in page
-    assert "Confirm with BananaWiki Hosting" in page
+    assert "Confirm with E-PEEL" in page
     assert "set a password first" in page.lower(), "it cannot disconnect yet"
     refused = oauth_client.post("/settings/password", data={"current_password": "", "new_password": NEW_PASSWORD,
                                                           "confirm_password": NEW_PASSWORD, "return_to": "security"})
@@ -204,7 +204,7 @@ def test_one_sign_in_methods_section(oauth_client, oauth_db, portal, make_user, 
     login(oauth_client, user)
     page = oauth_client.get("/settings/security").get_data(as_text=True)
     assert page.count("Sign-in methods") == 1
-    for part in ("BananaWiki Hosting", "As portaluser, since", "Disconnect", "Change password", "Two-step codes",
+    for part in ("E-PEEL", "Electronic Pass for Entry, Enrolment and Login", "As portaluser, since", "Disconnect", "Change password", "Two-step codes",
                  "For password sign-ins", "bob@example.org"):
         assert part in page, part
 

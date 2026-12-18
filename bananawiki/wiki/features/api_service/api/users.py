@@ -233,6 +233,11 @@ def update_user(user_id: str):
         if own:
             # The administration service leaves one's own password to the account settings.
             try:
+                from ...auth import hosting_passwords
+
+                closed = hosting_passwords.refusal(target)
+                if closed:
+                    raise accounts.AccountError(closed)
                 accounts.set_password(target["id"], new_password, expected_password_hash=caller()["password"])
             except accounts.AccountError as error:
                 raise from_service(error) from None

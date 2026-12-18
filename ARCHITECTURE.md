@@ -300,7 +300,7 @@ context with a database connection (`db` works). Operators can also run
   `holders_of()`, `role_defaults()`, `revoke_sessions()`, decorators;
   `on_behalf()` (impersonation, or a hosting administrator acting as the
   account: `acting()`) for the account's own decisions, and
-  `reverified_recently()` (a confirmation with BananaWiki Hosting).
+  `reverified_recently()` (a confirmation with E-PEEL).
   A form asking for the account's password uses the `current_password`
   macro of `users/_macros.html` and checks it with
   `features/users/service.password_ok`, which also takes that confirmation

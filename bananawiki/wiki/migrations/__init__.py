@@ -64,6 +64,10 @@ Version history
      :mod:`.v26_edit_access`.
 27   Edits by a deleted account say so (``page_history.author_deleted``,
      ``pages.last_editor_deleted``). See :mod:`.v27_deleted_authors`.
+28   While a wiki takes hosting accounts only, members have no password of
+     their own (``site_settings.platform_removes_passwords``), and are asked
+     for one when it takes passwords again (``users.password_prompt``). See
+     :mod:`.v28_hosting_only_passwords`.
 
 A 1.4 database at version 3 upgrades in place. New databases are created from
 ``baseline_v3.sql`` followed by every later migration, so fresh and upgraded
@@ -102,6 +106,7 @@ from . import (
     v25_hosting_signin,
     v26_edit_access,
     v27_deleted_authors,
+    v28_hosting_only_passwords,
 )
 
 APPLICATION_ID = 0x42574B49  # "BWKI", unchanged from 1.4
@@ -131,6 +136,7 @@ MIGRATIONS = (
     v25_hosting_signin.upgrade,  # 24 -> 25
     v26_edit_access.upgrade,  # 25 -> 26
     v27_deleted_authors.upgrade,  # 26 -> 27
+    v28_hosting_only_passwords.upgrade,  # 27 -> 28
 )
 LATEST = BASELINE + len(MIGRATIONS)
 

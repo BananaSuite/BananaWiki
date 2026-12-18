@@ -831,6 +831,22 @@ in to their wikis with their portal account (`/platform-oauth/login` on the
 wiki). Only wikis on the same platform take part; there is no sign-in across
 platforms.
 
+Signing in this way is called **E-PEEL**, short for Electronic Pass for Entry,
+Enrolment and Login. E-PEEL is the authentication service behind the portal's
+OAuth 2.0 sign-in, and it is optional: the portal offers it while **Admin →
+Settings → Wiki sign-in with platform accounts** is on, and each wiki and app
+chooses whether to use it. It has no accounts of its own. It works with the
+hosting platform's accounts, passwords, two-step codes and database
+(`hosting.db`), so people sign in with the credentials they use on the portal,
+and the wiki or app never sees the password.
+
+The name appears only in that flow: on the **Sign in with E-PEEL** button, on
+the portal's sign-in, sign-up and permission pages when a wiki or an app sent
+the person there (each with the long name underneath), and in the messages
+about such sign-ins. The portal keeps its own name (`HOSTING_SERVICE_NAME`),
+and so do its accounts. A portal with a name of its own shows that name in
+the flow instead, and no "E-PEEL".
+
 * **Consent**: the portal asks once per wiki and remembers the answer. A
   wiki's owner is not asked. Collaborators are asked, since they are added
   without accepting anything. A wiki can ask again with `prompt=consent`.
@@ -857,7 +873,7 @@ platforms.
   connection (connected as, since; **Connect**, or **Disconnect**, which needs
   a password of the account's own and a wiki that also takes passwords), the
   password (set or change), two-step codes and the email address.
-* **Confirm with BananaWiki Hosting**: wherever the wiki asks for the password
+* **Confirm with E-PEEL**: wherever the wiki asks for the password
   before a change, a connected account may sign in again at the portal
   instead (`prompt=login`, `max_age=0`). The wiki accepts only the connected
   portal account and an `auth_time` from after the confirmation started, then
@@ -1028,6 +1044,12 @@ provider.
 * Wiki accounts are never linked to a hosting account by name or email: only
   by the account id, after the person proves the wiki account with its
   password (and two-step code).
+* With hosting accounts only, members have no wiki password: they cannot set
+  one and a connected account loses the one it had, while administrators keep
+  theirs for the recovery page. When the wiki takes passwords again, those
+  members are asked to set one at their next sign-in. A wiki's administrators
+  can turn this off (**Admin → Site settings → Security**); see
+  [security](security.md#sign-in-modes).
 
 ### Sign-up from an app
 
@@ -1116,7 +1138,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   and a password change revoke app tokens too. Deleting an account deletes its
   apps; a merge moves them to the account that remains and keeps the widest
   consent.
-* **BananaGit** (a Gitea fork) has a "BananaWiki Hosting" login source, and
+* **BananaGit** (a Gitea fork) has an "E-PEEL" login source, and
   **BananaChat** a hosting sign-in mode of its own (`local`, `both`,
   `hosting`); both are apps like any other.
 
