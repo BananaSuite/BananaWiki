@@ -41,6 +41,7 @@ def ticket(admin_client):
 @pytest.fixture
 def highlighted(monkeypatch):
     """Characters of code handed to Pygments."""
+    monkeypatch.setattr(markdown, "MAX_HIGHLIGHT_SECONDS", 60)
     sizes: list[int] = []
     original = markdown._highlight
 

@@ -9,6 +9,7 @@ import zipfile
 import pytest
 from PIL import Image
 
+from bananawiki.wiki import markdown
 from bananawiki.wiki.db import connection_scope
 from bananawiki.wiki.features.canvas import model, service
 from bananawiki.wiki.features.pages import service as pages
@@ -216,7 +217,8 @@ def test_page_titles_are_hidden_from_readers_who_cannot_see_the_page(app, canvas
     assert shown["pages"][str(page["id"])]["title"] == "Classified plan"
 
 
-def test_render_video_and_code(editor, canvas):
+def test_render_video_and_code(editor, canvas, monkeypatch):
+    monkeypatch.setattr(markdown, "MAX_HIGHLIGHT_SECONDS", 60)
     body = ops(editor, canvas,
                {"op": "upsert_node", "node": node("v", type="video", url="https://youtu.be/dQw4w9WgXcQ")},
                {"op": "upsert_node", "node": node("c", type="code", language="python", content="x = '<a>'")}
