@@ -15,7 +15,7 @@ import hmac
 from datetime import datetime, timedelta
 from typing import Any
 
-from flask import abort, current_app, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, redirect, render_template, request, session, url_for
 
 from ....core import passwords
 from ....core.ratelimit import SqlLimiter
@@ -187,9 +187,44 @@ def logout():
         if auth.current_user() is None:
             return redirect(url_for("auth.login"))
         return render_template("auth/logout.html")
+    # Signing out of a wiki account linked to the hosting portal signs it out of the whole suite: the portal,
+    # its other wikis and its apps (BananaChat, BananaGit). Someone acting on the account only leaves.
+    user = auth.current_user()
+    if user is not None and not auth.on_behalf():
+        from . import platform_oauth
+
+        platform_oauth.sign_out_everywhere(user["id"])
     auth.end_session()
-    auth.flash_t("auth.signed_out", "success")
+    auth.flash_t("auth.signed_out", "info")
     return redirect(url_for("auth.login"))
+
+
+@bp.post("/session/activity", endpoint="session_activity")
+@auth.public
+@auth.exempt(*ALL_GATES)
+def session_activity():
+    """Typing, clicking or scrolling on an open page (bananawiki.js): keeps a session that does not stay signed
+    in. The activity itself is recorded before the view (auth.load_request_user)."""
+    if auth.current_user() is None:
+        return auth.redirect_to_login()
+    return "", 204
+
+
+@bp.get("/session/idle", endpoint="session_idle")
+@auth.public
+@auth.exempt(*ALL_GATES)
+def session_idle():
+    """Where an open page goes once nobody used it for BW_IDLE_MINUTES (bananawiki.js): the session ends and the
+    sign-in page replaces what was on the screen. A session another tab kept in use goes back to the page."""
+    next_url = safe_next(request.args.get("next")) or "/"
+    if auth.current_user() is not None:
+        seconds = auth.idle_seconds()
+        if not seconds or auth.idle_for(g.auth_session) < seconds - auth.IDLE_GRACE_SECONDS:
+            return redirect(next_url)  # stays signed in, or used in another tab meanwhile
+        auth.end_session()
+    # The reason travels in the address, not as a flashed message: a request the old page still had under way
+    # could answer with the cookie from before and take the message with it.
+    return redirect(url_for("auth.login", next=next_url if next_url != "/" else None, idle=1))
 
 
 @bp.get("/session-conflict")

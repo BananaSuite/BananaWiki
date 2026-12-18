@@ -222,6 +222,18 @@ def test_legacy_language_url_and_unknown_language(client, make_user, login, db):
     assert saved["interface_language"] == "default"
 
 
+def test_visitors_switch_the_language_under_the_sign_in_card(client):
+    # As on BananaChat's sign-in pages: one button per language, the current one marked.
+    page = client.get("/login?next=/settings").get_data(as_text=True)
+    assert 'class="bare-languages"' in page
+    assert 'name="language" value="it" lang="it"' in page
+    assert 'value="en" lang="en" aria-current="true"' in page
+    assert 'name="next" value="/login?next=/settings"' in page
+    response = client.post("/account/language", data={"language": "it", "next": "/login?next=/settings"})
+    assert response.headers["Location"].endswith("/login?next=/settings")
+    assert "Accedi" in client.get("/login").get_data(as_text=True)
+
+
 # Sessions
 
 

@@ -11,7 +11,11 @@
     <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024"{% if username %} autofocus{% endif %}>
   </div>
   {% if show_remember %}
-  <label class="check"><input type="checkbox" name="remember_me" value="1"> <span>{{ t('auth.login.remember_me') }}</span></label>
+  {%- set idle_minutes = config.BW.idle_minutes %}
+  <div class="field">
+    <label class="check"><input type="checkbox" name="remember_me" value="1"{% if idle_minutes %} aria-describedby="remember-hint"{% endif %}> <span>{{ t('auth.login.remember_me') }}</span></label>
+    {% if idle_minutes %}<p class="hint" id="remember-hint">{{ t('auth.login.remember_hint') }}</p>{% endif %}
+  </div>
   {% endif %}
   <button class="btn btn--primary" type="submit">{{ submit_label }}</button>
 </form>

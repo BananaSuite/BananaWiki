@@ -178,7 +178,7 @@ def create_app(config: HostingConfig | None = None, *, runtime: Runtime | None =
         SESSION_COOKIE_NAME=SESSION_COOKIE,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        PERMANENT_SESSION_LIFETIME=timedelta(days=auth.SESSION_DAYS),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=auth.KEEP_DAYS),
         MAX_CONTENT_LENGTH=max(MAX_BODY, cfg.archives.import_chunk_bytes + 1024 * 1024),
         MAX_FORM_MEMORY_SIZE=2 * 1024 * 1024,
         TESTING=cfg.testing,

@@ -6,7 +6,7 @@
   line-height: 0; border-radius: var(--radius-sm); touch-action: manipulation; }
 .mascot + .topbar__brand { margin-inline-start: -.25rem; }
 .mascot__body { display: inline-block; animation: mascot-bob 2.4s steps(1, end) infinite; }
-.mascot .mascot-sprite { display: block; width: 32px; height: 32px; transition: transform .15s steps(2, end); }
+.mascot .mascot-sprite { display: block; width: 24px; height: 24px; transition: transform .15s steps(2, end); }
 .mascot:focus-visible .mascot-sprite { transform: rotate(-8deg); }
 /* Touch screens keep :hover after a tap, which would leave the banana tilted. */
 @media (hover: hover) {
@@ -33,12 +33,12 @@
 .mascot__glint { opacity: 0; }
 .mascot--shades-drop .mascot__glint { animation: mascot-glint .32s steps(1, end) .5s; }
 
-@keyframes mascot-bob { 0% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes mascot-bob { 0% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
 @keyframes mascot-blink { 0%, 100% { opacity: 1; } 94% { opacity: 0; } 97% { opacity: 1; } }
-@keyframes mascot-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-8px); }
-  70% { transform: translateY(-4px); } 100% { transform: translateY(0); } }
-@keyframes mascot-hop-high { 0% { transform: translateY(0); } 40% { transform: translateY(-12px); }
-  70% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+@keyframes mascot-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); }
+  70% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+@keyframes mascot-hop-high { 0% { transform: translateY(0); } 40% { transform: translateY(-9px); }
+  70% { transform: translateY(-4.5px); } 100% { transform: translateY(0); } }
 /* Whole art pixels, falling faster each frame, with one pixel of bounce. */
 @keyframes mascot-shades-drop { 0% { transform: translateY(-8px); } 14% { transform: translateY(-7px); }
   28% { transform: translateY(-5px); } 42% { transform: translateY(-2px); } 56% { transform: translateY(0); }

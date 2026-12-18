@@ -11,7 +11,7 @@ from bananawiki.wiki import bm, registry
 from bananawiki.wiki.db import connection_scope
 
 EDITOR_RULE = '[data-bm-hide~="pages.simple_editor"]{display:none!important}'
-ALL_SIMPLIFICATIONS = ("pages.simple_editor", "pages.simple_actions", "pages.simple_reading", "pages.simple_sidebar",
+ALL_SIMPLIFICATIONS = ("pages.simple_editor", "pages.simple_actions", "pages.simple_sidebar",
                        "admin.short_menu", "kanban.simple_board", "kanban.simple_tickets", "canvas.simple_tools",
                        "canvas.big_controls", "canvas.connect_arrow", "canvas.first_note",
                        "bm_mode.getting_started", "users.simple_settings", "difficulty_tags.hide_tags")

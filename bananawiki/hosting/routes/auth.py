@@ -8,7 +8,18 @@ import ipaddress
 import re
 import time
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from ...core.web import client_ip, client_network, safe_next
 from .. import accounts, auth, mfa, notifications, oauth, settings
@@ -35,6 +46,7 @@ MFA_PENDING_KEY = "hosting_mfa_pending_id"
 MFA_STARTED_KEY = "hosting_mfa_started_at"
 MFA_VERSION_KEY = "hosting_mfa_session_version"
 MFA_NEXT_KEY = "hosting_mfa_next"
+MFA_KEEP_KEY = "hosting_mfa_keep_signed_in"
 MFA_SECONDS = 300
 MFA_WINDOW = 300
 MFA_LIMIT = 10
@@ -90,9 +102,9 @@ def _redirect_if_signed_in():
 # Sign-in
 
 
-def complete_login(account: dict, next_url: str | None, method: str):
+def complete_login(account: dict, next_url: str | None, method: str, *, keep_signed_in: bool = False):
     """Open a session once every factor passed and send the account where it must go."""
-    auth.start_session(account, method)
+    auth.start_session(account, method, keep_signed_in=keep_signed_in)
     # Clear this account-and-source only, preserving failures from other
     # sources and the shared address budget for guessing other accounts.
     clear("login-account-ip", key=f"{account['username'].lower()}\n{client_network()}")
@@ -123,10 +135,11 @@ def login():
         return _login_page(next_url=next_url, again=again, username=current["username"] if again and current else "")
     username = (request.form.get("username") or "").strip()[:60]
     password = request.form.get("password") or ""
+    keep_signed_in = request.form.get("keep_signed_in") in ("1", "on", "true")
 
     def refuse(key: str, status: int):
         flash(t(key), "error")
-        return _login_page(next_url=next_url, username=username, again=again), status
+        return _login_page(next_url=next_url, username=username, again=again, keep_signed_in=keep_signed_in), status
 
     if bot_blocked():
         return refuse("hosting.form.rejected", 400)
@@ -178,11 +191,12 @@ def login():
         session[MFA_STARTED_KEY] = time.time()
         session[MFA_VERSION_KEY] = int(account.get("session_version") or 0)  # type: ignore[union-attr]
         session[MFA_NEXT_KEY] = next_url
+        session[MFA_KEEP_KEY] = keep_signed_in
         return redirect(url_for("auth.login_mfa"))
     if accounts.is_suspended(account):  # type: ignore[arg-type]
         session[auth.SUSPENDED_KEY] = account["id"]  # type: ignore[index]
         return redirect(url_for("auth.account_suspended"))
-    return complete_login(account, next_url, "password")  # type: ignore[arg-type]
+    return complete_login(account, next_url, "password", keep_signed_in=keep_signed_in)  # type: ignore[arg-type]
 
 
 @bp.route("/login/mfa", methods=["GET", "POST"])
@@ -207,7 +221,8 @@ def login_mfa():
             if accounts.is_suspended(account):
                 session[auth.SUSPENDED_KEY] = account["id"]
                 return redirect(url_for("auth.account_suspended"))
-            return complete_login(account, session.get(MFA_NEXT_KEY), method)
+            return complete_login(account, session.get(MFA_NEXT_KEY), method,
+                                  keep_signed_in=bool(session.get(MFA_KEEP_KEY)))
         flash(t("hosting.mfa.invalid_code"), "error")
     return render_template("hosting/auth/login_mfa.html")
 
@@ -219,7 +234,7 @@ def login_mfa():
 def cancel_login_mfa():
     """Leave the second step: the half-finished sign-in is forgotten, so this browser has to give the
     password again before any code is taken (a plain link back would keep the first step passed)."""
-    for key in (MFA_PENDING_KEY, MFA_STARTED_KEY, MFA_VERSION_KEY, MFA_NEXT_KEY):
+    for key in (MFA_PENDING_KEY, MFA_STARTED_KEY, MFA_VERSION_KEY, MFA_NEXT_KEY, MFA_KEEP_KEY):
         session.pop(key, None)
     return redirect(url_for("auth.login"))
 
@@ -264,8 +279,47 @@ def release_code_attempt(reservations: list[int]) -> None:
 @auth.public
 @auth.exempt(*auth.GATES)
 def logout():
+    """Sign out of the portal and, through it, of every wiki and app the account signed in to (they end
+    their sessions when they next fetch the portal's sign-outs, within a minute). An administrator acting
+    as an account only stops acting."""
+    account = auth.current_account()
+    if account is not None and not auth.impersonating():
+        from ..db import db
+
+        with db.transaction():
+            oauth.sign_out_everywhere(account["id"])
+            auth.revoke_all(account["id"])
     auth.end_session()
+    flash(t("hosting.auth.signed_out"), "info")
     return redirect(url_for("auth.login"))
+
+
+@bp.post("/session/activity", endpoint="session_activity")
+@auth.public
+@auth.exempt(*auth.GATES)
+def session_activity():
+    """Typing, clicking or scrolling on an open page (bananawiki.js): keeps a session that is not kept signed
+    in. The activity itself is recorded before the view (auth.load)."""
+    if auth.current_account() is None:
+        return auth.redirect_to_login()
+    return "", 204
+
+
+@bp.get("/session/idle", endpoint="session_idle")
+@auth.public
+@auth.exempt(*auth.GATES)
+def session_idle():
+    """Where an open page goes once nobody used it for HOSTING_IDLE_MINUTES (bananawiki.js): the session ends
+    and the sign-in page replaces what was on the screen. A session another tab kept in use goes back."""
+    next_url = safe_next(request.args.get("next")) or url_for("dashboard.dashboard")
+    if auth.current_account() is not None:
+        seconds = auth.idle_seconds()
+        if not seconds or auth.idle_for(g.auth_session) < seconds - auth.IDLE_GRACE:
+            return redirect(next_url)  # kept signed in, or used in another tab meanwhile
+        auth.end_session()
+    # The reason travels in the address, not as a flashed message: a request the old page still had under way
+    # could answer with the cookie from before and take the message with it.
+    return redirect(url_for("auth.login", next=next_url, idle=1))
 
 
 # Sign-up

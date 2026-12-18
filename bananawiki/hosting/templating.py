@@ -430,6 +430,7 @@ def install(app: Flask) -> None:
         return {
             "t": i18n.t, "tn": i18n.tn, "lang": i18n.current_language(), "languages": i18n.LANGUAGES,
             "csrf_token": web.csrf_token, "csp_nonce": web.csp_nonce, "asset_url": asset_url,
+            "idle_seconds": auth.idle_seconds,
             "current_account": auth.current_account(), "real_account": auth.real_account(),
             "impersonating": auth.impersonating(), "acting_log": auth.acting_log(), "theme": theme, "banners": banners,
             "js_strings": i18n.js_strings, "contact_email": cfg.contact_email, "source_url": cfg.source_url,

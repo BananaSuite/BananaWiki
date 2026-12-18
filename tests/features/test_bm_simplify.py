@@ -8,7 +8,6 @@ from flask import g
 from bananawiki.wiki.db import connection_scope
 
 SETTINGS_RULE = '[data-bm-hide~="users.simple_settings"]{display:none!important}'
-READING_RULE = '[data-bm-hide~="pages.simple_reading"]{display:none!important}'
 TAGS_RULE = '[data-bm-hide~="difficulty_tags.hide_tags"]{display:none!important}'
 
 
@@ -93,11 +92,11 @@ def test_the_sidebar_keeps_pages_boards_and_canvases(setup):
     assert client.get("/users").status_code == 200, "and stays at its address"
 
 
-def test_a_page_shows_no_history_link_or_difficulty_tag(setup):
+def test_a_page_keeps_its_history_link_but_shows_no_difficulty_tag(setup):
     _wiki, client, _person = setup
     page = client.get("/page/notes").get_data(as_text=True)
-    assert READING_RULE in page and TAGS_RULE in page
-    assert 'href="/page/notes/history" data-bm-hide="pages.simple_reading"' in page
+    assert TAGS_RULE in page and "pages.simple_reading" not in page
+    assert 'href="/page/notes/history"' in page
     assert 'class="difficulty-tag-line" data-bm-hide="difficulty_tags.hide_tags"' in page
     assert 'data-dialog-open="dlg-difficulty-tag"' not in page, "no Tag action in the menu"
     editor = client.get("/page/notes/edit").get_data(as_text=True)
@@ -110,7 +109,7 @@ def test_people_outside_bm_mode_see_everything(app, make_user, login):
         session.execute("INSERT INTO pages (title, slug, content, difficulty_tag) VALUES ('Notes', 'notes', 'hi', 'expert')")
     client = _full_client(app, make_user, login)
     page = client.get("/page/notes").get_data(as_text=True)
-    assert READING_RULE not in page and TAGS_RULE not in page and 'data-dialog-open="dlg-difficulty-tag"' in page
+    assert TAGS_RULE not in page and 'data-dialog-open="dlg-difficulty-tag"' in page
     assert 'href="/users"' in page[page.index('id="sidebar"'):]
     settings_page = client.get("/settings").get_data(as_text=True)
     assert SETTINGS_RULE not in settings_page and 'data-bm-hide="users.simple_settings"' not in settings_page

@@ -56,6 +56,13 @@ REVERIFY_SECONDS = 10 * 60
 SESSION_CONFLICT_KEY = "_session_conflict"
 IMPERSONATION_LOG_KEY = "impersonation_log_id"
 TOUCH_INTERVAL_SECONDS = 300
+# A session that ends after some minutes without activity records it more often, so that it ends on time.
+IDLE_TOUCH_INTERVAL_SECONDS = 30
+# The page reports activity at most once a minute (bananawiki.js), so the recorded activity may be up to that
+# much older than the last key press: a page that saw nobody for the whole time ends a session idle this much less.
+IDLE_GRACE_SECONDS = 75
+ACTIVITY_ENDPOINT = "auth.session_activity"
+IDLE_ENDPOINT = "auth.session_idle"
 
 # View attributes set by the decorators below.
 _ACCESS_ATTR = "_bw_access"
@@ -198,11 +205,57 @@ def load_request_user() -> None:
     else:
         g.user = real
     last_seen = parse(row["last_seen_at"])
-    if last_seen is None or (utcnow() - last_seen).total_seconds() >= TOUCH_INTERVAL_SECONDS:
+    idle = idle_seconds()
+    quiet = (utcnow() - last_seen).total_seconds() if last_seen is not None else None
+    if idle and quiet is not None and quiet > idle:
+        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here.
+        db.execute("UPDATE user_sessions SET revoked_at = ?, revoked_reason = 'idle' WHERE id = ? AND revoked_at IS NULL",
+                   (now_sql(), row["id"]))
+        _end_impersonation_log()
+        session.clear()
+        g.user = g.real_user = g.auth_session = None
+        g.session_idle = True
+        return
+    if idle and not is_activity():
+        return
+    if quiet is None or quiet >= (IDLE_TOUCH_INTERVAL_SECONDS if idle else TOUCH_INTERVAL_SECONDS):
         db.execute(
             "UPDATE user_sessions SET last_seen_at = ?, last_ip = ? WHERE id = ?",
             (now_sql(), client_ip(), row["id"]),
         )
+
+
+# Signing out after inactivity: a session without "Stay signed in" ends after BW_IDLE_MINUTES without activity.
+# Activity is what a person does: opening a page or sending a form themselves (the browser marks those
+# navigations Sec-Fetch-User: ?1), and typing, clicking or scrolling, which bananawiki.js reports at most once a
+# minute (POST /session/activity). Requests that pages make by themselves (polling, previews, an automatic
+# reload) leave the clock running. A client that sends no Sec-Fetch headers (an old browser) counts every request.
+
+
+def is_activity() -> bool:
+    if request.endpoint == IDLE_ENDPOINT:
+        return False
+    if request.endpoint == ACTIVITY_ENDPOINT:
+        return True
+    mode = request.headers.get("Sec-Fetch-Mode")
+    if mode is None:
+        return True
+    return mode == "navigate" and request.headers.get("Sec-Fetch-User") == "?1"
+
+
+def idle_seconds() -> int:
+    """Seconds without activity after which this browser's session ends, or 0 when it stays signed in."""
+    row = g.get("auth_session")
+    minutes = current_app.config["BW"].idle_minutes
+    if row is None or not minutes or row["remember_me"]:
+        return 0
+    return minutes * 60
+
+
+def idle_for(row: dict[str, Any]) -> float:
+    """Seconds since the activity of session *row* was last recorded."""
+    seen = parse(row["last_seen_at"])
+    return (utcnow() - seen).total_seconds() if seen is not None else 0.0
 
 
 def _ended_by_session_limit(raw: str, user_id: str | None) -> bool:

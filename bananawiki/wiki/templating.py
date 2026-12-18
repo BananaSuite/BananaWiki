@@ -378,6 +378,7 @@ def install(app: Flask) -> None:
             "rtl": i18n.is_rtl(),
             "languages": i18n.enabled_languages,
             "csrf_token": web.csrf_token,
+            "idle_seconds": auth.idle_seconds,
             "csp_nonce": web.csp_nonce,
             "current_user": user,
             "real_user": auth.real_user(),

@@ -72,6 +72,8 @@ class FakePortal:
             body = kwargs["json_body"]
             self.links[body["wiki_user_id"]] = body["account_id"]
             return _answer(200, b'{"ok": true}')
+        if path == "/oauth/signout":
+            return _answer(200, b'{"ok": true}')
         if path == "/oauth/unlink":
             body = kwargs["json_body"]
             self.links = {k: v for k, v in self.links.items() if v != body["account_id"]}
@@ -198,6 +200,48 @@ def test_linked_account_signs_in_by_stable_id(oauth_client, oauth_db, portal, ma
     assert oauth_client.get("/_probe/private").data == b"private"
     session_row = oauth_db.one("SELECT auth_method FROM user_sessions WHERE user_id = ?", (user["id"],))
     assert session_row["auth_method"] == "platform_oauth"
+
+
+def _linked(oauth_db, portal, user):
+    oauth_db.execute("INSERT INTO platform_oauth_links (account_id, user_id, linked_at) VALUES ('acct-1', ?, "
+                     "'2026-01-01 00:00:00')", (user["id"],))
+    portal.links[user["id"]] = "acct-1"
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_the_portals_keep_me_signed_in_decides_the_wiki_session(oauth_client, oauth_db, portal, make_user, keep):
+    user = make_user(f"kept{int(keep)}")
+    _linked(oauth_db, portal, user)
+    portal.profile = {**portal.profile, "keep_signed_in": keep}
+    response = _callback(oauth_client, _start(oauth_client))
+    row = oauth_db.one("SELECT remember_me FROM user_sessions WHERE user_id = ?", (user["id"],))
+    assert bool(row["remember_me"]) is keep
+    cookie = next(header for header in response.headers.getlist("Set-Cookie")
+                  if "session" in header.split("=", 1)[0] and "device" not in header.split("=", 1)[0])
+    assert ("Expires=" in cookie) is keep
+
+
+def test_signing_out_of_the_wiki_signs_the_portal_account_out_everywhere(oauth_client, oauth_db, portal, make_user):
+    user = make_user("leaving")
+    _linked(oauth_db, portal, user)
+    _callback(oauth_client, _start(oauth_client))
+    assert oauth_client.post("/logout").status_code == 302
+    signouts = [call for call in portal.calls if urlsplit(call[1]).path == "/oauth/signout"]
+    assert [call[2]["form"] for call in signouts] == [{"account_id": "acct-1"}]
+    assert "Authorization" in signouts[0][2]["headers"], "with the wiki's client credentials"
+
+
+def test_a_failing_portal_does_not_stop_signing_out(oauth_client, oauth_db, portal, make_user, monkeypatch):
+    user = make_user("leaving2")
+    _linked(oauth_db, portal, user)
+    _callback(oauth_client, _start(oauth_client))
+
+    def down(*args, **kwargs):
+        raise http.HttpError("unreachable")
+
+    monkeypatch.setattr(platform_oauth.http, "request", down)
+    assert oauth_client.post("/logout").status_code == 302
+    assert oauth_client.get("/_probe/private").status_code != 200
 
 
 def test_access_token_is_never_stored(oauth_client, oauth_db, portal, make_user):

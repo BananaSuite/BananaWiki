@@ -641,6 +641,18 @@
   });
 
   document.addEventListener("keydown", function (event) {
+    // "/" jumps to the page search, as in BananaChat; typing it into a field still types it.
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented) {
+      var active = document.activeElement;
+      var typing = active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+      var search = document.querySelector("[data-sidebar-search] input[name='q']");
+      if (!typing && search && search.getClientRects().length && !closest(search, "[hidden]")) {
+        event.preventDefault();
+        search.focus();
+        search.select();
+        return;
+      }
+    }
     if (event.key === "Escape") {
       var sidebarOpen = document.body.classList.contains("sidebar-open");
       var sidebar = document.querySelector(".sidebar");
@@ -653,6 +665,55 @@
       });
       if (sidebarOpen) BW.closeSidebar(sidebarHadFocus);
     }
+  });
+
+  // Signing out after inactivity. A session that does not stay signed in (a shared or public computer) ends
+  // after some minutes nobody uses it: <body data-idle-seconds>. Typing, clicking, touching or scrolling here
+  // counts; it is reported at most once a minute, with a last report for the end of a burst, and shared with
+  // this site's other tabs. Once nobody used any of them for the whole time, the page gives way to the sign-in
+  // page (data-idle-url), so what was on the screen is gone too.
+  BW.onReady(function () {
+    var body = document.body;
+    var seconds = Number(body.getAttribute("data-idle-seconds")) || 0;
+    var activityUrl = body.getAttribute("data-idle-activity");
+    var idleUrl = body.getAttribute("data-idle-url");
+    if (!seconds || !activityUrl || !idleUrl) return;
+    var KEY = "bw-last-activity";
+    var REPORT_EVERY = 60000;
+    var last = Date.now();
+    var reported = Date.now();
+    var stored = 0;
+    var pending = null;
+    function shared() {
+      try { return Number(localStorage.getItem(KEY)) || 0; } catch (e) { return 0; }
+    }
+    function report() {
+      pending = null;
+      reported = Date.now();
+      fetch(activityUrl, {
+        method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "X-CSRF-Token": BW.csrf(), "Accept": "application/json" }
+      }).catch(function () { /* offline: the next report says it */ });
+    }
+    function activity() {
+      last = Date.now();
+      if (last - stored > 5000) {
+        stored = last;
+        try { localStorage.setItem(KEY, String(last)); } catch (e) { /* storage off: this tab keeps its own time */ }
+      }
+      var wait = reported + REPORT_EVERY - last;
+      if (wait <= 0) report();
+      else if (!pending) pending = setTimeout(report, wait);
+    }
+    ["pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach(function (type) {
+      window.addEventListener(type, activity, { capture: true, passive: true });
+    });
+    function check() {
+      if (Date.now() - Math.max(last, shared()) < seconds * 1000) return;
+      location.replace(idleUrl + "?next=" + encodeURIComponent(location.pathname + location.search));
+    }
+    setInterval(check, 15000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
   });
 
   // Sidebar (mobile drawer) and theme
@@ -714,6 +775,33 @@
         }
         sync();
       });
+    }
+
+    // The top bar's sections: when the names no longer fit beside the brand and the account button,
+    // they move to the sidebar's drawer (body.topnav-hidden) instead of being cut off.
+    var topnav = document.querySelector("[data-topnav]");
+    if (topnav && window.ResizeObserver) {
+      var bar = topnav.parentElement;
+      var fitNav = function () {
+        document.body.classList.remove("topnav-hidden");
+        if (getComputedStyle(topnav).display === "none") return;
+        var used = 0;
+        Array.prototype.forEach.call(bar.children, function (child) {
+          if (child.classList.contains("topbar__spacer")) return;
+          used += child.getBoundingClientRect().width;
+        });
+        var style = getComputedStyle(bar);
+        used += parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+          + parseFloat(style.columnGap || 0) * (bar.children.length - 1);
+        document.body.classList.toggle("topnav-hidden", used > bar.clientWidth + 1);
+      };
+      var fitting = false;
+      new ResizeObserver(function () {
+        if (fitting) return;
+        fitting = true;
+        window.requestAnimationFrame(function () { fitting = false; fitNav(); });
+      }).observe(bar);
+      fitNav();
     }
 
     var themeButton = document.querySelector("[data-theme-toggle]");

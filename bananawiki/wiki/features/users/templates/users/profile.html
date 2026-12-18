@@ -20,7 +20,6 @@
       {% if is_own %}
       <p class="btn-row">
         {% if can_edit %}<a class="btn btn--small" href="{{ url_for('users.edit_profile') }}">{{ t('users.profile.edit') }}</a>{% endif %}
-        <a class="btn btn--small" href="{{ url_for('users.settings') }}">{{ t('users.nav.settings') }}</a>
       </p>
       {% endif %}
     </div>

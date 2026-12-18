@@ -76,7 +76,7 @@ def test_the_name_is_taken_by_someone_else_so_a_free_one_is_suggested(browser, p
 def test_the_other_persons_account_cannot_be_connected_without_its_password(browser, portal, people, wiki_db):
     _arrive(browser)
     refused = browser.post("/platform-oauth/merge", data={"username": "alex", "password": PASSWORD})
-    assert refused.status_code == 401 and "Wrong username or password." in refused.get_data(as_text=True)
+    assert refused.status_code == 401 and "Incorrect username or password." in refused.get_data(as_text=True)
     assert _link_of(wiki_db) is None and not signed_in(browser)
     assert portal.links == {}
 

@@ -274,7 +274,9 @@ def test_a_bad_cursor_is_refused(web, wiki, after):
 
 
 def _known_to_wiki(web, login, wiki, account):
-    """*account* signed in to the wiki once and the wiki linked it to its wiki account ``w-<username>``."""
+    """*account* signed in to the wiki once and the wiki linked it to its wiki account ``w-<username>``.
+
+    It then signs out of the portal, which signs it out of every wiki too: one ``signed_out`` event."""
     login(web, account)
     _token(web, wiki, _allow(web, wiki))
     linked = web.post("/oauth/link", headers=wiki["auth"], json={
@@ -295,7 +297,8 @@ def test_a_new_password_signs_the_account_out_of_its_wikis(portal, web, make_acc
         from bananawiki.hosting import accounts
 
         accounts.set_password(member["id"], "another password 42", actor_id=member["id"], reason="test")
-    assert _events(web, wiki) == [(member["id"], f"w-{member['username']}", "password_changed")]
+    assert _events(web, wiki) == [(member["id"], f"w-{member['username']}", "signed_out"),
+                                  (member["id"], f"w-{member['username']}", "password_changed")]
 
 
 def test_suspension_deletion_and_scheduled_deletion_sign_out(portal, web, make_account, login, wiki, query):
@@ -321,7 +324,8 @@ def test_a_merge_signs_the_source_out_and_hands_its_consent_on(portal, web, make
         from bananawiki.hosting import merges
 
         merges.admin_merge(source["username"], target["username"], admin)
-    assert _events(web, wiki) == [(source["id"], f"w-{source['username']}", "merged")]
+    assert _events(web, wiki) == [(source["id"], f"w-{source['username']}", "signed_out"),
+                                  (source["id"], f"w-{source['username']}", "merged")]
     assert query("SELECT account_id FROM hosting_oauth_grants") == [{"account_id": target["id"]}]
     login(web, target)
     assert _asks_to_continue(_authorize_get(web, wiki)), "the target already allowed what the source allowed"

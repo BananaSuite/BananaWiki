@@ -463,7 +463,9 @@ def test_app_credentials_do_not_open_the_wiki_endpoints(portal, web, make_app, m
     basic = {"Authorization": "Basic " + base64.b64encode(f"{app['client_id']}:{app['secret']}".encode()).decode()}
     client = portal.test_client()
     assert client.get("/oauth/link-status?account_id=" + owner["id"], headers=basic).status_code == 401
-    assert client.get("/oauth/signouts?after=0", headers=basic).status_code == 401
+    # Sign-outs are the one endpoint apps share with wikis: they get their own, without wiki accounts.
+    signed_out = client.get("/oauth/signouts?after=0", headers=basic)
+    assert signed_out.status_code == 200 and signed_out.get_json()["events"] == []
     assert client.post("/oauth/link", headers=basic, json={"account_id": owner["id"], "wiki_user_id": "1",
                                                            "access_token": token}).status_code == 403
     assert client.post("/oauth/unlink", headers=basic, json={"account_id": owner["id"]}).status_code == 403

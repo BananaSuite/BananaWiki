@@ -2,11 +2,9 @@
 
 .admin-main { min-width: 0; }
 
-/* The administration menu in the sidebar: a way back to the wiki, the dashboard, then one list per group. */
-.admin-nav__back { display: flex; align-items: center; gap: .4rem; padding: .3rem .55rem; color: var(--muted);
-  font-size: var(--font-size-sm); border-radius: var(--radius-sm); }
-.admin-nav__back:hover { color: var(--bw-text); background: var(--surface-2); text-decoration: none; }
-.admin-nav__group .sidebar__section-title { margin-top: .25rem; }
+/* The administration menu in the sidebar: the dashboard, then one list per group (the top bar's
+   sections lead back to the wiki). */
+.admin-nav__group .sidebar__section-title { margin-top: 0; }
 
 /* Two lists side by side on the dashboard (recent edits, newest accounts); one column on phones. */
 .admin-columns { display: grid; gap: 0 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
@@ -28,7 +26,7 @@
 .traffic-chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding-top: .5rem;
   border-bottom: 1px solid var(--border-strong); }
 .traffic-chart__bar { flex: 1 1 0; min-width: 2px; background: color-mix(in srgb, var(--bw-text) 35%, transparent);
-  border-radius: 2px 2px 0 0; min-height: 1px; position: relative; }
+  border-radius: 1px 1px 0 0; min-height: 1px; position: relative; }
 .traffic-chart__bar:hover { background: var(--bw-primary); }
 .traffic-chart__axis { display: flex; justify-content: space-between; font-size: var(--font-size-xs); color: var(--muted); margin-top: .3rem; }
 

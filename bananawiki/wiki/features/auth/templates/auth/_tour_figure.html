@@ -6,11 +6,6 @@
   <div class="tour-mock__item tour-mock__item--child">{{ t('auth.tour.mock.page') }}</div>
   <div class="tour-mock__item tour-mock__item--child">{{ t('auth.tour.mock.page') }}</div>
   {% if highlight == 'editor' %}<div class="tour-mock__item tour-mock__hl">+ {{ t('auth.tour.mock.new_page') }}</div>{% endif %}
-  {#- The apps sit in the lower part of the sidebar, under "Apps", as in the real one. -#}
-  {% if highlight == 'apps' and apps %}<div class="tour-mock__apps tour-mock__hl">
-    <div class="tour-mock__label">{{ t('auth.tour.mock.apps_title') }}</div>
-    {% for name in apps %}<div class="tour-mock__item">{{ name }}</div>{% endfor %}
-  </div>{% endif %}
 </div>
 {%- endmacro %}
 
@@ -18,6 +13,8 @@
 <div class="tour-mock" aria-hidden="true">
   <div class="tour-mock__topbar">
     <span class="{% if kind == 'home' %}tour-mock__hl{% endif %}">{{ site_name() }}</span>
+    {#- The apps are sections of the top bar, after the site name, as in the real one. -#}
+    {% if kind == 'apps' and apps %}<span class="tour-mock__topnav tour-mock__hl">{% for name in apps %}<span>{{ name }}</span>{% endfor %}</span>{% endif %}
     <span class="tour-mock__spacer"></span>
     <span class="{% if kind == 'settings' %}tour-mock__hl{% endif %}"><span class="tour-mock__avatar" aria-hidden="true"></span>{{ t('auth.tour.mock.account') }}</span>
   </div>

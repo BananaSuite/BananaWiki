@@ -38,12 +38,19 @@
 .bw-nav { display: flex; flex-direction: column; gap: .5rem; }
 .sidebar__search-field { position: relative; }
 .sidebar__search-field > svg { position: absolute; inset-inline-start: .65rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.sidebar__search-field > input { padding-inline-start: 2rem; }
+.sidebar__search-field > input { padding-inline-start: 2rem; padding-inline-end: 1.75rem; }
+/* The key that focuses the search ("/", bananawiki.js), shown until the field is in use. */
+.search-key { position: absolute; inset-inline-end: .375rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+:is(input:focus, input:not(:placeholder-shown)) + .search-key { display: none; }
+@media (pointer: coarse) { .search-key { display: none; } }
 .nav-tree details > .nav-list, .nav-tree__children { margin-left: .75rem; padding-left: .5rem; border-left: 1px solid var(--border); }
 .nav-tree summary .nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bw-nav .sidebar__section-title .nav-create { font-size: var(--font-size-xs); min-height: 1.875rem; padding: .2rem .55rem; color: var(--bw-text); }
-.nav-manage { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: .35rem .55rem; }
-.nav-manage a { color: var(--muted); }
+.bw-nav { gap: .375rem; }
+.bw-nav .sidebar__section-title .nav-create { gap: .25rem; margin-inline-end: -.375rem; color: var(--muted); }
+.bw-nav .sidebar__section-title .nav-create:hover { color: var(--heading); }
+.bw-nav .sidebar__search { margin-bottom: .375rem; }
+.nav-manage { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: .375rem .5rem; font-size: var(--font-size-sm); }
+.nav-manage a { color: var(--faint); }
 .nav-manage a:hover, .nav-manage a:focus-visible { color: var(--bw-accent); }
 .sidebar__search-scope { display: none; align-items: center; gap: .45rem; margin-top: .5rem; }
 .sidebar__search:focus-within .sidebar__search-scope,
@@ -51,8 +58,8 @@
 .sidebar__search-scope input { width: auto; flex: 0 0 auto; }
 .nav-link--hidden .nav-label { text-decoration: line-through; opacity: .75; }
 .nav-more a { color: var(--muted); font-size: var(--font-size-ui); }
-.nav-search-results { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: .35rem; display: grid; gap: .15rem; font-size: var(--font-size-ui); }
-.nav-search-results a { display: block; padding: .25rem .4rem; border-radius: var(--radius-sm); color: var(--bw-text); }
+.nav-search-results { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: .25rem; display: grid; gap: 1px; font-size: var(--font-size-ui); box-shadow: var(--shadow); }
+.nav-search-results a { display: block; padding: .25rem .5rem; border-radius: var(--radius-sm); color: var(--bw-text); }
 .nav-search-results a:hover, .nav-search-results a:focus { background: var(--surface-2); text-decoration: none; }
 .nav-search-results small { display: block; color: var(--muted); }
 .nav-tree--page summary { font-size: 1rem; }
@@ -67,8 +74,7 @@
   .nav-tree--reorder summary .nav-label, .nav-tree--page [data-reorder-item] > a .nav-label { white-space: normal; overflow-wrap: anywhere; }
 }
 /* The category being shown, in the sidebar tree. */
-.nav-tree summary[aria-current="page"] { background: color-mix(in srgb, var(--bw-primary) 10%, transparent); color: var(--heading);
-  box-shadow: inset 2px 0 var(--bw-primary); }
+.nav-tree summary[aria-current="page"] { background: var(--surface-2); color: var(--heading); }
 .nav-tree__actions { position: absolute; inset-block-start: 0; inset-inline-end: .55rem; z-index: 1; display: flex;
   align-items: center; gap: .35rem; min-height: 2.2rem; }
 @media (pointer: coarse) { .nav-tree--page summary, .nav-tree__actions { min-height: 2.75rem; } }
@@ -172,18 +178,16 @@
 .category-manage__sequential { align-items: flex-start; flex-wrap: nowrap; justify-content: space-between; }
 .page-list + .h3, .page-list + .btn + .h3 { margin-top: 1.5rem; }
 
-/* Feature actions keep menu styling; dialogs render outside the dropdown. */
-/* As specific as needed to beat ".menu__panel .btn": slotted buttons read as plain menu items. */
+/* Feature actions are rows of the page's actions menu; dialogs render outside the dropdown.
+   As specific as needed to beat ".menu__panel .btn": slotted buttons read as plain menu items. */
 .page-actions-menu .page-actions-menu__tools > :is(a, button), .page-actions-menu .page-actions-menu__tools > form > button {
-  width: 100%; justify-content: flex-start; padding: .45rem .65rem; background: none; border: 0;
-  font-size: var(--font-size-ui); font-weight: 400; line-height: inherit; white-space: normal; text-align: left; }
+  width: 100%; min-height: var(--row-height); justify-content: flex-start; padding: .25rem .5rem; background: none; border: 0;
+  font-size: var(--font-size-ui); font-weight: 400; line-height: 1.35; white-space: normal; text-align: left; }
 .page-actions-menu .page-actions-menu__tools > :is(a, button):hover, .page-actions-menu .page-actions-menu__tools > form > button:hover {
   background: var(--surface-2); }
-.page-actions-menu__tools > .menu { position: static; }
-.page-actions-menu .page-actions-menu__tools > .menu > summary { display: flex; justify-content: space-between; width: 100%;
-  padding: .45rem .65rem; border: 0; background: none; font-size: var(--font-size-ui); font-weight: 400; line-height: inherit; }
-.page-actions-menu .page-actions-menu__tools > .menu > summary:hover { background: var(--surface-2); }
-.page-actions-menu__tools > .menu > .menu__panel { position: static; min-width: 0; margin-left: .65rem; padding: 0; border: 0; border-left: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.page-actions-menu__tools > hr:first-child { display: none; }
+.page-actions-menu__tools > hr:first-child + .menu__label { padding-top: .25rem; }
+.page-actions-menu .menu__panel { min-width: 14rem; }
 .search-form { margin-bottom: 1.75rem; }
 .search-options { border-block: 0; padding-block: 0; margin-top: .75rem; }
 .search-options > summary { color: var(--muted); font-size: var(--font-size-ui); width: max-content; }

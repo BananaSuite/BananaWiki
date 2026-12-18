@@ -92,6 +92,7 @@ instance directory (never overwriting anything). See [UPGRADING](../UPGRADING.md
 | `BW_BACKGROUND_IMAGE_MAX_PIXELS` | 16000000 | Largest background picture in pixels. |
 | `BW_BACKGROUND_IMAGE_MAX_DIMENSION` | 2560 (at least 16) | Background pictures are scaled down to this width/height. |
 | `BW_MIN_FORM_SECONDS` | 0.4 | With bot protection on, sign-up forms sent faster than this are refused. |
+| `BW_IDLE_MINUTES` | 10 (0 = never) | A session without **Stay signed in** (a shared or public computer) ends after this many minutes without activity: opening pages, typing, clicking or scrolling. Requests that pages make by themselves do not count. The open page then shows the sign-in page. |
 | `BW_MEMORY_LIMIT_MB` | 0 (none) | Address-space limit (`RLIMIT_AS`) for each process. |
 | `BW_NOFILE_LIMIT` | 0 (none) | Open-files limit (`RLIMIT_NOFILE`) for each process. |
 
@@ -99,7 +100,8 @@ Fixed limits (not configurable): whole-site import archives up to 500 MiB,
 custom page files 16 MiB, hosted videos on custom pages 100 MiB (lowered by
 the `custom_pages_max_video_size_mb` setting), JSON request bodies 2 MiB,
 form fields 2 MiB in memory, sessions 7 days (30 days with "remember me";
-without it the cookie ends with the browser session).
+without it the cookie ends with the browser session, and the session after
+`BW_IDLE_MINUTES` without activity).
 
 ## Database tuning
 
@@ -368,6 +370,7 @@ passes it `BW_ALLOW_EXTERNAL_PLUGINS=0`.
 | `HOSTING_TERMS_VERSION` | the release's `TERMS_VERSION` | Version (`YYYY-MM-DD`) printed on the terms and privacy pages you publish: what sign-ups and `/account/terms` record as accepted. Set it whenever you publish new pages. See [hosting](hosting.md#help-centre-and-legal-pages). |
 | `HOSTING_TERMS_REQUIRED_VERSION` | none | Terms version (`YYYY-MM-DD`) every account must have accepted. Accounts that accepted an older version, or none, are sent to `/account/terms` to accept the current terms before anything else, and their API tokens and wiki sign-ins are refused meanwhile (they can still download their data, revoke tokens, delete their account or sign out). Must not be later than `HOSTING_TERMS_VERSION`: the portal refuses to start otherwise. See [hosting](hosting.md#help-centre-and-legal-pages). |
 | `HOSTING_SIGNUPS_PER_IP_PER_DAY` | 10 (0 = none) | Accounts the sign-up form creates per client address and day (an IPv6 client counts as its /64). |
+| `HOSTING_IDLE_MINUTES` | 10 (0 = never) | A portal session without **Keep me signed in** (a shared or public computer) ends after this many minutes without activity, as on the wikis, BananaChat and BananaGit. See [hosting](hosting.md). |
 | `HOSTING_NEW_ACCOUNT_DAYS` | 7 (0 = off) | How long an account from the sign-up form that no administrator approved counts as new. |
 | `HOSTING_NEW_ACCOUNT_MAX_INSTANCES` | 1 | Wikis a new account may hold (at most `MAX_INSTANCES_PER_ACCOUNT`). |
 | `HOSTING_NEW_ACCOUNT_SHARE_PERCENT` | 50 | Share of the platform's wiki limit that the wikis of all new accounts together may use, so throwaway sign-ups cannot fill the platform. |

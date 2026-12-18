@@ -487,6 +487,8 @@ def _install_request_pipeline(app: Flask, cfg: Config) -> None:
                 return None
             if g.get("session_ended") and not auth.wants_json():
                 auth.flash_t("flash.session_expired", "info")
+            if g.get("session_idle") and not auth.wants_json():
+                auth.flash_t("flash.idle_signed_out", "info", minutes=app.config["BW"].idle_minutes)
             return auth.redirect_to_login()
 
         block = auth.account_block(user)

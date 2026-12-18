@@ -44,7 +44,7 @@ dialog .prose table, .card .prose table { --scroll-cover: var(--surface); }
 .prose td:last-child { overflow-wrap: anywhere; min-width: 10rem; }
 @media (max-width: 600px) { .prose td:last-child { min-width: 8rem; } }
 .prose td a.mention { white-space: nowrap; }
-.prose th { background: color-mix(in srgb, var(--surface) 50%, transparent); color: var(--heading); font-weight: 600; text-align: left; border-top: 1px solid var(--border); }
+.prose th { background: color-mix(in srgb, var(--surface) 50%, transparent); color: var(--heading); font-size: .875em; font-weight: 600; text-align: left; border-top: 1px solid var(--border); }
 .prose td { font-variant-numeric: tabular-nums; }
 .prose :is(th, td)[align="left"] { text-align: left; }
 .prose :is(th, td)[align="center"] { text-align: center; }

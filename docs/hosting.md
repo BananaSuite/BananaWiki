@@ -891,6 +891,33 @@ platforms.
   sessions cannot be told apart by the portal device that opened them, so
   *Sign out other devices* ends those of the current device too: a stolen
   portal session leaves nothing behind on the wikis it reached.
+* **One sign-out for the suite.** Signing out of the portal (**Sign out**)
+  signs the account out of every wiki and app as above, and ends its portal
+  sessions on every device. A wiki or an app the account signed out of asks
+  the portal to do the same (`POST /oauth/signout` with its client
+  credentials and `account_id`; an account that never signed in to that
+  client gets the same answer and nothing happens). Apps fetch their own
+  sign-outs from `GET /oauth/signouts` with their credentials
+  (`hosting_oauth_app_signouts`, events without `wiki_user_id`), so
+  BananaChat and BananaGit end their sessions within a minute too.
+* **Keep me signed in.** The portal's sign-in page has the box: a kept session
+  lasts 30 days across browser restarts, any other ends with the browser (and
+  after 7 days). Codes and tokens carry the choice (`keep_signed_in` in the
+  token response and userinfo); wikis and apps signed in through the portal
+  keep their own session as long, so it is chosen once for the suite.
+* **Signing out after inactivity.** A session without **Keep me signed in** (a
+  shared or public computer) ends after `HOSTING_IDLE_MINUTES` (10) nobody uses
+  it, on the portal as on the wikis (`BW_IDLE_MINUTES`), BananaChat
+  (`BC_IDLE_MINUTES`) and BananaGit (`IDLE_SIGN_OUT_MINUTES`); each counts its
+  own activity. Activity is what a person does: opening a page or sending a
+  form themselves (browsers mark those navigations `Sec-Fetch-User: ?1`), and
+  typing, clicking or scrolling, which the page reports at most once a minute
+  (`POST /session/activity`). Requests pages make by themselves (an automatic
+  reload, polling) leave the clock running; a browser without `Sec-Fetch-*`
+  headers counts every request. When the time is up the open page goes to
+  `/session/idle`, which ends the session and shows the sign-in page, so
+  nothing stays on the screen; a session another tab kept in use goes back.
+  The sign-in pages say under the box what leaving it unticked means.
 * **Limits.** A wiki calls the portal's sign-in endpoints (`/oauth/token`,
   `/oauth/userinfo`, `/oauth/link`, `/oauth/link-status`, `/oauth/signouts`
   and the others) from its own address on behalf of all its users, so they

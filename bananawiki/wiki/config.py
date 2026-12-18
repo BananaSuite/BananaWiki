@@ -91,6 +91,8 @@ class Config:
     background_image_max_dimension: int
     remember_me_days: int
     session_days: int
+    # A session without "Stay signed in" ends after this many minutes without activity (0: never).
+    idle_minutes: int
     min_form_seconds: float
     memory_limit_mb: int
     nofile_limit: int
@@ -319,6 +321,7 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
         background_image_max_dimension=env.int("BW_BACKGROUND_IMAGE_MAX_DIMENSION", 2560, minimum=16),
         remember_me_days=30,
         session_days=7,
+        idle_minutes=env.int("BW_IDLE_MINUTES", 10, minimum=0, maximum=1440),
         min_form_seconds=env.float("BW_MIN_FORM_SECONDS", 0.4, minimum=0.0),
         memory_limit_mb=env.int("BW_MEMORY_LIMIT_MB", 0, minimum=0),
         nofile_limit=env.int("BW_NOFILE_LIMIT", 0, minimum=0),

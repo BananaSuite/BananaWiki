@@ -6,7 +6,6 @@
   <h1>{{ t('chat.dm.title') }}</h1>
   <div class="page-header__actions">
     {% if can_start %}<a class="btn btn--primary" href="{{ url_for('chat.dm_new') }}">{{ t('chat.dm.new') }}</a>{% endif %}
-    <a class="btn" href="{{ url_for('chat.group_list') }}">{{ t('chat.nav.groups') }}</a>
   </div>
 </header>
 {% if chats %}

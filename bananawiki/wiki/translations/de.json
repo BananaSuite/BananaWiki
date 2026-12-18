@@ -70,6 +70,7 @@
   "error.go_home": "Zur Startseite",
   "error.reference": "Referenz: {id}",
   "flash.session_expired": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+  "flash.idle_signed_out": "Du wurdest nach {minutes} Minuten ohne Aktivität abgemeldet.",
   "footer.powered_by": "BananaWiki {version}",
   "footer.source": "Quellcode",
   "js.close": "Schließen",

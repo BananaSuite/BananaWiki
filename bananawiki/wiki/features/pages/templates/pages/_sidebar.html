@@ -4,14 +4,15 @@
 <div class="bw-nav" data-nav-tree>
   <div class="sidebar__section-title">
     <span>{{ t('pages.nav.title') }}</span>
-    {% if can_create %}<a class="btn btn--small nav-create" href="{{ url_for('pages.create', category_id=current.category_id if current and current.category_id else None) }}">{{ t('pages.nav.new_page') }}</a>{% endif %}
+    {% if can_create %}<a class="btn btn--ghost btn--small nav-create" href="{{ url_for('pages.create', category_id=current.category_id if current and current.category_id else None) }}"><span aria-hidden="true">+</span> {{ t('pages.nav.new_page') }}</a>{% endif %}
   </div>
   <form class="sidebar__search" role="search" method="get" action="{{ url_for('pages.search_page') }}"
         data-sidebar-search data-api="{{ url_for('pages.api_sidebar_search') }}">
     <div class="sidebar__search-field">
       {{ icon('search', 16) }}
       <input type="search" name="q" autocomplete="off" maxlength="200" placeholder="{{ t('pages.nav.search_placeholder') }}"
-             aria-label="{{ t('pages.nav.search_label') }}">
+             aria-label="{{ t('pages.nav.search_label') }}" aria-keyshortcuts="/">
+      <kbd class="search-key" aria-hidden="true">/</kbd>
     </div>
     <label class="check small sidebar__search-scope"><input type="checkbox" name="scope" value="content" data-search-content> <span>{{ t('pages.nav.search_content') }}</span></label>
     <div class="nav-search-results" data-search-results hidden aria-live="polite"></div>
@@ -42,9 +43,9 @@
     </details>
     {% endif %}
   </div>
+  {#- New categories are made on the All pages page, next to the tree they join. -#}
   <div class="nav-manage small">
-    <a href="{{ url_for('pages.navigation_page') }}">{{ t('pages.nav.all_pages') }}</a>
-    {% if can_create_category %}<a href="{{ url_for('pages.navigation_page') }}#new-category">{{ t('pages.nav.new_category') }}</a>{% endif %}
+    <a href="{{ url_for('pages.navigation_page') }}">{{ t('pages.nav.all_pages') }} <span aria-hidden="true">→</span></a>
   </div>
 </div>
 <script src="{{ asset_url('navigation.js', blueprint='pages') }}" defer></script>

@@ -236,8 +236,6 @@
   "pages.bm.simple_editor_hint": "Blendet Code, Zitate, Tabellen, Videos und die Änderungszusammenfassung aus.",
   "pages.bm.simple_actions": "Weniger Seitenaktionen",
   "pages.bm.simple_actions_hint": "Blendet das Ändern der Adresse einer Seite und das Ausblenden einer Seite aus Listen aus.",
-  "pages.bm.simple_reading": "Einfachere Seitenansicht",
-  "pages.bm.simple_reading_hint": "Blendet die Links zum Seitenverlauf aus.",
   "pages.bm.simple_sidebar": "Kürzere Seitenleiste",
   "pages.bm.simple_sidebar_hint": "Zeigt nur Seiten, Kanban-Boards und Canvas. Andere Apps bleiben unter ihren Adressen erreichbar.",
   "wiki.error.cannot_delete_home": "Die Startseite kann nicht gelöscht werden.",

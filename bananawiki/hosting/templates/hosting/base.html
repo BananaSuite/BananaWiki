@@ -26,9 +26,12 @@
   {% endif %}
   {% block head %}{% endblock %}
 </head>
-<body>
+{%- set idle = idle_seconds() %}
+<body{% if idle %} data-idle-seconds="{{ idle }}" data-idle-activity="{{ url_for('auth.session_activity') }}" data-idle-url="{{ url_for('auth.session_idle') }}"{% endif %}>
   <a class="skip-link" href="#main">{{ t('hosting.skip_to_main') }}</a>
   <div class="board">
+  {#- One bar, as on the wikis and BananaChat: the name, the sections, then "Go to", the theme and the account menu.
+      On narrow windows the sections fold into the Menu button's list. -#}
   <header class="topbar board-header">
     {#- The sunglasses are kept in this browser only (mascot.js, data-mascot-store="local"). Switched off under
         Settings → Easter eggs, no clicks put them on (0). -#}
@@ -36,30 +39,7 @@
     <button type="button" class="mascot" data-mascot data-mascot-store="local" data-mascot-clicks="{{ mascot.CLICKS_FOR_SHADES if eggs.shades else 0 }}"
             aria-label="{{ t('js.mascot.label') }}" title="{{ t('js.mascot.label') }}"><span class="mascot__body">{{ mascot.svg('normal') }}</span></button>
     <a class="topbar__brand" href="{{ url_for('public.index') }}"><span>{{ service_name }}</span></a>
-    {#- The platform's main wikis and its other apps, on the right of the header just before "Signed in as". A
-        disclosure that works without scripts; hosting.js adds aria-expanded, Escape and the arrow keys. Hidden
-        when there is nothing to list. -#}
-    {% set goto = goto_menu() %}
-    {% if goto %}
-    <details class="goto-menu" data-goto-menu>
-      <summary class="goto-menu__toggle">{{ t('hosting.goto.title') }}</summary>
-      <ul class="goto-menu__list" id="goto-menu-list" aria-label="{{ t('hosting.goto.title') }}">
-        {% for item in goto %}
-        <li class="goto-menu__item goto-menu__item--{{ item.kind }}">
-          <a href="{{ item.url }}" rel="noopener"{% if item.note %} aria-describedby="goto-note-{{ item.kind }}"{% endif %}>{{ item.label }}</a>
-          {% if item.note %}<p class="goto-menu__note" id="goto-note-{{ item.kind }}">{{ item.note }}</p>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-    </details>
-    {% endif %}
-    {% if current_account %}<p class="board-header__user">{{ t('hosting.nav.signed_in_as') }} <strong>{{ current_account.username }}</strong></p>{% endif %}
-    <button type="button" class="btn btn--small hosting-menu-toggle" data-nav-toggle aria-controls="hosting-nav" aria-expanded="false">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="icon-menu" d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="icon-close" d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>{{ t('hosting.nav.menu') }}</span>
-    </button>
-  </header>
-  <nav class="topbar__actions hosting-nav" id="hosting-nav" aria-label="{{ t('hosting.nav.label') }}">
+    <nav class="topbar__actions hosting-nav" id="hosting-nav" aria-label="{{ t('hosting.nav.label') }}">
     <span class="hosting-nav__links">
     {% if current_account %}
     {#- While a gate holds the account on one page, only links that page lets through are offered. -#}
@@ -74,32 +54,62 @@
     <a href="{{ url_for('public.help_index') }}" {% if request.endpoint and request.endpoint.startswith('public.help') %}aria-current="page"{% endif %}>{{ t('hosting.nav.help') }}</a>
     {% if not current_account %}<a href="{{ url_for('auth.login') }}" {% if request.endpoint == 'auth.login' %}aria-current="page"{% endif %}>{{ t('hosting.nav.login') }}</a>{% endif %}
     </span>
-    <span class="hosting-nav__tools">
-      {% if current_account %}
-      <form class="inline" method="post" action="{{ url_for('public.set_theme') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="theme_mode" value="{{ 'dark' if theme() == 'light' else 'light' }}">
-        <button type="submit" class="btn btn--small" title="{{ t('hosting.nav.toggle_theme') }}">{{ t('hosting.nav.theme_dark') if theme() == 'light' else t('hosting.nav.theme_light') }}</button>
-      </form>
-      {% else %}
-      <button type="button" class="btn btn--small" data-theme-toggle title="{{ t('hosting.nav.toggle_theme') }}"
-              data-label-light="{{ t('hosting.nav.theme_light') }}" data-label-dark="{{ t('hosting.nav.theme_dark') }}">{{ t('hosting.nav.theme_dark') if theme() == 'light' else t('hosting.nav.theme_light') }}</button>
-      {% endif %}
-      <form class="inline" method="post" action="{{ url_for('public.change_language') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="visually-hidden" for="lang-select">{{ t('hosting.nav.language') }}</label>
-        <select id="lang-select" name="language" data-autosubmit class="hosting-lang">
-          {% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
-        </select>
-      </form>
-      {% if current_account %}
-      <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn--small">{{ t('hosting.nav.logout') }}</button>
-      </form>
-      {% endif %}
-    </span>
-  </nav>
+    </nav>
+    {% set goto = goto_menu() %}
+    {% if goto %}
+    <details class="goto-menu" data-goto-menu>
+      <summary class="goto-menu__toggle">{{ t('hosting.goto.title') }}</summary>
+      <ul class="goto-menu__list" id="goto-menu-list" aria-label="{{ t('hosting.goto.title') }}">
+        {% for item in goto %}
+        <li class="goto-menu__item goto-menu__item--{{ item.kind }}">
+          <a href="{{ item.url }}" rel="noopener"{% if item.note %} aria-describedby="goto-note-{{ item.kind }}"{% endif %}>{{ item.label }}</a>
+          {% if item.note %}<p class="goto-menu__note" id="goto-note-{{ item.kind }}">{{ item.note }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% if current_account %}
+    <form class="inline board-header__theme" method="post" action="{{ url_for('public.set_theme') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="theme_mode" value="{{ 'dark' if theme() == 'light' else 'light' }}">
+      <button type="submit" class="btn btn--ghost btn--icon" aria-label="{{ t('hosting.nav.toggle_theme') }}" title="{{ t('hosting.nav.toggle_theme') }}"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+    </form>
+    {#- The account menu: who is signed in, the interface language and Sign out ("Your account" is a section). -#}
+    <details class="menu account-menu board-header__user">
+      <summary class="btn btn--ghost" aria-label="{{ t('hosting.nav.account_menu') }}">
+        <span class="avatar" aria-hidden="true">{{ current_account.username[:1]|upper }}</span>
+        <span class="board-header__username">{{ current_account.username }}</span>
+      </summary>
+      <div class="menu__panel">
+        <div class="menu__identity">
+          <span class="avatar" aria-hidden="true">{{ current_account.username[:1]|upper }}</span>
+          <div><span>{{ t('hosting.nav.signed_in_as') }}</span><strong>{{ current_account.username }}</strong></div>
+        </div>
+        <hr>
+        <form class="menu__field" method="post" action="{{ url_for('public.change_language') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="lang-select">{{ t('hosting.nav.language') }}</label>
+          <select id="lang-select" name="language" data-autosubmit class="hosting-lang">
+            {% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+          <noscript><button type="submit" class="btn btn--small">{{ t('common.save') }}</button></noscript>
+        </form>
+        <hr>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">{{ t('hosting.nav.logout') }}</button>
+        </form>
+      </div>
+    </details>
+    {% else %}
+    <button type="button" class="btn btn--ghost btn--icon board-header__theme" data-theme-toggle aria-label="{{ t('hosting.nav.toggle_theme') }}" title="{{ t('hosting.nav.toggle_theme') }}"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+    {% endif %}
+    <button type="button" class="btn btn--small hosting-menu-toggle" data-nav-toggle aria-controls="hosting-nav" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="icon-menu" d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="icon-close" d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>{{ t('hosting.nav.menu') }}</span>
+    </button>
+  </header>
   {% for banner in banners() %}
   <div class="banner hosting-banner hosting-banner--{{ banner.color }}{% if not banner.not_removable %} banner--dismissible{% endif %}" data-banner-id="{{ banner.id }}" data-banner-revision="{{ banner.revision }}"
        {% if banner.custom_background %}style="background:{{ banner.custom_background }};color:{{ banner.custom_text_color }}"{% endif %}>
@@ -150,6 +160,13 @@
       {% endif %}
     </div>
   </main>
+  {#- Visitors pick the language here, as under the wikis' and BananaChat's sign-in cards; members in the account menu. -#}
+  {% if not current_account %}
+  <form class="language-switch" method="post" action="{{ url_for('public.change_language') }}" aria-label="{{ t('hosting.nav.language') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for code, name in languages.items() %}<button type="submit" name="language" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}
+  </form>
+  {% endif %}
   <footer class="site-footer">
     <p>{{ t('hosting.footer', version=app_version) }}</p>
     <p><a href="{{ source_url }}">{{ t('hosting.footer.source') }}</a> · <a href="{{ url_for('public.help_index') }}">{{ t('hosting.nav.help') }}</a> · <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>

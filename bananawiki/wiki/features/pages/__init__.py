@@ -64,7 +64,8 @@ FEATURE = Feature(
     simplifications=[
         Simplification("pages.simple_editor", "pages.bm.simple_editor", "pages.bm.simple_editor_hint"),
         Simplification("pages.simple_actions", "pages.bm.simple_actions", "pages.bm.simple_actions_hint"),
-        Simplification("pages.simple_reading", "pages.bm.simple_reading", "pages.bm.simple_reading_hint"),
+        # "pages.simple_reading" (no History link in BM mode) was retired: since every simplification applies
+        # together, it left wikis in BM mode with no way to page history.
         Simplification("pages.simple_sidebar", "pages.bm.simple_sidebar", "pages.bm.simple_sidebar_hint"),
     ],
     order=10,

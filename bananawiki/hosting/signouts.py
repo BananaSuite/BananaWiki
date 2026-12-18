@@ -9,6 +9,14 @@ or a live access token) in ``hosting_oauth_signouts``. A repeated event
 replaces the identical older one, so the queue holds at most one event per
 wiki, account, wiki account and reason, however often an account signs out.
 
+Apps (BananaChat, BananaGit, anything registered under **Developer apps**) get
+the same events in ``hosting_oauth_app_signouts``, one row per app the account
+allowed or holds a token for, and fetch them from the same endpoint with their
+own client credentials (without ``wiki_user_id``: an app keeps its own link to
+the portal account). Signing out of any wiki or app asks the portal to sign the
+account out of all of them (``POST /oauth/signout``), and signing out of the
+portal does too: one sign-out ends the account's sessions across the suite.
+
 Wikis fetch their rows with their client credentials
 (``GET /oauth/signouts?after=<id>``, see :mod:`.routes.oauth`) every minute
 and end the sessions that the linked wiki account started through platform
@@ -53,8 +61,27 @@ def _wikis_of(account_id: str, instance_id: str | None) -> list[dict[str, Any]]:
     )
 
 
+def _apps_of(account_id: str) -> list[str]:
+    """The apps that may hold sessions of *account_id*: allowed by it, or holding one of its tokens."""
+    return [row["id"] for row in db.all(
+        "SELECT a.id FROM hosting_oauth_apps a WHERE "
+        "EXISTS (SELECT 1 FROM hosting_oauth_app_grants g WHERE g.app_id = a.id AND g.account_id = ?) "
+        "OR EXISTS (SELECT 1 FROM hosting_oauth_access_tokens t WHERE t.client_id = a.client_id AND t.account_id = ?)",
+        (account_id, account_id))]
+
+
+def known_to(client: dict[str, Any], account_id: str) -> bool:
+    """Whether the wiki or app *client* may hold sessions of *account_id* (so it may sign the account out)."""
+    if not account_id:
+        return False
+    if str(client.get("client_id") or "").startswith("bwa_"):
+        return client["id"] in _apps_of(account_id)
+    return bool(_wikis_of(account_id, client["id"]))
+
+
 def queue(account_id: str, reason: str, *, instance_id: str | None = None) -> int:
-    """Ask every wiki of *account_id* (or only *instance_id*) to sign it out; returns how many were asked."""
+    """Ask every wiki and app of *account_id* (or only the wiki *instance_id*) to sign it out; returns how many
+    wikis were asked (apps are not counted: the portal's messages speak of wikis)."""
     if reason not in REASONS:
         raise ValueError(f"Unknown sign-out reason: {reason}")
     if not account_id:
@@ -71,6 +98,12 @@ def queue(account_id: str, reason: str, *, instance_id: str | None = None) -> in
                        "AND wiki_user_id = ? AND reason = ?", (row["instance_id"], account_id, wiki_user_id, reason))
             db.insert("hosting_oauth_signouts", {"instance_id": row["instance_id"], "account_id": account_id,
                                                  "wiki_user_id": wiki_user_id, "reason": reason, "created_at": now})
+        apps = [] if instance_id else _apps_of(account_id)
+        for app_id in apps:
+            db.execute("DELETE FROM hosting_oauth_app_signouts WHERE app_id = ? AND account_id = ? AND reason = ?",
+                       (app_id, account_id, reason))
+            db.insert("hosting_oauth_app_signouts", {"app_id": app_id, "account_id": account_id, "reason": reason,
+                                                     "created_at": now})
     return len(rows)
 
 
@@ -90,6 +123,19 @@ def pending(instance_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[
     return rows, latest
 
 
+def pending_for_app(app_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[dict[str, Any]], int]:
+    """:func:`pending` for an app: ``(events after *after*, the latest event id of the app)``."""
+    limit = max(1, min(int(limit), PAGE_SIZE))
+    rows = db.all(
+        "SELECT id, account_id, '' AS wiki_user_id, reason, created_at FROM hosting_oauth_app_signouts "
+        "WHERE app_id = ? AND id > ? ORDER BY id LIMIT ?", (app_id, max(0, int(after)), limit),
+    )
+    latest = int(db.scalar("SELECT MAX(id) FROM hosting_oauth_app_signouts WHERE app_id = ?", (app_id,),
+                           default=0) or 0)
+    return rows, latest
+
+
 def prune(retention_days: int = RETENTION_DAYS) -> int:
-    return db.execute("DELETE FROM hosting_oauth_signouts WHERE created_at < ?",
-                      (sql_in(days=-retention_days),)).rowcount
+    cutoff = sql_in(days=-retention_days)
+    pruned = db.execute("DELETE FROM hosting_oauth_signouts WHERE created_at < ?", (cutoff,)).rowcount
+    return pruned + db.execute("DELETE FROM hosting_oauth_app_signouts WHERE created_at < ?", (cutoff,)).rowcount

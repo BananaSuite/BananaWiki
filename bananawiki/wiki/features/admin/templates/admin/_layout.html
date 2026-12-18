@@ -16,7 +16,6 @@
 {% block sidebar_label %}{{ t('admin.nav.label') }}{% endblock %}
 {% block sidebar %}
 {% set menu = admin_grouped(nav_items('admin')) %}
-<a class="admin-nav__back" href="/"><span aria-hidden="true">←</span> {{ t('admin.nav.back') }}</a>
 {% macro admin_link(item) -%}
 <li><a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}><span class="nav-label">{{ item.label }}</span>{% if item.badge %}<span class="count-pill">{{ item.badge }}</span>{% endif %}</a></li>
 {%- endmacro %}

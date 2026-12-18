@@ -47,8 +47,22 @@ IMPERSONATOR_KEY = "hosting_impersonator_account_id"
 IMPERSONATION_LOG_KEY = "hosting_impersonation_log_id"
 SUSPENDED_KEY = "hosting_suspended_account_id"
 LOGIN_BANNER_KEY = "hosting_attention_after_login"
+# A session ends with the browser and after SESSION_DAYS at most; "Keep me signed in" keeps it KEEP_DAYS,
+# across browser restarts. Wikis and apps signed in through the portal follow the same choice.
 SESSION_DAYS = 7
+KEEP_DAYS = 30
 TOUCH_INTERVAL = 300
+# Signing out after inactivity: a session without "Keep me signed in" ends after HOSTING_IDLE_MINUTES without
+# activity. Activity is what a person does: opening a page or sending a form themselves (the browser marks those
+# navigations Sec-Fetch-User: ?1), and typing, clicking or scrolling, which bananawiki.js reports at most once a
+# minute (POST /session/activity). Requests pages make by themselves (an automatic reload of a wiki's status,
+# polling) leave the clock running; a client without Sec-Fetch headers (an old browser) counts every request.
+# Such a session records its activity every IDLE_TOUCH_INTERVAL seconds, so that it ends on time; a page that saw
+# nobody for the whole time ends a session idle IDLE_GRACE seconds less (its reports come once a minute).
+IDLE_TOUCH_INTERVAL = 30
+IDLE_GRACE = 75
+ACTIVITY_ENDPOINT = "auth.session_activity"
+IDLE_ENDPOINT = "auth.session_idle"
 DEVICE_COOKIE = "bwh_device"
 DEVICE_COOKIE_DAYS = 365
 _KEEP = ("interface_language", "_csrf")
@@ -181,9 +195,44 @@ def load() -> None:
     else:
         g.account = real
     seen = parse(row["last_seen_at"])
-    if seen is None or (utcnow() - seen).total_seconds() >= TOUCH_INTERVAL:
+    quiet = (utcnow() - seen).total_seconds() if seen is not None else None
+    idle = idle_seconds()
+    if idle and quiet is not None and quiet > idle:
+        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here.
+        end_session()
+        g.session_idle = True
+        return
+    if idle and not is_activity():
+        return
+    if quiet is None or quiet >= (IDLE_TOUCH_INTERVAL if idle else TOUCH_INTERVAL):
         db.execute("UPDATE hosting_account_sessions SET last_seen_at = ?, last_ip = ? WHERE id = ?",
                    (now_sql(), client_ip()[:45], row["id"]))
+
+
+def is_activity() -> bool:
+    if request.endpoint == IDLE_ENDPOINT:
+        return False
+    if request.endpoint == ACTIVITY_ENDPOINT:
+        return True
+    mode = request.headers.get("Sec-Fetch-Mode")
+    if mode is None:
+        return True
+    return mode == "navigate" and request.headers.get("Sec-Fetch-User") == "?1"
+
+
+def idle_seconds() -> int:
+    """Seconds without activity after which this browser's session ends, or 0 when it is kept signed in."""
+    row = g.get("auth_session")
+    minutes = current_app.config["HOSTING"].idle_minutes
+    if row is None or not minutes or row["keep_signed_in"]:
+        return 0
+    return minutes * 60
+
+
+def idle_for(row: dict[str, Any]) -> float:
+    """Seconds since the activity of session *row* was last recorded."""
+    seen = parse(row["last_seen_at"])
+    return (utcnow() - seen).total_seconds() if seen is not None else 0.0
 
 
 def refresh() -> None:
@@ -198,8 +247,12 @@ def refresh() -> None:
 # Sessions
 
 
-def start_session(account: dict[str, Any], method: str = "password") -> str:
-    """Create a login session, bind it to the cookie and return its row id."""
+def start_session(account: dict[str, Any], method: str = "password", *, keep_signed_in: bool = False) -> str:
+    """Create a login session, bind it to the cookie and return its row id.
+
+    *keep_signed_in* ("Keep me signed in"): the cookie outlives the browser and the session lasts
+    KEEP_DAYS; otherwise the cookie ends with the browser and the session after SESSION_DAYS.
+    """
     raw = secrets.token_urlsafe(32)
     row_id = secrets.token_urlsafe(32)
     now = now_sql()
@@ -210,11 +263,12 @@ def start_session(account: dict[str, Any], method: str = "password") -> str:
         db.insert("hosting_account_sessions", {
             "id": row_id, "token_hash": sha256_hex(raw), "account_id": account["id"],
             "session_version": int(account.get("session_version") or 0), "created_at": now, "last_seen_at": now,
-            "expires_at": sql_in(days=SESSION_DAYS), "auth_method": method[:64], "ip_address": address,
-            "last_ip": address, "user_agent": (request.headers.get("User-Agent") or "")[:512],
+            "expires_at": sql_in(days=KEEP_DAYS if keep_signed_in else SESSION_DAYS), "auth_method": method[:64],
+            "ip_address": address, "last_ip": address, "user_agent": (request.headers.get("User-Agent") or "")[:512],
+            "keep_signed_in": 1 if keep_signed_in else 0,
         })
     _clear()
-    session.permanent = True
+    session.permanent = bool(keep_signed_in)
     session[TOKEN_KEY] = raw
     session[ACCOUNT_KEY] = account["id"]
     session[VERSION_KEY] = int(account.get("session_version") or 0)
@@ -388,6 +442,8 @@ def redirect_to_login():
         return jsonify({"error": t("hosting.auth.login_required")}), 401
     if g.get("session_ended"):
         flash(t("hosting.auth.session_ended"), "info")
+    if g.get("session_idle"):
+        flash(t("hosting.auth.idle_signed_out", minutes=current_app.config["HOSTING"].idle_minutes), "info")
     target = request.full_path.rstrip("?") if request.method == "GET" else None
     if target in (None, "/"):
         return redirect(url_for("auth.login"))

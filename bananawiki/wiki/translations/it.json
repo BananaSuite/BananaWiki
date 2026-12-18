@@ -70,6 +70,7 @@
   "error.go_home": "Vai alla pagina iniziale",
   "error.reference": "Riferimento: {id}",
   "flash.session_expired": "Sessione scaduta. Accedi di nuovo.",
+  "flash.idle_signed_out": "Sei stato disconnesso dopo {minutes} minuti di inattività.",
   "footer.powered_by": "BananaWiki {version}",
   "footer.source": "Codice sorgente",
   "js.close": "Chiudi",

@@ -89,16 +89,22 @@ def _header_and_nav(html):
     return header, nav
 
 
-def test_the_menu_sits_in_the_header_just_before_signed_in_as(web, make_account, login, query):
+def test_the_menu_sits_in_the_header_just_before_the_account(web, make_account, login, query):
     _apps(query, chat="https://chat.example.org")
-    # Signed out: on the right of the header, where "Signed in as" would be, and not in the links strip.
+    # One bar: the name, the sections, then "Go to" on the right, before the theme and the account menu.
     header, nav = _header_and_nav(web.get("/login").get_data(as_text=True))
     assert MENU.search(header) and "goto-menu" not in nav
-    assert header.index("topbar__brand") < header.index("data-goto-menu") < header.index("data-nav-toggle")
+    assert (header.index("topbar__brand") < header.index("hosting-nav") < header.index("data-goto-menu")
+            < header.index("data-theme-toggle") < header.index("data-nav-toggle"))
     login(web, make_account("member"))
     header, nav = _header_and_nav(web.get("/account").get_data(as_text=True))
     assert MENU.search(header) and "goto-menu" not in nav
-    assert re.search(r'</details>\s*<p class="board-header__user">', header)
+    assert re.search(r'</details>\s*<form class="inline board-header__theme"', header)
+    assert header.index("data-goto-menu") < header.index("board-header__user") < header.index("data-nav-toggle")
+    # The account menu names the account and holds the language and Sign out (no second "Your account").
+    account = header[header.index("board-header__user"):]
+    assert "Signed in as" in account and 'name="language"' in account and "Sign out" in account
+    assert 'href="/account"' not in account
 
 
 def test_the_menu_is_styled_for_the_header():

@@ -236,8 +236,6 @@
   "pages.bm.simple_editor_hint": "Nasconde codice, citazioni, tabelle, video e il riepilogo della modifica.",
   "pages.bm.simple_actions": "Meno azioni sulle pagine",
   "pages.bm.simple_actions_hint": "Nasconde il cambio dell'indirizzo di una pagina e l'esclusione di una pagina dagli elenchi.",
-  "pages.bm.simple_reading": "Vista delle pagine più semplice",
-  "pages.bm.simple_reading_hint": "Nasconde i link alla cronologia delle pagine.",
   "pages.bm.simple_sidebar": "Barra laterale più corta",
   "pages.bm.simple_sidebar_hint": "Mostra solo pagine, Kanban e canvas. Le altre app restano ai loro indirizzi.",
   "wiki.error.cannot_delete_home": "La pagina iniziale non può essere eliminata.",

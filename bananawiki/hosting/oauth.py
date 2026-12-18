@@ -73,11 +73,21 @@ def sign_in_facts(session_row: dict[str, Any] | None) -> tuple[int | None, str]:
     return unix(session_row.get("created_at")), " ".join(_AMR.get(str(session_row.get("auth_method")), ("pwd",)))
 
 
+def keeps_signed_in(session_row: dict[str, Any] | None) -> bool:
+    """Whether the portal sign-in behind *session_row* asked to stay signed in ("Keep me signed in")."""
+    return bool(session_row and session_row.get("keep_signed_in", 1))
+
+
 def sign_in_claims(row: dict[str, Any]) -> dict[str, Any]:
-    """``auth_time``, ``amr`` and, while acting, ``act`` and ``act_expires_at`` of a token row."""
+    """``auth_time``, ``amr``, ``keep_signed_in`` and, while acting, ``act`` and ``act_expires_at`` of a token row.
+
+    ``keep_signed_in`` passes the portal sign-in's "Keep me signed in" on: a wiki or app signing the person
+    in through the portal keeps its own session as long (or ends it with the browser), so the choice is
+    made once for the whole suite.
+    """
     from . import acting
 
-    claims: dict[str, Any] = {}
+    claims: dict[str, Any] = {"keep_signed_in": bool(row.get("keep_signed_in", 1))}
     if row.get("auth_time") is not None:
         claims["auth_time"] = int(row["auth_time"])
     if row.get("amr"):
@@ -179,7 +189,7 @@ def redirect_allowed(inst: dict[str, Any], redirect_uri: str) -> bool:
 
 def issue_code(client_id: str, account_id: str, redirect_uri: str, challenge: str, method: str,
                scope: str = "", *, auth_time: int | None = None, amr: str = "",
-               act: dict[str, Any] | None = None) -> str:
+               act: dict[str, Any] | None = None, keep_signed_in: bool = True) -> str:
     """A new authorization code; *scope* is an app's (:mod:`.oauth_apps`), empty for a wiki.
 
     *auth_time* and *amr* describe the portal sign-in behind it (:func:`sign_in_facts`); *act* is the
@@ -191,6 +201,7 @@ def issue_code(client_id: str, account_id: str, redirect_uri: str, challenge: st
         "code": sha256_hex(code), "client_id": client_id, "account_id": account_id, "redirect_uri": redirect_uri,
         "expires_at": sql_in(seconds=CODE_SECONDS), "created_at": now_sql(), "code_challenge": challenge,
         "code_challenge_method": method, "scope": scope, "auth_time": auth_time, "amr": amr,
+        "keep_signed_in": 1 if keep_signed_in and not act else 0,
         "act_account_id": act["admin_account_id"] if act else None,
         "act_expires_at": act["expires_at"] if act else None, "act_log_id": act["id"] if act else None,
     })
@@ -241,6 +252,7 @@ def redeem_code(code: str, client_id: str, redirect_uri: str, verifier: str) -> 
             "token_hash": sha256_hex(token), "client_id": client_id, "account_id": row["account_id"],
             "scope": row.get("scope") or SCOPE, "expires_at": expires, "created_at": now_sql(),
             "auth_time": row.get("auth_time"), "amr": row.get("amr") or "",
+            "keep_signed_in": 1 if row.get("keep_signed_in", 1) else 0,
             "act_account_id": row.get("act_account_id"), "act_expires_at": row.get("act_expires_at"),
             "act_log_id": row.get("act_log_id"),
         })

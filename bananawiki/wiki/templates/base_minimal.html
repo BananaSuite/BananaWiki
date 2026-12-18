@@ -7,6 +7,15 @@
       {% block bare_header %}<p class="bare-brand"><a class="topbar__brand" href="/"><img class="topbar__logo" src="{{ asset_url('favicons/banana_yellow.png') }}" alt="" width="32" height="32"><span>{{ site_name() }}</span></a></p>{% endblock %}
       {% with flash_inline = true %}{% include "layout/_flashes.html" %}{% endwith %}
       {% block content %}{% endblock %}
+      {#- Visitors pick the interface language here, as on BananaChat's sign-in pages; members do it in Settings. -#}
+      {% set choices = languages() if not current_user else {} %}
+      {% if choices|length > 1 %}
+      <form class="bare-languages" method="post" action="{{ url_for('users.change_language') }}" aria-label="{{ t('auth.field.language') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+        {% for code, name in choices.items() %}<button type="submit" name="language" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}
+      </form>
+      {% endif %}
       {% include "layout/_footer.html" %}
     </div>
   </main>

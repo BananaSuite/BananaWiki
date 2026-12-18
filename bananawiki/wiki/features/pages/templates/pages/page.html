@@ -25,7 +25,7 @@
             {{ t('pages.edit_info.by_system') }}
           {% endif %}
           <time datetime="{{ last_edit.at }}" title="{{ last_edit.at|datetime }}">{{ last_edit.at|time_ago }}</time>
-          {% if can_view_history and feature_enabled('page_history') %} <span class="nowrap" data-bm-hide="pages.simple_reading">· <a href="{{ url_for('pages.history', slug=page.slug) }}">{{ t('pages.actions.history') }}</a></span>{% endif %}
+          {% if can_view_history and feature_enabled('page_history') %} <span class="nowrap">· <a href="{{ url_for('pages.history', slug=page.slug) }}">{{ t('pages.actions.history') }}</a></span>{% endif %}
         </p>
         {% endif %}
       </div>
@@ -39,10 +39,12 @@
         {% set feature_actions = slot('page.header_actions', page=page) %}
         <details class="menu page-actions-menu">
           <summary class="btn btn--small menu__toggle">{{ t('pages.actions.menu') }}</summary>
+          {#- One flat list in groups; History is in the line under the title, so it is listed here only when
+              that line is missing. -#}
           <div class="menu__panel">
             {% if current_user and not can_edit and not edit_unavailable %}<p class="menu__label">{{ t('pages.why.title') }}</p><hr>{% endif %}
             {% if feature_actions %}<div class="page-actions-menu__tools">{{ feature_actions }}</div><hr>{% endif %}
-            {% if can_view_history and feature_enabled('page_history') %}<a href="{{ url_for('pages.history', slug=page.slug) }}" data-bm-hide="pages.simple_reading">{{ t('pages.actions.history') }}</a>{% endif %}
+            {% if not last_edit and can_view_history and feature_enabled('page_history') %}<a href="{{ url_for('pages.history', slug=page.slug) }}">{{ t('pages.actions.history') }}</a>{% endif %}
             {% if can_edit_metadata and not blocked %}
             <button type="button" data-dialog-open="dlg-title">{{ t('pages.actions.rename_title') }}</button>
             {% if not page.is_home %}

@@ -4,7 +4,25 @@
 
 ### Upgrading
 
-* Wiki databases move to schema 26 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, then people's own permissions and requests for edit access) and the hosting portal's database to schema 17; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+* Wiki databases move to schema 26 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, then people's own permissions and requests for edit access) and the hosting portal's database to schema 18; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+
+### One interface for the suite
+
+* BananaWiki, BananaWiki Hosting and BananaChat share one design: a slim 40px top bar, 28px menu rows with the current one marked by a short yellow tick, monospace labels for groups, table headings, counts and keys, 3px corners on controls and 5px on panels, square initials for avatars.
+* **The apps move to the top bar**, after **Pages** and before **Administration**, as BananaChat's sections do; the current one is underlined. Phones and windows too narrow for them keep them in the menu button's drawer.
+* **The account menu** starts with the account itself (a link to the profile); Appearance stays a tab of Settings and Administration a section of the top bar, so neither is listed twice.
+* **Page actions** is one flat list in groups: Export (PDF, Markdown) is a group of it instead of a menu inside the menu, and History is listed only when the line under the title, which links it, is missing.
+* Fewer duplicates: no "Back to the wiki" in the administration menu (the top bar leads back), no "New category" in the sidebar (on **All pages**, next to the tree), no **Groups** button on Messages, no **Settings** button on one's own profile, no **View profile** on Settings.
+* The sign-in page matches BananaChat's: full-width buttons, "or" between the password form and BananaWiki Hosting, "No account yet?" under the card.
+* **One message at a time on the sign-in pages** of the wikis, the portal and BananaChat, at the top of the card and in the same words: what just happened ("Incorrect username or password.", "You are signed out.", a sign-out after inactivity), else why the page asks ("Sign in to continue."), never both. The portal now says so after signing out too.
+* `/` focuses the page search, as it focuses the chat search in BananaChat.
+* **Page history in BM mode**: the History link no longer disappears for wikis in BM mode. Its simplification (`pages.simple_reading`, "Simpler page view"), which hid only that link and could not be switched off since every simplification applies together, is retired.
+
+### Keep me signed in, one sign-out for the suite
+
+* **Keep me signed in** on the portal's sign-in page (30 days; without it the session ends with the browser and after 7 days). The token response and userinfo carry it as `keep_signed_in`, and wikis and apps signed in through the portal follow it: the wiki's own "Stay signed in" box is the same choice. Portal schema 18 adds `keep_signed_in` to sessions, codes and tokens (1 for those that exist).
+* **Signing out after inactivity** (shared and public computers): a session without the box ends after 10 minutes nobody uses it, on the portal (`HOSTING_IDLE_MINUTES`) and the wikis (`BW_IDLE_MINUTES`), as on BananaChat and BananaGit; 0 switches it off. Opening pages, typing, clicking and scrolling count, requests pages make by themselves do not, and the open page then shows the sign-in page ("You were signed out after 10 minutes without activity"). The sign-in pages say so under the box.
+* **One sign-out**: signing out of the portal, of a wiki or of an app signs the account out of all of them. Wikis and apps ask the portal with `POST /oauth/signout` (client credentials, `account_id`); the portal ends the account's portal sessions, drops its tokens and queues a sign-out for every wiki and app it used. Apps (BananaChat, BananaGit, …) now fetch their own sign-outs from `GET /oauth/signouts` with their credentials, as wikis do (portal schema 18: `hosting_oauth_app_signouts`).
 
 ### Sign-in with BananaWiki Hosting (BananaSuite sign-in round 3)
 

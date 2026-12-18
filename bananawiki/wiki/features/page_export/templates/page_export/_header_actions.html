@@ -1,7 +1,5 @@
-<details class="menu no-print">
-  <summary class="btn btn--small menu__toggle">{{ t('page_export.menu') }}</summary>
-  <div class="menu__panel" role="menu">
-    {% if can_pdf %}<a role="menuitem" href="{{ url_for('page_export.export_pdf', slug=page.slug) }}">{{ t('page_export.pdf') }}</a>{% endif %}
-    {% if can_md %}<a role="menuitem" href="{{ url_for('page_export.export_markdown', slug=page.slug) }}">{{ t('page_export.markdown') }}</a>{% endif %}
-  </div>
-</details>
+{#- Rows of the page's actions menu (pages/page.html): a labelled group, not a menu of its own. -#}
+<hr>
+<p class="menu__label">{{ t('page_export.menu') }}</p>
+{% if can_pdf %}<a role="menuitem" class="no-print" href="{{ url_for('page_export.export_pdf', slug=page.slug) }}">{{ t('page_export.pdf') }}</a>{% endif %}
+{% if can_md %}<a role="menuitem" class="no-print" href="{{ url_for('page_export.export_markdown', slug=page.slug) }}">{{ t('page_export.markdown') }}</a>{% endif %}

@@ -3,6 +3,9 @@
 {% block title %}{{ t('hosting.login.title') }}{% endblock %}
 {% block content %}
 <div class="card card--narrow">
+  {#- Sent here from a page that needs an account: say why (unless a message above the heading already does). -#}
+  {% if request.args.get('idle') and not again and request.method == 'GET' and not get_flashed_messages() %}<div class="alert" role="status"><div class="alert__body">{{ t('hosting.auth.idle_signed_out', minutes=config.HOSTING.idle_minutes) }}</div></div>
+  {% elif next_url and next_url != '/' and not again and request.method == 'GET' and not get_flashed_messages() %}<div class="alert" role="status"><div class="alert__body">{{ t('hosting.auth.login_required_notice') }}</div></div>{% endif %}
   <h1>{{ t('hosting.login.again_title') if again else t('hosting.login.title') }}</h1>
   {% if again %}<p>{{ t('hosting.login.again_intro') }}</p>{% endif %}
   {% if signup_closed %}<div class="alert alert--warning"><div class="alert__body">{{ t('hosting.signup.closed') }}</div></div>{% endif %}
@@ -14,10 +17,17 @@
     <div class="visually-hidden" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     {{ ui.field('username', t('hosting.field.username'), username, required=true, attrs={'autocomplete': 'username', 'maxlength': 60, 'autofocus': 'autofocus'} if not username else {'autocomplete': 'username', 'maxlength': 60}) }}
     {{ ui.field('password', t('hosting.field.password'), type='password', required=true, attrs={'autocomplete': 'current-password', 'maxlength': 1000, 'autofocus': 'autofocus'} if username else {'autocomplete': 'current-password', 'maxlength': 1000}) }}
+    {#- The same choice as on the wikis' and BananaChat's sign-in; wikis and apps signed in through the portal follow it. -#}
+    {%- set idle_minutes = config.HOSTING.idle_minutes %}
+    <div class="field">
+      <label class="check"><input type="checkbox" name="keep_signed_in" value="1"{% if idle_minutes %} aria-describedby="keep-hint"{% endif %}{% if keep_signed_in %} checked{% endif %}> <span>{{ t('hosting.login.keep_signed_in') }}</span></label>
+      {% if idle_minutes %}<p class="hint" id="keep-hint">{{ t('hosting.login.keep_hint') }}</p>{% endif %}
+    </div>
     <button class="btn btn--primary" type="submit">{{ t('hosting.login.submit') }}</button>
   </form>
   {#- The separator between the two links is drawn by CSS and hidden when the second link wraps. -#}
   <p class="small recovery-links"><a href="{{ url_for('auth.forgot_password') }}">{{ t('hosting.login.forgot_password') }}</a> <a href="{{ url_for('auth.forgot_username') }}">{{ t('hosting.login.forgot_username') }}</a></p>
-  {% if signup_offered and not again %}<p class="small">{{ t('hosting.login.no_account') }} <a href="{{ url_for('auth.signup', next=next_url or None) }}">{{ t('hosting.login.signup') }}</a></p>{% endif %}
 </div>
+{#- Under the card, as on the wikis' and BananaChat's sign-in. -#}
+{% if signup_offered and not again %}<p class="auth-below">{{ t('hosting.login.no_account') }} <a href="{{ url_for('auth.signup', next=next_url or None) }}">{{ t('hosting.login.signup') }}</a></p>{% endif %}
 {% endblock %}

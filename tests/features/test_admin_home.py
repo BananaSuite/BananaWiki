@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 
 def _menu(page: str) -> str:
     return page[page.index('id="sidebar"'):page.index("</nav>", page.index('id="sidebar"'))]
@@ -17,7 +19,9 @@ def test_every_admin_page_has_the_grouped_menu(admin_client):
         assert [menu.index(f">{group}</p>") for group in groups] == sorted(menu.index(f">{g}</p>") for g in groups)
         for link in ("/admin/dashboard", "/admin/users", "/admin/roles", "/admin/settings", "/admin/audit"):
             assert f'href="{link}"' in menu, (url, link)
-        assert 'href="/">' in menu, "a way back to the wiki"
+        # The way back to the wiki is the top bar's "Pages", not a second link in this menu.
+        assert 'href="/">' not in menu
+        assert re.search(r'<nav class="topnav"[^>]*>\s*<a href="/"', admin_client.get(url).get_data(as_text=True))
 
 
 def test_the_menu_marks_the_current_page_only(admin_client):

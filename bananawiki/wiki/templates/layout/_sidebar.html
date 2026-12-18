@@ -1,9 +1,11 @@
-{#- The page tree comes first; the apps sit at the bottom of the sidebar. -#}
+{#- The page tree comes first. The apps (and Administration) are in the top bar; this copy at the bottom of the
+    sidebar shows only where the top bar has no room for them (phones, narrow windows: bananawiki.css). -#}
 {% from "macros/icons.html" import icon %}
 {{ slot('sidebar.top') }}
 {{ slot('sidebar.navigation') }}
 {% set apps = nav_items('apps') %}
-{% if apps %}
+{% set admin_items = nav_items('admin') if is_admin else [] %}
+{% if apps or admin_items %}
 <div class="sidebar__apps">
   <p class="sidebar__section-title">{{ t('nav.apps') }}</p>
   <ul class="nav-list">
@@ -13,6 +15,13 @@
       <span class="nav-label">{{ item.label }}</span>{% if item.badge %}<span class="count-pill">{{ item.badge }}</span>{% endif %}
     </a></li>
     {% endfor %}
+    {% if admin_items %}
+    {% set admin_badge = admin_items|sum(attribute='badge') %}
+    <li><a href="{{ url_for('admin.dashboard') }}">
+      <span class="nav-icon">{{ icon('sliders', 16) }}</span>
+      <span class="nav-label">{{ t('admin.nav.label') }}</span>{% if admin_badge %}<span class="count-pill">{{ admin_badge }}</span>{% endif %}
+    </a></li>
+    {% endif %}
   </ul>
 </div>
 {% endif %}

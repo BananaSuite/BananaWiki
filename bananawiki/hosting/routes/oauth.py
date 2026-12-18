@@ -137,6 +137,20 @@ def _client(data: dict[str, Any], status: int, error: str) -> tuple[dict[str, An
     return inst, None
 
 
+def _any_client(data: dict[str, Any], status: int, error: str) -> tuple[dict[str, Any] | None, Any]:
+    """:func:`_client` for the endpoints wikis and apps share: (the wiki or app, None) or (None, the refusal)."""
+    client = _authenticated_client(data)
+    if client is None:
+        return None, _json_error(status, error)
+    if not limits.client_call(client.get("oauth_client_id") or client.get("client_id")):
+        return None, _json_error(429, "too_many_requests")
+    return client, None
+
+
+def _is_app(client: dict[str, Any]) -> bool:
+    return str(client.get("client_id") or "").startswith(oauth_apps.CLIENT_PREFIX)
+
+
 def _json_error(code: int, error: str):
     response = jsonify({"ok": False, "error": error})
     response.status_code = code
@@ -266,7 +280,8 @@ def authorize():
         auth_time, amr = oauth.sign_in_facts(g.get("auth_session"))
         return answer({"code": oauth.issue_code(client_id, current["id"], redirect_uri, challenge,
                                                 "S256" if challenge else "", scope, auth_time=auth_time, amr=amr,
-                                                act=acting_row)})
+                                                act=acting_row,
+                                                keep_signed_in=oauth.keeps_signed_in(g.get("auth_session")))})
 
     if request.method == "POST":
         action = request.form.get("action")
@@ -512,24 +527,58 @@ def unlink():
 @_enabled
 @limits.server_to_server
 def signout_events():
-    """The sign-outs a wiki must carry out, after the id it got last (``after``), oldest first.
+    """The sign-outs a wiki or an app must carry out, after the id it got last (``after``), oldest first.
 
-    ``latest`` is the wiki's newest event id: a wiki whose cursor is beyond it
+    ``latest`` is the client's newest event id: one whose cursor is beyond it
     (a portal restored from an older backup) starts again from 0. Each event
-    asks the wiki to end the platform sessions of the wiki account linked to
-    ``account_id`` that started at or before ``at``.
+    asks the wiki or app to end the sessions of its account linked to
+    ``account_id`` that started at or before ``at``. Apps get an empty
+    ``wiki_user_id``: they keep their own link to the portal account.
     """
-    inst, refusal = _client(request.args.to_dict(), 401, "invalid_client")
-    if inst is None:
+    client, refusal = _any_client(request.args.to_dict(), 401, "invalid_client")
+    if client is None:
         return refusal
     after = ascii_int(request.args.get("after") or "0", 19)
     if after is None or after < 0 or after >= 2**63:
         return _json_error(400, "invalid_cursor")
-    rows, latest = signouts.pending(inst["id"], after)
+    rows, latest = (signouts.pending_for_app if _is_app(client) else signouts.pending)(client["id"], after)
     response = jsonify({"events": [{"id": row["id"], "account_id": row["account_id"],
                                     "wiki_user_id": row["wiki_user_id"], "reason": row["reason"],
                                     "at": row["created_at"]} for row in rows],
                         "latest": latest, "more": len(rows) >= signouts.PAGE_SIZE})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.post("/oauth/signout")
+@auth.public
+@auth.exempt(*auth.GATES)
+@csrf_exempt
+@_enabled
+@limits.server_to_server
+def back_channel_signout():
+    """A wiki or an app signed a person out: sign the portal account out of the whole suite.
+
+    Server to server, with the client's credentials (HTTP Basic); ``account_id`` is the ``sub`` the client
+    got for the account. The portal ends the account's portal sessions, drops its access tokens and
+    queues a sign-out for every wiki and app it uses (they fetch it from ``GET /oauth/signouts`` within a
+    minute). A client may sign out only accounts that signed in to it; for any other the answer is the
+    same, so it tells nothing about accounts elsewhere.
+    """
+    data = _payload()
+    client, refusal = _any_client(data, 401, "invalid_client")
+    if client is None:
+        return refusal
+    account_id = str(data.get("account_id") or "").strip()[:64]
+    if not account_id:
+        return _json_error(400, "missing_parameters")
+    if signouts.known_to(client, account_id):
+        with db.transaction():
+            oauth.sign_out_everywhere(account_id)
+            auth.revoke_all(account_id)
+        events.record("account", account_id, "account.signed_out_everywhere", None,
+                      client.get("name") or client.get("subdomain") or "")
+    response = jsonify({"ok": True})
     response.headers["Cache-Control"] = "no-store"
     return response
 

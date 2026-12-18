@@ -66,10 +66,12 @@ def _pending() -> dict[str, Any] | None:
     return pending
 
 
-def _finish(user: dict[str, Any], next_url: str, account_id: str, acting: dict[str, Any] | None = None):
+def _finish(user: dict[str, Any], next_url: str, account_id: str, acting: dict[str, Any] | None = None,
+            keep: bool = False):
+    """Sign *user* in; *keep* is the portal sign-in's "Keep me signed in" (never while someone acts)."""
     session.pop(oauth.PENDING_KEY, None)
     session.pop(oauth.INVITE_KEY, None)
-    return signin.finish(user, remember=False, next_url=next_url, method="platform_oauth",
+    return signin.finish(user, remember=keep and acting is None, next_url=next_url, method="platform_oauth",
                          platform_account=account_id, acting=acting)
 
 
@@ -124,7 +126,7 @@ def platform_oauth_callback():
             user = None  # a stale link (the previous owner of this wiki): the connect page decides
         user = user or oauth.realign_portal_link(account_id, portal_username)
         if user is not None:
-            return _finish(user, entry.get("next") or "", account_id, identity.act)
+            return _finish(user, entry.get("next") or "", account_id, identity.act, identity.keep_signed_in)
         if identity.act is not None:
             # Accounts are linked and created by the people themselves, never by someone acting as them.
             raise oauth.OAuthError("auth.acting.error.no_account")
@@ -133,11 +135,12 @@ def platform_oauth_callback():
         # A link to someone else's portal account only makes the name unavailable (see the connect page).
         if local is not None and oauth.link_of(local["id"]) is None \
                 and oauth.adopt_portal_link(local, account_id, portal_username):
-            return _finish(local, entry.get("next") or "", account_id)
+            return _finish(local, entry.get("next") or "", account_id, keep=identity.keep_signed_in)
     except oauth.OAuthError as error:
         return _fail(error)
     session.pop(MERGE_CODE_KEY, None)
-    pending = {"sub": account_id, "username": portal_username, "next": entry.get("next") or "", "at": time.time()}
+    pending = {"sub": account_id, "username": portal_username, "next": entry.get("next") or "", "at": time.time(),
+               "keep": identity.keep_signed_in}
     session[oauth.PENDING_KEY] = pending
     if entry.get("create"):
         # The portal account was just created for this wiki: no choice to make, the wiki account follows
@@ -219,7 +222,7 @@ def _create_account(pending: dict[str, Any], username: str, invite: str):
         oauth.log.warning("Platform sign-in: creating a wiki account failed: %s", error)
         return _connect_page(pending, status=409 if error.key == "auth.oauth.error.account_taken" else 502,
                              create_error=t(error.key), username=username, invite=invite)
-    return _finish(user, pending.get("next") or "", pending["sub"])
+    return _finish(user, pending.get("next") or "", pending["sub"], keep=bool(pending.get("keep")))
 
 
 def _password_passed(pending: dict[str, Any]) -> dict[str, Any] | None:
@@ -287,7 +290,7 @@ def _merge_code_step(pending: dict[str, Any], local: dict[str, Any]):
                                  existing_username=local["username"])
         session.pop(MERGE_CODE_KEY, None)
         session.pop(oauth.PENDING_KEY, None)
-        response = signin.finish_second_step(local, {"remember": False, "next": pending.get("next") or "",
+        response = signin.finish_second_step(local, {"remember": bool(pending.get("keep")), "next": pending.get("next") or "",
                                                      "method": "platform_oauth", "default": "/",
                                                      "platform_account": pending["sub"]}, method)
         auth.flash_t("auth.oauth.linked", "success")
@@ -336,7 +339,7 @@ def platform_oauth_merge():
         oauth.log.warning("Platform sign-in: connecting %s failed: %s", user["username"], error)
         return _connect_page(pending, status=409, existing_error=t(error.key), existing_username=username)
     auth.flash_t("auth.oauth.linked", "success")
-    return _finish(user, pending.get("next") or "", pending["sub"])
+    return _finish(user, pending.get("next") or "", pending["sub"], keep=bool(pending.get("keep")))
 
 
 # Sign-in methods in the account settings: connecting, disconnecting, confirming a change

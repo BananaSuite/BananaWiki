@@ -70,6 +70,7 @@
   "error.go_home": "Go to the home page",
   "error.reference": "Reference: {id}",
   "flash.session_expired": "Your session expired. Sign in again.",
+  "flash.idle_signed_out": "You were signed out after {minutes} minutes without activity.",
   "footer.powered_by": "BananaWiki {version}",
   "footer.source": "Source code",
   "js.close": "Close",

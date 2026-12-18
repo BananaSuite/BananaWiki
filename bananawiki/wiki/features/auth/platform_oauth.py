@@ -45,6 +45,13 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   account at once, named like the portal account, under the same sign-up
   policy (the connect page takes over when that is not possible). No page
   links to it: the sign-in page's portal button is the way in for everyone.
+* "Keep me signed in" is chosen once, on the portal: its ``keep_signed_in``
+  claim makes a platform sign-in here as long as the portal's (30 days, or
+  until the browser closes), like the wiki's own "Stay signed in" box.
+* Signing out here signs the portal account out of the whole suite
+  (:func:`sign_out_everywhere`, the portal's ``POST /oauth/signout``): the
+  portal and every wiki and app it signed in to, which end their sessions
+  when they next fetch the portal's sign-outs.
 * A hosting administrator acting as a portal account (the portal's ``act``)
   signs in to the wiki account linked to it, never links or creates one, and
   only while the wiki allows it (``platform_allow_acting``): see
@@ -252,6 +259,7 @@ class Identity:
     auth_time: int | None = None
     amr: tuple[str, ...] = ()
     act: dict[str, Any] | None = None
+    keep_signed_in: bool = False
 
 
 def _acting(data: dict[str, Any]) -> dict[str, Any] | None:
@@ -283,7 +291,8 @@ def fetch_identity(token: str) -> Identity:
     auth_time = data.get("auth_time")
     amr = data.get("amr")
     return Identity(account_id[:200], username[:200], auth_time if type(auth_time) is int else None,
-                    tuple(str(item)[:20] for item in amr[:5]) if isinstance(amr, list) else (), _acting(data))
+                    tuple(str(item)[:20] for item in amr[:5]) if isinstance(amr, list) else (), _acting(data),
+                    data.get("keep_signed_in") is True)
 
 
 def fetch_profile(token: str) -> tuple[str, str]:
@@ -330,6 +339,24 @@ def _portal_post(key: str, payload: dict[str, Any]) -> None:
 
 
 # Links
+
+
+def sign_out_everywhere(user_id: str) -> bool:
+    """Ask the portal to sign the portal account linked to *user_id* out of the whole suite (the portal, its
+    wikis and apps); True when it took the request. Best effort: signing out here never waits on it."""
+    cfg = config()
+    link = link_of(user_id) if cfg is not None else None
+    if link is None:
+        return False
+    url = cfg.get("signout_url") or cfg["portal_base"].rstrip("/") + "/oauth/signout"  # type: ignore[union-attr]
+    try:
+        status, _data = _call("POST", url, form={"account_id": link["account_id"]}, client_auth=True)
+    except OAuthError as error:
+        log.warning("Signing out of the portal failed: %s", error)
+        return False
+    if status != 200:
+        log.warning("Signing out of the portal failed: the portal answered %s", status)
+    return status == 200
 
 
 def link_of(user_id: str) -> dict[str, Any] | None:

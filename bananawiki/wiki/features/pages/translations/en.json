@@ -236,8 +236,6 @@
   "pages.bm.simple_editor_hint": "Hides code, quotes, tables, videos and the edit summary.",
   "pages.bm.simple_actions": "Fewer page actions",
   "pages.bm.simple_actions_hint": "Hides changing a page's address and hiding a page from lists.",
-  "pages.bm.simple_reading": "Simpler page view",
-  "pages.bm.simple_reading_hint": "Hides the links to page history.",
   "pages.bm.simple_sidebar": "Shorter sidebar",
   "pages.bm.simple_sidebar_hint": "Shows only pages, Kanban boards and canvases. Other apps stay at their addresses.",
   "wiki.error.cannot_delete_home": "The home page cannot be deleted.",

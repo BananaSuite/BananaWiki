@@ -17,7 +17,7 @@ section, then the 1.7.0 to 1.7.1, 1.7.1 to 1.7.2, 1.7.2 to 1.7.3, 1.7.3 to
 ## Upgrading from 1.8.0 to unreleased
 
 The first start migrates the wiki database from schema 19 to 26 (and the hosting
-portal's from 11 to 17, see below): how members
+portal's from 11 to 18, see below): how members
 sign in (`site_settings.signin_mode`, `both` on every existing wiki, which is
 the behaviour of 1.8.0), then the easter eggs (`site_settings.easter_egg_configs`
 and `easter_egg_finds`), then the site icon switch (retired). Afterwards 1.8.0 cannot open the database, so back up
@@ -79,6 +79,23 @@ Behaviour that changes:
   account** is switched on by the upgrade (it started off, which refused
   every such sign-in). Untick it to go back. Acting no longer asks for a
   reason.
+* **Hosting portal, schema 17 to 18** (portal operators). Sessions, sign-in
+  codes and tokens get `keep_signed_in` (1 for those that exist, which were
+  all kept) and apps get their own list of sign-outs
+  (`hosting_oauth_app_signouts`). From now on a portal session ends with the
+  browser unless **Stay signed in for 30 days** is ticked, and signing out of
+  the portal, a wiki or an app signs the account out of all of them: tell
+  your users.
+* **Signing out after inactivity** (wikis and portal). A session without
+  **Stay signed in** / **Keep me signed in** now ends after 10 minutes nobody
+  uses it (`BW_IDLE_MINUTES`, `HOSTING_IDLE_MINUTES`; 0 switches it off).
+  Sessions from before the upgrade on the portal count as kept; on a wiki,
+  those signed in without the box end at their first request after ten quiet
+  minutes.
+* **One design for the suite.** The apps move from the bottom of the sidebar
+  to the top bar (the drawer keeps them on phones), the account menu starts
+  with the account itself, and Page actions is one flat list. Wikis in BM mode
+  show the History link again.
 * **Site icon** (wiki schema 22). **Admin → Appearance → Site icon** no
   longer has a separate on/off switch: the icon selected is the one browsers
   show. A wiki where the switch was off showed the yellow banana, so that

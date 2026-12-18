@@ -162,6 +162,8 @@ class HostingConfig:
     min_form_seconds: float = 1.5
     # Accounts the sign-up form creates per client address per day; 0 = no cap.
     signups_per_ip_per_day: int = 10
+    # A session without "Keep me signed in" ends after this many minutes without activity; 0 = never.
+    idle_minutes: int = 10
     # Calls one wiki may make a minute to the server-to-server OAuth endpoints (sign-in profile,
     # link, link status, sign-out events), in each portal worker; exchanging codes is not counted.
     oauth_client_rate: int = 600
@@ -640,6 +642,7 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> H
         log_format=env.choice("HOSTING_LOG_FORMAT", "text", frozenset({"text", "json"})),
         db_busy_timeout_ms=env.int("HOSTING_DB_BUSY_TIMEOUT_MS", 5000, minimum=100, maximum=30000),
         signups_per_ip_per_day=env.int("HOSTING_SIGNUPS_PER_IP_PER_DAY", 10, minimum=0),
+        idle_minutes=env.int("HOSTING_IDLE_MINUTES", 10, minimum=0, maximum=1440),
         oauth_client_rate=env.int("HOSTING_OAUTH_CLIENT_RATE", 600, minimum=60),
         event_retention_days=env.int("HOSTING_EVENT_RETENTION_DAYS", 3650, minimum=0, maximum=36500),
         recovery_max_workers=_recovery_workers(env),

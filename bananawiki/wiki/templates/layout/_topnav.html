@@ -1,0 +1,21 @@
+{#- The wiki's sections in the top bar: the pages, then each app, then Administration. The same links sit in
+    the sidebar's drawer (.sidebar__apps), which takes over on phones and in windows too narrow for them. -#}
+{%- set apps = nav_items('apps') %}
+{%- set admin_items = nav_items('admin') if is_admin else [] %}
+{%- if apps or admin_items %}
+{%- set app_active = apps|selectattr('active')|list|length > 0 %}
+{%- set path = request.path %}
+{%- set in_admin = path.startswith('/admin') %}
+{%- set pages_active = not app_active and not in_admin
+      and (path == '/' or path.startswith(('/page/', '/category/', '/navigation', '/create', '/search'))) %}
+<nav class="topnav" aria-label="{{ t('nav.apps') }}" data-topnav>
+  <a href="{{ url_for('pages.home') }}"{% if pages_active %} aria-current="page"{% endif %}>{{ t('pages.nav.title') }}</a>
+  {% for item in apps %}
+  <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}{% if item.badge %}<span class="count-pill">{{ item.badge }}</span>{% endif %}</a>
+  {% endfor %}
+  {% if admin_items %}
+  {% set admin_badge = admin_items|sum(attribute='badge') %}
+  <a href="{{ url_for('admin.dashboard') }}"{% if in_admin %} aria-current="page"{% endif %}>{{ t('admin.nav.label') }}{% if admin_badge %}<span class="count-pill">{{ admin_badge }}</span>{% endif %}</a>
+  {% endif %}
+</nav>
+{%- endif %}

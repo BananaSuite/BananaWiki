@@ -163,7 +163,7 @@ def test_platform_mode_shows_only_the_portal(build):
     database(wiki).execute("UPDATE site_settings SET open_signup = 1")
     page = wiki.test_client().get("/login?next=/page/home").get_data(as_text=True)
     assert 'name="password"' not in page and 'href="/signup"' not in page
-    assert 'class="btn btn--primary" href="/platform-oauth/login?next=/page/home"' in page
+    assert 'class="btn btn--block btn--primary" href="/platform-oauth/login?next=/page/home"' in page
     assert "Your account here is created when you first sign in" in page
     assert "/login/recovery" not in page, "the recovery page is not advertised"
 
@@ -408,7 +408,7 @@ def test_recovery_refuses_members_like_a_wrong_password(build):
     nobody = wiki.test_client().post("/login/recovery", data={"username": "ghost", "password": PASSWORD})
     for response in (member, wrong, nobody):
         assert response.status_code == 401
-        assert "Wrong username or password." in response.get_data(as_text=True)
+        assert "Incorrect username or password." in response.get_data(as_text=True)
     assert database(wiki).scalar("SELECT COUNT(*) FROM user_sessions") == 0
     reasons = [(row["target_id"], json.loads(row["details"])["reason"])
                for row in audit_rows(wiki, "user.recovery_sign_in_failed")]

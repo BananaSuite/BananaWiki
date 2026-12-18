@@ -20,7 +20,6 @@
       <span class="muted small">{{ t('users.settings.member_since', when=user.created_at|date) }}</span>
     </p>
     <p class="btn-row">
-      <a class="btn btn--small" href="{{ url_for('users.my_profile') }}">{{ t('users.settings.view_profile') }}</a>
       {% if tour_available %}<a class="btn btn--small" href="{{ url_for('auth.intro') }}" {{ bm_short }}>{{ t('users.settings.tour') }}</a>{% endif %}
       <a class="btn btn--small" href="{{ url_for('users.merge_pending') }}" {{ bm_short }}>{{ t('users.settings.merge') }}</a>
     </p>

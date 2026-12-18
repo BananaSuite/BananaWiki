@@ -1,8 +1,11 @@
-{#- The account menu: what is waiting for this person, their own pages, Appearance, Administration and Sign out.
-    The top bar has no other copies of these links. -#}
+{#- The account menu: who is signed in (a link to their profile), what is waiting for them, their own pages
+    and Sign out. Appearance is a tab of Settings and Administration a section of the top bar, so neither is
+    repeated here. -#}
 {% if current_user %}
 {% set attention = attention_items() %}
 {% set attention_total = attention|sum(attribute='count') %}
+{% set items = nav_items('user') %}
+{% set profile = items|selectattr('id', 'equalto', 'users:users.my_profile')|first %}
 <details class="menu account-menu">
   <summary class="btn btn--ghost" aria-label="{{ t('attention.menu.aria_one' if attention_total == 1 else 'attention.menu.aria_other', count=attention_total) if attention_total else t('nav.account_menu') }}">
     <span class="avatar-wrap" aria-hidden="true">
@@ -12,7 +15,17 @@
     <span class="topbar__username">{{ current_user.username }}</span>
   </summary>
   <div class="menu__panel" role="menu">
-    <div class="menu__label">{{ t('nav.signed_in_as', user=current_user.username) }}</div>
+    {% if profile %}
+    <a role="menuitem" class="menu__identity" href="{{ profile.url }}" title="{{ t('nav.signed_in_as', user=current_user.username) }}">
+      <span class="avatar" aria-hidden="true">{{ current_user.username[:1]|upper }}</span>
+      <div><strong>{{ current_user.username }}</strong><span>{{ profile.label }}</span></div>
+    </a>
+    {% else %}
+    <div class="menu__identity">
+      <span class="avatar" aria-hidden="true">{{ current_user.username[:1]|upper }}</span>
+      <div><strong>{{ current_user.username }}</strong><span>{{ t('nav.signed_in_as', user='')|trim }}</span></div>
+    </div>
+    {% endif %}
     {% if attention %}
     <hr>
     <div class="menu__label menu__label--attention">{{ t('attention.menu.title') }}</div>
@@ -21,20 +34,12 @@
     {% endfor %}
     <a role="menuitem" href="{{ url_for('attention.index') }}">{{ t('attention.menu.all') }}</a>
     {% endif %}
+    {% set rest = items|rejectattr('id', 'equalto', 'users:users.my_profile')|list %}
+    {% if rest %}
     <hr>
-    {% set appearance = namespace(shown=false) %}
-    {% for item in nav_items('user') %}
-    <a role="menuitem" href="{{ item.url }}">{{ item.label }}{% if item.badge %} <span class="count-pill">{{ item.badge }}</span>{% endif %}</a>
-    {% if item.id == 'users:users.settings' %}{% set appearance.shown = true %}
-    <a role="menuitem" href="{{ url_for('users.display') }}">{{ t('nav.customize') }}</a>
-    {% endif %}
+    {% for item in rest %}
+    <a role="menuitem" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}{% if item.badge %} <span class="count-pill">{{ item.badge }}</span>{% endif %}</a>
     {% endfor %}
-    {% if not appearance.shown %}<a role="menuitem" href="{{ url_for('users.display') }}">{{ t('nav.customize') }}</a>{% endif %}
-    {% set admin_items = nav_items('admin') if is_admin else [] %}
-    {% if admin_items %}
-    {% set admin_badge = admin_items|sum(attribute='badge') %}
-    <hr>
-    <a role="menuitem" href="{{ url_for('admin.dashboard') }}">{{ t('admin.nav.label') }}{% if admin_badge %} <span class="count-pill">{{ admin_badge }}</span>{% endif %}</a>
     {% endif %}
     <hr>
     <form method="post" action="{{ url_for('auth.logout') }}">

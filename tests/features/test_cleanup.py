@@ -162,7 +162,8 @@ def test_visitors_still_choose_their_language_on_the_display_page(app, db):
 def test_the_display_page_has_one_name(app, make_user, login):
     page = _signed_in(app, login, make_user("member")).get("/settings/display").get_data(as_text=True)
     assert "Display preferences</title>" not in page and ">Appearance · " in page
-    assert page.count(">Appearance<") >= 2, "the account menu and the tab agree"
+    # The tab is the one way to it: the account menu does not repeat it.
+    assert page.count(">Appearance<") == 1
 
 
 # Plugins: what the server and the feature's own switches say

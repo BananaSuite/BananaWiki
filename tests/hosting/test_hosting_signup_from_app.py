@@ -104,7 +104,7 @@ def test_closed_sign_up_shows_the_sign_in_form_with_a_note(web, wiki, query):
     location = _to_signup(web, wiki)
     page = web.get(location).get_data(as_text=True)
     assert "Sign-ups are closed." in page and 'action="/login"' in page and 'name="next"' in page
-    assert "Create one" not in page
+    assert "No account yet?" not in page
     assert _sign_up(web, location)[0].status_code == 403
     assert query("SELECT 1 FROM accounts WHERE username = 'newbie'") == []
 

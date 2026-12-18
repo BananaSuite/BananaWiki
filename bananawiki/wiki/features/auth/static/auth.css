@@ -31,8 +31,6 @@
 .tour-mock__item--folder { display: flex; align-items: center; gap: .4rem; }
 .tour-mock__item--folder::before { content: ""; width: .3rem; height: .3rem; flex: 0 0 auto; border-right: 1px solid currentColor;
   border-bottom: 1px solid currentColor; opacity: .7; transform: rotate(45deg); }
-.tour-mock__apps { margin-top: auto; display: flex; flex-direction: column; gap: .15rem; padding: .25rem 0; border-radius: var(--radius-sm); }
-.tour-mock__label { padding: 0 .5rem; font-size: .8em; color: var(--muted); }
 .tour-mock__main { flex: 1; padding: .75rem; display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
 .tour-mock__title { font-weight: 600; }
 .tour-mock__line { height: .5rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bw-text) 15%, transparent); }
@@ -41,7 +39,9 @@
 .tour-mock__button { align-self: flex-start; }
 .tour-mock__hl { outline: 2px solid var(--bw-accent); outline-offset: 1px; }
 .tour-mock__topbar > span { padding: .05rem .35rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: .35rem; }
-.tour-mock__avatar { width: .9rem; height: .9rem; border-radius: 50%; background: var(--bw-primary); }
+/* The apps in the mock's top bar, spaced like the real sections. */
+.tour-mock__topbar > .tour-mock__topnav { flex-wrap: wrap; gap: .1rem .9rem; color: var(--muted); }
+.tour-mock__avatar { width: .9rem; height: .9rem; border-radius: 2px; background: var(--bw-primary); }
 .tour-figure figcaption { margin-top: .5rem; }
 .tour .progress { margin: 0; }
 .tour__perspective { display: grid; gap: .4rem; }
