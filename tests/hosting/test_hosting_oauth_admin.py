@@ -212,6 +212,13 @@ def test_the_command_line_sets_a_wikis_sign_in_mode(cli, make_account, make_wiki
     assert query("SELECT platform_signin_mode AS m FROM instances", one=True)["m"] == ""
 
 
+def test_the_command_line_takes_hosting_for_platform(cli, make_account, make_wiki, query, oauth_on):
+    owner = make_account("aliasowner")
+    make_wiki(owner, "alias")
+    assert cli("instance", "signin-mode", "alias", "hosting", "--force")[0] == 0
+    assert query("SELECT platform_signin_mode AS m FROM instances", one=True)["m"] == "platform"
+
+
 def test_the_secret_is_never_in_the_audit_log(cli, portal, make_account, oauth_on):
     from bananawiki.hosting import admin
 

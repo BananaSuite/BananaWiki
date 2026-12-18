@@ -194,7 +194,7 @@
   "users.sessions.logout_all_confirm": "Uscire da tutti i dispositivi, compreso questo?",
   "users.sessions.method": "Metodo: {method}",
   "users.sessions.method_part.password": "password",
-  "users.sessions.method_part.platform_oauth": "account del portale di hosting",
+  "users.sessions.method_part.platform_oauth": "account {portal}",
   "users.sessions.method_part.recovery_code": "codice di recupero",
   "users.sessions.method_part.setup": "configurazione iniziale",
   "users.sessions.method_part.totp": "app di autenticazione",

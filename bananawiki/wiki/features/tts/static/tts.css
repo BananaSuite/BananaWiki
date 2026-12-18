@@ -4,7 +4,8 @@
 .tts-panel.card { padding: .625rem 0; background: none; border: 0; border-block: 1px solid var(--border); border-radius: 0; }
 /* One row: title, status, then speed and the button at the end (they wrap under the title on phones). */
 .tts-panel__bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.tts-panel__title { margin: 0; font: var(--label); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--faint); }
+/* Two classes: the shell's .card h2 (15px) must not enlarge the label. */
+.tts-panel .tts-panel__title { margin: 0; font: var(--label); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--faint); }
 .tts-panel__status { margin: 0; flex: 1 1 auto; color: var(--muted); font-size: var(--font-size-sm); }
 @media (min-width: 601px) { .tts-panel__bar > .tts-panel__controls { margin-inline-start: auto; } }
 /* The speed select has the height of the small button beside it. */

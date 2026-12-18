@@ -224,7 +224,7 @@ def test_a_subdomain_gets_a_cname_and_a_root_domain_gets_addresses(portal, runti
     assert "is a root domain" in page and 'data-copy="_bananawiki-challenge"' in page
     assert '<span class="mono">A</span>' in page and 'data-copy="203.0.113.7"' in page
     assert '<span class="mono">AAAA</span>' in page and 'data-copy="2001:db8::7"' in page
-    assert "ALIAS" in page and "redirect www.example.org to example.org" in page
+    assert "ALIAS" in page and "To use www.example.org too, redirect it to example.org" in page
     assert '<span class="mono">CNAME</span>' not in page
     # The owner can correct the guess (an apex the labels do not show).
     corrected = client.get(f"/instances/{sub['id']}/domain?kind=root").get_data(as_text=True)

@@ -10,7 +10,7 @@ Wiki commands (configuration comes from ``BW_*`` variables, as for the server)::
     bananawiki create-admin NAME [--owner] [--password-file F]
     bananawiki reset-password NAME [--password-file F | --generate] [--temporary]
     bananawiki reset-two-step NAME                    turn off two-step verification (lost app and codes)
-    bananawiki signin-mode [local|both|platform]      how members sign in (no argument: show it)
+    bananawiki signin-mode [local|both|hosting]       how members sign in (no argument: show it)
     bananawiki jobs list | jobs run [NAME]            background jobs (e.g. from cron)
     bananawiki config check                           validate the environment
     bananawiki export --output FILE | import FILE     move a wiki's instance directory
@@ -294,6 +294,9 @@ def cmd_signin_mode(args: argparse.Namespace) -> int:
     from .wiki.features.audit.service import record
     from .wiki.features.auth import signin_modes
 
+    # "hosting" is what BananaChat and BananaGit call hosting-only sign-in; the wiki stores it as "platform".
+    if args.mode == "hosting":
+        args.mode = "platform"
     with _app_scope():
         previous = signin_modes.stored()
         if args.mode and args.mode != previous:
@@ -438,7 +441,8 @@ def parser() -> argparse.ArgumentParser:
     two_step.add_argument("username")
     mode = commands.add_parser("signin-mode", help="Show or set how members sign in (wiki accounts, hosting "
                                                    "accounts or both)")
-    mode.add_argument("mode", nargs="?", choices=("local", "both", "platform"))
+    mode.add_argument("mode", nargs="?", choices=("local", "both", "hosting", "platform"),
+                      help="hosting (or platform): hosting accounts only")
     jobs = commands.add_parser("jobs", help="Background jobs")
     job_actions = jobs.add_subparsers(dest="jobs_action", required=True)
     job_actions.add_parser("list")

@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install ruff==0.17.1
       - name: Ruff (pyproject.toml rules)
-        run: python -m ruff check bananawiki tests banana wsgi.py gunicorn.conf.py scripts/tts_worker.py scripts/lock_requirements.py
+        run: python -m ruff check bananawiki tests banana wsgi.py gunicorn.conf.py scripts/tts_worker.py scripts/lock_requirements.py scripts/check_browser.py
       - name: ShellCheck
         run: |
           files=$(git ls-files '*.sh')
@@ -92,6 +92,37 @@ jobs:
             'tests/features/test_tts_gpu.py::test_piper_privacy_default_precedes_import_and_preserves_operator_setting[local-0]' \
             tests/ops/test_ops_components.py::test_release_refreshes_inherited_build_tools_before_installing_dependencies \
             -q -p no:cacheprovider -o addopts=""
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install (hash-pinned wheels, then the browser driver)
+        run: |
+          python -m pip install --only-binary=:all: --no-deps --require-hashes --upgrade -r requirements-build.lock
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
+          python -m pip install --only-binary=:all: -r requirements-browser.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Check the wiki and the portal on a desktop and a phone
+        run: python scripts/check_browser.py
+      # Screenshots are only kept when the check fails, and a full artifact
+      # storage quota must not turn a passing check red.
+      - name: Retain browser results
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-results
+          path: .browser-artifacts/
+          include-hidden-files: true
+          retention-days: 7
 
   audit:
     runs-on: ubuntu-latest

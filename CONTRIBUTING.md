@@ -44,6 +44,25 @@ instance. Please keep it passing, because existing installations upgrade in
 place. CI runs ruff, the tests on Python 3.11 to 3.14, `pip-audit` and
 ShellCheck, and it builds both container images and starts them read-only.
 
+### Browser check
+
+For changes to templates, styles or scripts, also run the browser check:
+
+```sh
+python -m pip install -r requirements-browser.txt
+python -m playwright install --with-deps chromium
+python scripts/check_browser.py
+```
+
+It starts a temporary wiki and a temporary hosting portal and opens every
+section of their menus in a desktop and a phone-sized window, signed in. It
+fails on JavaScript errors, Content-Security-Policy violations, server errors,
+pages wider than a phone, monospace labels made larger by a more specific
+rule, code blocks without a working Copy button, a theme switch that does not
+switch and a banana touching the site name. Screenshots and the results are
+saved in `.browser-artifacts/`. CI runs it too; BananaChat has the same kind of
+check.
+
 ## How the code is organised
 
 Before you write code, read [ARCHITECTURE.md](ARCHITECTURE.md). It covers the

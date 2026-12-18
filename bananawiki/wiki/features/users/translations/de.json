@@ -194,7 +194,7 @@
   "users.sessions.logout_all_confirm": "Auf allen Geräten abmelden, auch auf diesem?",
   "users.sessions.method": "Methode: {method}",
   "users.sessions.method_part.password": "Passwort",
-  "users.sessions.method_part.platform_oauth": "Konto im Hosting-Portal",
+  "users.sessions.method_part.platform_oauth": "{portal}-Konto",
   "users.sessions.method_part.recovery_code": "Wiederherstellungscode",
   "users.sessions.method_part.setup": "Ersteinrichtung",
   "users.sessions.method_part.totp": "Authenticator-App",

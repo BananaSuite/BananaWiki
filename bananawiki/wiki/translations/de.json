@@ -76,6 +76,8 @@
   "js.close": "Schließen",
   "js.confirm": "Bist du sicher?",
   "js.copied": "In die Zwischenablage kopiert.",
+  "js.copy_code": "Kopieren",
+  "js.copy_code_label": "Code kopieren",
   "js.copy_failed": "Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn manuell.",
   "js.error": "Etwas ist schiefgelaufen. Versuche es erneut.",
   "js.saved": "Gespeichert",

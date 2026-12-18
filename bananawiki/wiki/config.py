@@ -121,6 +121,8 @@ class Config:
     platform_oauth: dict[str, str] = field(default_factory=dict, repr=False)
     # How members sign in, chosen by the host (BW_PLATFORM_SIGNIN_MODE); "" lets the wiki decide.
     platform_signin_mode: str = ""
+    # What the hosting portal is called ({portal} in the interface; BW_PLATFORM_SERVICE_NAME, set by the portal).
+    platform_service_name: str = "BananaWiki Hosting"
     # Database tuning
     db_busy_timeout_ms: int = 5000
     db_cache_kib: int = 4096
@@ -245,6 +247,18 @@ def _platform_signin_mode(env: Env) -> str:
     return value
 
 
+PLATFORM_SERVICE_NAME = "BananaWiki Hosting"
+PLATFORM_SERVICE_NAME_MAX_LENGTH = 60
+
+
+def _platform_service_name(env: Env) -> str:
+    """``BW_PLATFORM_SERVICE_NAME``: the portal's ``HOSTING_SERVICE_NAME``, so "Sign in with …" names the portal
+    as its own pages do (and as BananaChat and BananaGit do). Control characters are dropped; empty or unset
+    gives the default name."""
+    value = "".join(ch for ch in env.str("BW_PLATFORM_SERVICE_NAME") if ch.isprintable()).strip()
+    return value[:PLATFORM_SERVICE_NAME_MAX_LENGTH].strip() or PLATFORM_SERVICE_NAME
+
+
 def load_config(environ: dict[str, str] | None = None, **overrides: object) -> Config:
     """Build the configuration from the environment (plus test overrides)."""
     env = Env(environ)
@@ -347,6 +361,7 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
         allow_site_import=env.bool("BW_ALLOW_SITE_IMPORT", not managed),
         platform_oauth=platform_oauth,
         platform_signin_mode=_platform_signin_mode(env),
+        platform_service_name=_platform_service_name(env),
         db_busy_timeout_ms=env.int("BW_DB_BUSY_TIMEOUT_MS", 5000, minimum=100, maximum=30000),
         db_cache_kib=env.int("BW_DB_CACHE_KIB", 4096, minimum=256, maximum=65536),
         db_synchronous=env.choice("BW_DB_SYNCHRONOUS", "full", frozenset({"full", "normal"})).upper(),

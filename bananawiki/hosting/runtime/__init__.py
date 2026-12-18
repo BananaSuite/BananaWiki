@@ -119,7 +119,8 @@ class OAuthClient:
     (``/oauth/link-status``), ``..._SIGNOUTS_URL`` (``/oauth/signouts``) and
     ``BW_PLATFORM_INSTANCE_ID``. ``signin_mode`` (how members sign in, set by
     a portal administrator over the wiki's own choice: ``local``, ``both`` or
-    ``platform``) becomes ``BW_PLATFORM_SIGNIN_MODE`` when set. Without an
+    ``platform``) becomes ``BW_PLATFORM_SIGNIN_MODE`` when set, and the portal's name
+    (``HOSTING_SERVICE_NAME``) ``BW_PLATFORM_SERVICE_NAME``. Without an
     ``OAuthClient`` the tenant gets ``BW_PLATFORM_OAUTH_ENABLED=0``.
     """
 

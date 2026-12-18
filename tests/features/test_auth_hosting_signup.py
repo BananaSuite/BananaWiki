@@ -13,6 +13,7 @@ from bananawiki.wiki.features.auth import platform_oauth
 
 from .test_auth_oauth import OAUTH_ENV, FakePortal, _callback, _start
 
+
 @pytest.fixture
 def portal(monkeypatch):
     fake = FakePortal()

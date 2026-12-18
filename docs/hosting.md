@@ -900,12 +900,12 @@ platforms.
   sign-outs from `GET /oauth/signouts` with their credentials
   (`hosting_oauth_app_signouts`, events without `wiki_user_id`), so
   BananaChat and BananaGit end their sessions within a minute too.
-* **Keep me signed in.** The portal's sign-in page has the box: a kept session
+* **Stay signed in.** The portal's sign-in page has the box: a kept session
   lasts 30 days across browser restarts, any other ends with the browser (and
   after 7 days). Codes and tokens carry the choice (`keep_signed_in` in the
   token response and userinfo); wikis and apps signed in through the portal
   keep their own session as long, so it is chosen once for the suite.
-* **Signing out after inactivity.** A session without **Keep me signed in** (a
+* **Signing out after inactivity.** A session without **Stay signed in** (a
   shared or public computer) ends after `HOSTING_IDLE_MINUTES` (10) nobody uses
   it, on the portal as on the wikis (`BW_IDLE_MINUTES`), BananaChat
   (`BC_IDLE_MINUTES`) and BananaGit (`IDLE_SIGN_OUT_MINUTES`); each counts its
@@ -1005,7 +1005,7 @@ A wiki signs its members in with their wiki accounts, with hosting accounts, or
 with both. The wiki's administrators choose under **Admin → Site settings →
 Sign-in** (default: both). A portal administrator can override the choice for
 one wiki (**Admin → Wikis → the wiki → Sign-in**, or
-`bananawiki hosting-admin instance signin-mode WIKI local|both|platform|wiki`;
+`bananawiki hosting-admin instance signin-mode WIKI local|both|hosting|wiki` (`platform` is accepted for `hosting`);
 `wiki` gives the choice back). The wiki receives it as `BW_PLATFORM_SIGNIN_MODE`
 when it restarts, and its settings page shows the mode as set by the hosting
 provider.

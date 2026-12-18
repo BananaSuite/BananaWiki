@@ -931,7 +931,7 @@ Results are printed as JSON; errors exit with status 1.
 | `create-admin NAME [--owner] [--password-file F]` | Create an administrator (or owner). Marks setup as done. |
 | `reset-password NAME [--password-file F \| --generate] [--temporary]` | Set a new password, end the account's sessions and revoke its API tokens. `--generate` prints a random password and requires a change at next sign-in; `--temporary` requires the change for a password you chose. |
 | `reset-two-step NAME` | Turn off two-step verification for an account that lost its authenticator app and recovery codes (owners and superusers included), end its sessions and record it in the audit log. |
-| `signin-mode [local\|both\|platform]` | Show (no argument) or set how members sign in: the stored mode, the mode in force and the host's `BW_PLATFORM_SIGNIN_MODE`, if any (which wins over the stored mode). `signin-mode both` is the way back in after a wiki that takes hosting accounts only has locked everyone out; the change is recorded in the audit log. |
+| `signin-mode [local\|both\|hosting]` | Show (no argument) or set how members sign in (`hosting`, hosting accounts only, is stored as `platform`, which is also accepted): the stored mode, the mode in force and the host's `BW_PLATFORM_SIGNIN_MODE`, if any (which wins over the stored mode). `signin-mode both` is the way back in after a wiki that takes hosting accounts only has locked everyone out; the change is recorded in the audit log. |
 | `jobs list`, `jobs run [NAME]` | Background jobs. |
 | `config check` | Validate the environment and print warnings. |
 | `export --output FILE` | Pack the instance directory with a consistent database copy. |

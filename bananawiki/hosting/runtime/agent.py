@@ -212,6 +212,7 @@ def tenant_environment(spec: TenantSpec, cfg: HostingConfig, *, quarantined: boo
             "BW_PLATFORM_OAUTH_ENABLED": "1", "BW_PLATFORM_OAUTH_CLIENT_ID": policy.oauth.client_id,
             "BW_PLATFORM_OAUTH_CLIENT_SECRET": policy.oauth.client_secret,
             "BW_PLATFORM_OAUTH_PORTAL_BASE": policy.oauth.portal_base.rstrip("/"),
+            "BW_PLATFORM_SERVICE_NAME": cfg.service_name,
             "BW_PLATFORM_INSTANCE_ID": policy.oauth.instance_id,
             **{f"BW_PLATFORM_OAUTH_{name.upper()}_URL": url for name, url in urls.items()},
         })

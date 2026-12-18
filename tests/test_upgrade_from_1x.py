@@ -31,7 +31,9 @@ def _boot(tmp_path, prepare=None):
             prepare(conn)
     conn.close()
     key = (FIXTURE / "secret_key").read_text().strip()
-    environ = {"BW_ENV": "test", "BW_INSTANCE_DIR": str(instance), "BW_BACKGROUND_JOBS": "0"}
+    # The fixture's session was signed in without "Stay signed in" long ago: signing out after inactivity
+    # (BW_IDLE_MINUTES) would end it at its first request, as UPGRADING.md says. Off here, for the same reason.
+    environ = {"BW_ENV": "test", "BW_INSTANCE_DIR": str(instance), "BW_BACKGROUND_JOBS": "0", "BW_IDLE_MINUTES": "0"}
     app = create_app(load_config(environ, secret_key=key))
     creds = json.loads((FIXTURE / "credentials.json").read_text())
     # The cookie's signature is dated too: re-sign the same 1.4 payload with the

@@ -516,6 +516,8 @@ def cmd_instance_signin_mode(args: argparse.Namespace) -> None:
     from . import instances
 
     inst = _instance(args.instance, args.domain_mode)
+    if args.mode == "hosting":  # BananaChat's and BananaGit's name for it
+        args.mode = "platform"
     mode = "" if args.mode == "wiki" else args.mode
     applied = instances.set_signin_mode(inst, mode, actor_id=None, force=args.force)
     _audit("instance.signin_mode", {"instance_id": inst["id"], "slug": inst["subdomain"], "mode": args.mode})
@@ -736,9 +738,9 @@ def parser() -> argparse.ArgumentParser:
 
     p = _instance_parser(inst, "signin-mode", cmd_instance_signin_mode,
                          help="How members sign in (over the wiki's own choice; 'wiki' gives it back)")
-    p.add_argument("mode", choices=("wiki", "local", "both", "platform"))
+    p.add_argument("mode", choices=("wiki", "local", "both", "hosting", "platform"))
     p.add_argument("--force", action="store_true",
-                   help="Allow 'platform' although no wiki account is linked to a hosting account yet")
+                   help="Allow 'hosting' (or 'platform') although no wiki account is linked to a hosting account yet")
 
     app = groups.add_parser("app", help="Apps that sign people in with their hosting account").add_subparsers(
         dest="action", required=True)

@@ -292,7 +292,7 @@ def test_flowchart_loop_back_uses_the_sides(app):
 
 def test_edge_dialog_offers_side_choices(editor, canvas):
     html = editor.get(f"/canvas/{canvas['slug']}").get_data(as_text=True)
-    for marker in ('name="from_side"', 'name="to_side"', 'value="auto"', 'value="left"', "guide lines"):
+    for marker in ('name="from_side"', 'name="to_side"', 'value="auto"', 'value="left"', "Guide lines"):
         assert marker in html, marker
 
 

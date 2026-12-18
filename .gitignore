@@ -8,6 +8,7 @@ dist/
 venv/
 .pytest_cache/
 .ruff_cache/
+.browser-artifacts/
 
 # Runtime data (BananaWiki keeps everything under the instance directory)
 /instance/

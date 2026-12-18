@@ -175,7 +175,7 @@ def test_platform_mode_refuses_passwords_everywhere_but_recovery(build):
     client = wiki.test_client()
     refused = password_sign_in(client, bob)
     assert refused.status_code == 403
-    assert "only accepts sign-in with the hosting portal" in refused.get_data(as_text=True)
+    assert "only accepts sign-in with BananaWiki Hosting" in refused.get_data(as_text=True)
     assert not signed_in(client)
     assert client.get("/admin/sign-in").headers["Location"].endswith("/login")
     assert password_sign_in(client, chief, path="/admin/sign-in").status_code == 403
@@ -482,6 +482,17 @@ def test_the_command_shows_and_resets_the_mode(build, monkeypatch, capsys):
     assert 'name="password"' in wiki.test_client().get("/login").get_data(as_text=True)
     with pytest.raises(SystemExit):
         cli.main(["signin-mode", "everyone"])
+
+
+def test_the_command_takes_hosting_as_the_suites_name_for_platform(build, monkeypatch, capsys):
+    """BananaChat and BananaGit call hosting-only sign-in "hosting": the wiki takes that name too."""
+    from bananawiki import cli
+
+    wiki = build(stored="both")
+    _cli_environ(wiki, monkeypatch)
+    assert cli.main(["signin-mode", "hosting"]) == 0
+    assert json.loads(capsys.readouterr().out)["stored"] == "platform"
+    assert database(wiki).scalar("SELECT signin_mode FROM site_settings") == "platform"
 
 
 def test_the_command_says_when_the_host_decides(build, monkeypatch, capsys):

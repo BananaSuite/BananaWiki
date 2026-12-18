@@ -146,6 +146,9 @@ form.inline { display: inline-flex; margin: 0; }
 .board-header { position: relative; display: flex; align-items: center; gap: .25rem; min-height: 2.5rem; padding: 0 var(--gutter);
   background: var(--header-bg); color: var(--header-text); border-bottom: 1px solid var(--border); }
 .board-header .mascot { margin-left: -2px; }
+/* mascot.css pulls the name .25rem towards the banana for the wiki's .375rem bar gap; this bar's gap is
+   .25rem, so without this the name touches the banana. Same 6px as in the wikis and BananaChat. */
+.board-header .mascot + .topbar__brand { margin-inline-start: .125rem; }
 .topbar__brand { flex: 0 1 auto; color: var(--header-text); font-size: .8125rem; font-weight: 600; letter-spacing: -.01em;
   text-decoration: none; min-width: 0; margin-right: .5rem; }
 .topbar__brand:hover { color: var(--header-text); text-decoration: none; }

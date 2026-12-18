@@ -11,6 +11,7 @@
  *   data-confirm="message"        on a form or button: ask before submitting
  *   data-autosubmit               on an input/select: submit its form on change
  *   data-copy="text"              on a button: copy to clipboard
+ *   data-copy-code                on a button in a .code-block: copy that block's code
  *   data-dialog-open="id"         open <dialog id=...>; data-dialog-close closes the enclosing dialog
  *   data-dismiss                  inside .alert: remove it
  *   data-toggle-target="selector" toggle the hidden attribute of matching elements
@@ -587,6 +588,13 @@
       return;
     }
 
+    var copyCode = closest(target, "[data-copy-code]");
+    if (copyCode) {
+      var code = copyCode.parentNode && copyCode.parentNode.querySelector("pre");
+      if (code) copyText(code.textContent.replace(/\n$/, ""));
+      return;
+    }
+
     var copy = closest(target, "[data-copy]");
     if (copy) {
       copyText(copy.getAttribute("data-copy"));
@@ -843,6 +851,28 @@
     };
     BW.focusScrollingBlocks();
     window.addEventListener("resize", function () { BW.focusScrollingBlocks(); });
+
+    // Code blocks in page text get a Copy button, as answers in BananaChat do. It sits beside the block, not
+    // in it, so it stays in the corner while a long line scrolls. Scripts that render content later can call
+    // BW.addCopyButtons(root).
+    BW.addCopyButtons = function (root) {
+      (root || document).querySelectorAll(".prose pre").forEach(function (pre) {
+        var parent = pre.parentNode;
+        if (!parent || (parent.classList && parent.classList.contains("code-block")) || pre.closest("[contenteditable]")) return;
+        var wrap = document.createElement("div");
+        wrap.className = "code-block";
+        parent.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn--ghost btn--small code-block__copy";
+        button.setAttribute("data-copy-code", "");
+        button.setAttribute("aria-label", BW.t("copy_code_label"));
+        button.textContent = BW.t("copy_code");
+        wrap.appendChild(button);
+      });
+    };
+    BW.addCopyButtons();
 
     document.querySelectorAll("[data-scroll-cue]").forEach(BW.scrollCue);
 

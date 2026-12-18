@@ -105,8 +105,15 @@ def current_language() -> str:
     return FALLBACK
 
 
+def portal_name() -> str:
+    """The hosting portal's name, which strings use as ``{portal}`` ("Sign in with {portal}")."""
+    cfg = current_app.config.get("BW")
+    return getattr(cfg, "platform_service_name", "") or "BananaWiki Hosting"
+
+
 def t(key: str, default: str | None = None, /, **values: Any) -> str:
-    """Translate *key* into the current language (``{name}`` placeholders)."""
+    """Translate *key* into the current language (``{name}`` placeholders; ``{portal}`` is filled in)."""
+    values.setdefault("portal", portal_name())
     return catalog().translate(current_language(), key, default, **values)
 
 
@@ -117,6 +124,7 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
     languages add a ``_one`` variant where the singular differs.
     """
     values.setdefault("count", count)
+    values.setdefault("portal", portal_name())
     try:
         single = int(count) == 1
     except (TypeError, ValueError):

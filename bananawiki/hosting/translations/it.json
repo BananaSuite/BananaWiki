@@ -756,7 +756,7 @@
   "hosting.field.username": "Nome utente",
   "hosting.field.username_hint": "3–30 lettere, cifre, trattini o trattini bassi.",
   "hosting.footer": "BananaWiki Hosting {version}",
-  "hosting.footer.source": "Codice sorgente (AGPL v3)",
+  "hosting.footer.source": "Codice sorgente (AGPL-3.0)",
   "hosting.forgot_password.intro": "Se il nome utente e il suo indirizzo email verificato corrispondono, a quell'indirizzo arriva un link di reimpostazione.",
   "hosting.forgot_password.sent": "Se nome utente ed email verificata corrispondono, il link di reimpostazione è in arrivo.",
   "hosting.forgot_password.submit": "Invia link",

@@ -9,7 +9,7 @@ from tests.hosting.test_cross_wiki_sign_in import platform  # noqa: F401
 from tests.security.test_fw2 import _platform_sign_in, _transfer, speech_server  # noqa: F401
 from tests.security.test_gw2 import _connect
 
-# OW1-1: a platform sign-in waiting at the two-step code when the owner of the wiki changes
+# OW1-1: a platform sign-in when the owner of the wiki changes
 
 
 def _enable_two_step(platform, user_id: str) -> str:  # noqa: F811
@@ -23,36 +23,33 @@ def _enable_two_step(platform, user_id: str) -> str:  # noqa: F811
     return secret
 
 
-@pytest.mark.parametrize("job_ran", [True, False])
-def test_ow1_1_pending_code_after_change_of_owner_does_not_sign_in(platform, make_account, login, query,  # noqa: F811
-                                                                    job_ran):
-    from bananawiki.core import totp
-    from tests.hosting.test_cross_wiki_sign_in import _run_signouts, _signed_in
-
-    browser = _connect(platform, login, "admin_team")
-    secret = _enable_two_step(platform, "adm")
-    wiki, location = _platform_sign_in(platform, browser)
-    assert location.endswith("/login/two-step")
-    _transfer(platform, make_account, login, query, "none")
-    if job_ran:
-        _run_signouts(platform)  # the link is gone here too
-    answer = wiki.post("/login/two-step", data={"code": totp.totp_code(secret)}, base_url=platform["url"])
-    assert answer.status_code == 302 and "/login" in answer.headers["Location"]
-    assert not _signed_in(platform, wiki)
-    assert wiki.get("/admin/users", base_url=platform["url"]).status_code != 200
+# A sign-in through BananaWiki Hosting no longer stops at the wiki's two-step code (the portal asks for its own;
+# CHANGELOG, "Sign-in methods"), so no sign-in can be left waiting at that step when the owner changes. What
+# OW1-1 protected remains: once the link that let the old owner in is gone, the platform session ends at the
+# next run of the sign-outs job (every minute), and the wiki's administration is closed to that browser.
 
 
-def test_ow1_1_pending_code_completes_while_the_link_holds(platform, login):  # noqa: F811
-    from bananawiki.core import totp
+def test_ow1_1_platform_sign_in_skips_the_wikis_two_step_code(platform, login):  # noqa: F811
     from tests.hosting.test_cross_wiki_sign_in import _signed_in
 
     browser = _connect(platform, login, "admin_team")
-    secret = _enable_two_step(platform, "adm")
+    _enable_two_step(platform, "adm")
     wiki, location = _platform_sign_in(platform, browser)
-    assert location.endswith("/login/two-step")
-    answer = wiki.post("/login/two-step", data={"code": totp.totp_code(secret)}, base_url=platform["url"])
-    assert answer.status_code == 302
+    assert not location.endswith("/login/two-step")
     assert _signed_in(platform, wiki)
+
+
+def test_ow1_1_change_of_owner_ends_the_platform_session(platform, make_account, login, query):  # noqa: F811
+    from tests.hosting.test_cross_wiki_sign_in import _run_signouts, _signed_in
+
+    browser = _connect(platform, login, "admin_team")
+    _enable_two_step(platform, "adm")
+    wiki, _location = _platform_sign_in(platform, browser)
+    assert _signed_in(platform, wiki)
+    _transfer(platform, make_account, login, query, "none")
+    assert _run_signouts(platform) >= 1
+    assert not _signed_in(platform, wiki)
+    assert wiki.get("/admin/users", base_url=platform["url"]).status_code != 200
 
 
 # OW1-2: the REST API administration leaves site audit entries

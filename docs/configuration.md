@@ -174,6 +174,7 @@ run yourself, leave them unset.
 | `BW_EASY_DEPLOYMENT` | `0` | Set by the desktop launcher; accepted for compatibility. |
 | `BW_PLATFORM_OAUTH_ENABLED` | `0` | Sign in with the hosting portal. When on, the portal also sets `BW_PLATFORM_OAUTH_CLIENT_ID`, `_CLIENT_SECRET`, `_AUTHORIZE_URL`, `_TOKEN_URL`, `_USERINFO_URL`, `_PORTAL_BASE`, `_LINK_URL`, `_LINK_STATUS_URL`, `_UNLINK_URL`, `_VERIFY_URL` and `_SIGNOUTS_URL` (single sign-out events, read every minute by the `auth.platform_signouts` job; without it the wiki uses `<_PORTAL_BASE>/oauth/signouts`). |
 | `BW_PLATFORM_SIGNIN_MODE` | unset (the wiki decides) | How members sign in while platform sign-in is configured: `local` (wiki accounts only), `both` (wiki and hosting accounts) or `platform` (hosting accounts only; administrators keep `/login/recovery`). When set, it wins over **Admin → Site settings → Sign-in**, which shows the mode as set by the hosting provider. Empty means unset. Another value is ignored with a warning in the log. Without platform sign-in configuration the wiki always uses `local`. See [Security](security.md#sign-in-modes). |
+| `BW_PLATFORM_SERVICE_NAME` | `BananaWiki Hosting` | Set by the portal (its `HOSTING_SERVICE_NAME`): the name the wiki gives the portal, for example on the **Sign in with BananaWiki Hosting** button, so that the wiki, BananaChat and BananaGit name the portal the same way. |
 
 ## Web server (Gunicorn)
 
@@ -370,7 +371,7 @@ passes it `BW_ALLOW_EXTERNAL_PLUGINS=0`.
 | `HOSTING_TERMS_VERSION` | the release's `TERMS_VERSION` | Version (`YYYY-MM-DD`) printed on the terms and privacy pages you publish: what sign-ups and `/account/terms` record as accepted. Set it whenever you publish new pages. See [hosting](hosting.md#help-centre-and-legal-pages). |
 | `HOSTING_TERMS_REQUIRED_VERSION` | none | Terms version (`YYYY-MM-DD`) every account must have accepted. Accounts that accepted an older version, or none, are sent to `/account/terms` to accept the current terms before anything else, and their API tokens and wiki sign-ins are refused meanwhile (they can still download their data, revoke tokens, delete their account or sign out). Must not be later than `HOSTING_TERMS_VERSION`: the portal refuses to start otherwise. See [hosting](hosting.md#help-centre-and-legal-pages). |
 | `HOSTING_SIGNUPS_PER_IP_PER_DAY` | 10 (0 = none) | Accounts the sign-up form creates per client address and day (an IPv6 client counts as its /64). |
-| `HOSTING_IDLE_MINUTES` | 10 (0 = never) | A portal session without **Keep me signed in** (a shared or public computer) ends after this many minutes without activity, as on the wikis, BananaChat and BananaGit. See [hosting](hosting.md). |
+| `HOSTING_IDLE_MINUTES` | 10 (0 = never) | A portal session without **Stay signed in** (a shared or public computer) ends after this many minutes without activity, as on the wikis, BananaChat and BananaGit. See [hosting](hosting.md). |
 | `HOSTING_NEW_ACCOUNT_DAYS` | 7 (0 = off) | How long an account from the sign-up form that no administrator approved counts as new. |
 | `HOSTING_NEW_ACCOUNT_MAX_INSTANCES` | 1 | Wikis a new account may hold (at most `MAX_INSTANCES_PER_ACCOUNT`). |
 | `HOSTING_NEW_ACCOUNT_SHARE_PERCENT` | 50 | Share of the platform's wiki limit that the wikis of all new accounts together may use, so throwaway sign-ups cannot fill the platform. |

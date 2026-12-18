@@ -1,0 +1,2 @@
+# Optional development dependency for scripts/check_browser.py (as in BananaChat).
+playwright==1.64.0

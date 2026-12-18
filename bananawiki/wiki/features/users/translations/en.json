@@ -194,7 +194,7 @@
   "users.sessions.logout_all_confirm": "Sign out of every device, including this one?",
   "users.sessions.method": "Method: {method}",
   "users.sessions.method_part.password": "password",
-  "users.sessions.method_part.platform_oauth": "hosting portal account",
+  "users.sessions.method_part.platform_oauth": "{portal} account",
   "users.sessions.method_part.recovery_code": "recovery code",
   "users.sessions.method_part.setup": "first setup",
   "users.sessions.method_part.totp": "authenticator app",

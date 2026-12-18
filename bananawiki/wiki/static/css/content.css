@@ -22,6 +22,16 @@
     linear-gradient(to left, color-mix(in srgb, var(--bw-text) 20%, transparent), transparent) right / .75rem 100% no-repeat scroll,
     var(--surface); }
 .prose pre code { background: none; padding: 0; }
+/* bananawiki.js wraps each block to give it a Copy button in its corner (shown on hover and focus; always on
+   touch screens). The wrapper takes the block's outer margin (a pre's 1em), so the button lines up with the block. */
+.prose .code-block { position: relative; margin: 1em 0; }
+.prose .code-block > pre { margin: 0; }
+.prose .codehilite > .code-block { margin: 0; }
+.prose .code-block__copy { position: absolute; top: .375rem; right: .375rem; opacity: 0;
+  background: var(--surface); border-color: var(--border); transition: opacity var(--speed); }
+.prose .code-block:hover > .code-block__copy, .prose .code-block__copy:focus-visible { opacity: 1; }
+.prose .code-block__copy:hover { background: var(--surface-3); }
+@media (hover: none) { .prose .code-block__copy { opacity: 1; } }
 .prose .codehilite { margin: 0 0 1em; border-radius: var(--radius); }
 .prose .codehilite pre { margin: 0; }
 .prose table { border-collapse: collapse; margin: 0 0 1em; display: block; overflow-x: auto; max-width: 100%;
@@ -101,4 +111,5 @@ dialog .prose table, .card .prose table { --scroll-cover: var(--surface); }
 @media print {
   .prose table, .prose pre, .prose .table-wrapper { overflow: visible; background-image: none; }
   .prose pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prose .code-block__copy { display: none; }
 }

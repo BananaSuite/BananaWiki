@@ -123,6 +123,21 @@
 
 * `updates enable --keep-backups` accepts 1 (it was 2 to 30): only the package of the last update is kept, which is what `rollback` restores. Meant for servers that are backed up elsewhere. Changing the count now prunes the packages beyond it at once instead of at the next update or backup. Releases before this one refuse a count of 1, so set it to 2 before a `rollback` to one of them.
 
+### Consistency with BananaChat and BananaGit
+
+* **"Sign in with BananaWiki Hosting"**: the sign-in button and the messages about portal sign-in name the portal as BananaChat and BananaGit do, instead of "the hosting portal". A portal renamed with `HOSTING_SERVICE_NAME` passes its name to its wikis (`BW_PLATFORM_SERVICE_NAME`), so they use that name; a wiki shows it after its next restart.
+* `bananawiki signin-mode hosting` and `bananawiki hosting-admin instance signin-mode WIKI hosting` take `hosting`, the name BananaChat and BananaGit use, for hosting accounts only (stored as `platform`, which still works).
+* **Copy** on every code block of a page, as on answers in BananaChat (on hover and keyboard focus; always on touch screens; not printed).
+* "Listen to this page" is a small label again: the rule for headings in cards had made it 15px.
+* The portal's top bar leaves the same 6px between the banana and the name as the wikis and BananaChat (they touched).
+* The licence is named the same way everywhere: "AGPL-3.0" in the wikis' footer, as in BananaChat, and "Source code (AGPL-3.0)" on the portal.
+* The documentation calls the sign-in box by its label, **Stay signed in**.
+
+### Checks
+
+* New `scripts/check_browser.py` and a CI job: a temporary wiki and portal opened in Chromium on a desktop and a phone, every section of their menus, failing on JavaScript errors, Content-Security-Policy violations, server errors, pages wider than a phone, enlarged labels, code blocks without a working Copy button, a theme switch that does not switch and a banana touching the name. See [CONTRIBUTING](CONTRIBUTING.md#browser-check).
+* `.env.example` lists `BW_IDLE_MINUTES` and `HOSTING_IDLE_MINUTES` (the test that compares it with the configuration reference failed), the two templates no page used any more (editor access, canvas settings) are removed (the test for texts named by templates failed on them), and the import order ruff asked for is fixed. Five tests follow this release's own changes: the 1.4 upgrade test boots with `BW_IDLE_MINUTES=0` (its old session would be signed out for inactivity, as UPGRADING.md says), the custom domain and canvas tests look for the current wording, and the OW1-1 security tests check what remains to protect now that a BananaWiki Hosting sign-in skips the wiki's two-step code: the old owner's platform session ends at the next sign-outs run after a change of owner. Lint and the test suite pass.
+
 ## 1.8.0 — 2026-11-09
 
 ### Upgrading

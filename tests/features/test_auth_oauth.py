@@ -126,7 +126,26 @@ def test_routes_404_when_not_configured(client):
 
 
 def test_login_page_shows_portal_button(oauth_client):
-    assert b"/platform-oauth/login" in oauth_client.get("/login").data
+    page = oauth_client.get("/login").get_data(as_text=True)
+    assert "/platform-oauth/login" in page
+    # The portal's name, as BananaChat and BananaGit write it on their buttons.
+    assert "Sign in with BananaWiki Hosting" in page
+
+
+def test_the_portal_button_takes_the_portals_own_name(app_factory):
+    client = app_factory(environ={**OAUTH_ENV, "BW_PLATFORM_SERVICE_NAME": " Officina\x07 Accounts "}).test_client()
+    page = client.get("/login").get_data(as_text=True)
+    assert "Sign in with Officina Accounts" in page and "BananaWiki Hosting" not in page
+
+
+def test_the_portal_name_is_bounded_and_falls_back(tmp_path):
+    from bananawiki.wiki.config import PLATFORM_SERVICE_NAME_MAX_LENGTH, load_config
+
+    base = {"BW_INSTANCE_DIR": str(tmp_path), "BW_SECRET_KEY": "x" * 40}
+    assert load_config(base).platform_service_name == "BananaWiki Hosting"
+    assert load_config({**base, "BW_PLATFORM_SERVICE_NAME": "  "}).platform_service_name == "BananaWiki Hosting"
+    long_name = load_config({**base, "BW_PLATFORM_SERVICE_NAME": "N" * 200}).platform_service_name
+    assert long_name == "N" * PLATFORM_SERVICE_NAME_MAX_LENGTH
 
 
 def test_authorize_redirect_uses_state_and_pkce(oauth_client, portal):
