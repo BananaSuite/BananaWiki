@@ -62,6 +62,8 @@ Version history
      (``user_permissions.granted``), and members ask for edit access
      (``access_requests``, ``site_settings.access_requests_enabled``). See
      :mod:`.v26_edit_access`.
+27   Edits by a deleted account say so (``page_history.author_deleted``,
+     ``pages.last_editor_deleted``). See :mod:`.v27_deleted_authors`.
 
 A 1.4 database at version 3 upgrades in place. New databases are created from
 ``baseline_v3.sql`` followed by every later migration, so fresh and upgraded
@@ -99,6 +101,7 @@ from . import (
     v24_fewer_settings,
     v25_hosting_signin,
     v26_edit_access,
+    v27_deleted_authors,
 )
 
 APPLICATION_ID = 0x42574B49  # "BWKI", unchanged from 1.4
@@ -127,6 +130,7 @@ MIGRATIONS = (
     v24_fewer_settings.upgrade,  # 23 -> 24
     v25_hosting_signin.upgrade,  # 24 -> 25
     v26_edit_access.upgrade,  # 25 -> 26
+    v27_deleted_authors.upgrade,  # 26 -> 27
 )
 LATEST = BASELINE + len(MIGRATIONS)
 

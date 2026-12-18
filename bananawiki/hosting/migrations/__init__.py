@@ -44,6 +44,8 @@ Version history
      unless switched off. See :mod:`.v17_acting_app_signin`.
 18   "Keep me signed in" on sessions, codes and tokens, and the sign-outs apps
      fetch. See :mod:`.v18_keep_signed_in`.
+19   A scheduled deletion remembers whether the account's accounts in the
+     wikis and apps go too. See :mod:`.v19_linked_account_deletion`.
 
 A 1.4 database at version 2 upgrades in place. A new database is created from
 the baseline followed by every later migration, so fresh and upgraded
@@ -76,6 +78,7 @@ from . import (
     v16_gpu_address,
     v17_acting_app_signin,
     v18_keep_signed_in,
+    v19_linked_account_deletion,
 )
 
 APPLICATION_ID = 0x42574850  # "BWHP", unchanged from 1.4
@@ -97,6 +100,7 @@ MIGRATIONS = (
     v16_gpu_address.upgrade,  # 15 -> 16
     v17_acting_app_signin.upgrade,  # 16 -> 17
     v18_keep_signed_in.upgrade,  # 17 -> 18
+    v19_linked_account_deletion.upgrade,  # 18 -> 19
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SIGNUP_MODES = ("open", "invite", "closed")

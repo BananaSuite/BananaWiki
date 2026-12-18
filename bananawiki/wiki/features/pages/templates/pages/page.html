@@ -21,6 +21,8 @@
         <p class="page-edit-info">
           {% if last_edit.username %}
             {{ t('pages.edit_info.by') }} {% if last_edit.profile_url %}<a href="{{ last_edit.profile_url }}">{{ last_edit.username }}</a>{% else %}<strong>{{ last_edit.username }}</strong>{% endif %}
+          {% elif last_edit.deleted %}
+            {{ t('pages.edit_info.by') }} <strong>{{ t('common.unknown_user') }}</strong>
           {% else %}
             {{ t('pages.edit_info.by_system') }}
           {% endif %}

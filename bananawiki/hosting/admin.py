@@ -247,11 +247,15 @@ def cmd_account_delete(args: argparse.Namespace) -> None:
 
     account = _account(args.account)
     _require_yes(args, "Deleting an account")
+    linked = accounts.linked_choice(args.linked)
     accounts.check_deletable(account["id"])
     instances.terminate_all(account["id"], actor_id=None)
-    accounts.delete(account["id"])
-    _audit("account.delete", {"account_id": account["id"], "username": account["username"]})
-    _print(args, {"ok": True}, f"Deleted {account['username']}; their wikis were terminated.")
+    accounts.delete(account["id"], linked=linked)
+    _audit("account.delete", {"account_id": account["id"], "username": account["username"], "linked": linked})
+    then = ("their accounts in the wikis and apps are deleted too" if linked == "delete"
+            else "their accounts in the wikis and apps stay, unlinked")
+    _print(args, {"ok": True, "linked": linked},
+           f"Deleted {account['username']}; their wikis were terminated and {then}.")
 
 
 def cmd_instance_list(args: argparse.Namespace) -> None:
@@ -670,6 +674,8 @@ def parser() -> argparse.ArgumentParser:
     p = account.add_parser("delete")
     p.add_argument("account")
     p.add_argument("--yes", action="store_true")
+    p.add_argument("--linked", choices=("keep", "delete"), default="keep",
+                   help="the account's accounts in the wikis and apps: keep them, unlinked (default), or delete them")
     p.set_defaults(handler=cmd_account_delete)
 
     inst = groups.add_parser("instance", help="Hosted wikis").add_subparsers(dest="action", required=True)

@@ -14,7 +14,8 @@
   <dt>{{ t('hosting.mfa.title') }}</dt><dd>{{ t('hosting.admin.on') if target.totp_enabled else t('hosting.admin.off') }}</dd>
   {% if target.suspended %}<dt>{{ t('hosting.admin.account_suspended_badge') }}</dt><dd>{{ target.suspend_reason|server_text or '—' }}{% if target.suspended_until %}<br><span class="small muted">{{ t('hosting.suspended.until', time=target.suspended_until|datetime_long) }}</span>{% endif %}</dd>{% endif %}
   {% if target.pending_deletion %}<dt>{{ t('hosting.admin.deletion_pending') }}</dt><dd>{% if deletion_at %}{{ tm('hosting.admin.deletion_at', date=nowrap(deletion_at|datetime), time=nowrap((deletion_remaining or 0)|duration)) }}{% else %}{{ t('hosting.admin.deleted_in', time=(deletion_remaining or 0)|duration) }}{% endif %}</dd>
-  {% if target.pending_deletion_reason %}<dt>{{ t('hosting.admin.deletion_reason') }}</dt><dd>{{ target.pending_deletion_reason }}</dd>{% endif %}{% endif %}
+  {% if target.pending_deletion_reason %}<dt>{{ t('hosting.admin.deletion_reason') }}</dt><dd>{{ target.pending_deletion_reason }}</dd>{% endif %}
+  {% if linked.wikis or linked.apps %}<dt>{{ t('hosting.admin.linked_legend') }}</dt><dd>{{ t('hosting.admin.linked_delete') if target.pending_deletion_linked == 'delete' else t('hosting.admin.linked_keep') }}</dd>{% endif %}{% endif %}
   {% if target.signup_use_case %}<dt>{{ t('hosting.signup.use_case') }}</dt><dd>{{ target.signup_use_case }}</dd>{% endif %}
 </dl></section>
 {% if not target.deleted_at %}
@@ -61,6 +62,11 @@
 <details class="card" id="panel-4" data-remember><summary>{{ t('hosting.admin.schedule_deletion') }}</summary>
 <form method="post" action="{{ url_for('admin.schedule_deletion', account_id=target.id) }}" class="form">{{ ui.csrf() }}
   {{ ui.duration_fields('deletion', legend=t('hosting.admin.delete_after'), hint=t('hosting.admin.delete_after_hint')) }}{{ ui.field('deletion_reason', t('hosting.suspend.reason')) }}
+  {% if linked.wikis or linked.apps %}<fieldset class="plain"><legend>{{ t('hosting.admin.linked_legend') }}</legend>
+    <p class="small">{{ t('hosting.admin.linked_body') }} {{ (linked.wikis|map('string')|list + linked.apps)|join(', ') }}</p>
+    <label class="check"><input type="radio" name="linked_accounts" value="keep" checked><span>{{ t('hosting.admin.linked_keep') }}<small>{{ t('hosting.admin.linked_keep_hint') }}</small></span></label>
+    <label class="check"><input type="radio" name="linked_accounts" value="delete"><span>{{ t('hosting.admin.linked_delete') }}<small>{{ t('hosting.admin.linked_delete_hint') }}</small></span></label>
+  </fieldset>{% endif %}
   {{ ui.check('notify_user', t('hosting.admin.notify_user'), checked=true) }}
   <p><button class="btn btn--danger" type="submit">{{ t('hosting.admin.schedule_deletion') }}</button></p></form></details>
 {% endif %}

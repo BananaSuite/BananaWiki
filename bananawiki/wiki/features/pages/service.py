@@ -57,7 +57,8 @@ MAX_REWRITE_HISTORY_CHARS = 4_000_000
 PAGE_COLUMNS = (
     "id, title, slug, category_id, is_home, sort_order, is_deindexed, pending_deletion, "
     "pending_deletion_by, pending_deletion_at, protected_by, protected_at, difficulty_tag, "
-    "tag_custom_label, tag_custom_color, last_edited_by, last_edited_at, created_at, created_by, revision, "
+    "tag_custom_label, tag_custom_color, last_edited_by, last_editor_deleted, last_edited_at, created_at, created_by, "
+    "revision, "
     "builder_public, "
     "CASE WHEN builder_json != '' THEN 1 ELSE 0 END AS has_builder"
 )
@@ -426,7 +427,7 @@ def update(
         now = now_sql()
         db.execute(
             "UPDATE pages SET title = ?, content = ?, builder_json = ?, builder_public = ?, last_edited_by = ?, "
-            "last_edited_at = ?, revision = revision + 1 WHERE id = ?",
+            "last_editor_deleted = 0, last_edited_at = ?, revision = revision + 1 WHERE id = ?",
             (new_title, new_content, new_builder, new_public, author_id, now, page["id"]),
         )
         if record_history:
@@ -665,9 +666,18 @@ def revert(page: dict[str, Any], history_id: int, *, author_id: str | None) -> d
     )
 
 
+def mark_contributions_of_deleted(user: dict[str, Any], **_: Any) -> None:
+    """``user.delete`` interceptor: the edits of an account being deleted stay, credited to a deleted account.
+
+    The foreign keys then set their author to NULL, which alone would read as an edit by the wiki itself.
+    """
+    db.execute("UPDATE page_history SET author_deleted = 1 WHERE edited_by = ?", (user["id"],))
+    db.execute("UPDATE pages SET last_editor_deleted = 1 WHERE last_edited_by = ?", (user["id"],))
+
+
 def history(page_id: int, *, limit: int = 200, offset: int = 0) -> list[dict[str, Any]]:
     return db.all(
-        "SELECT h.id, h.page_id, h.title, h.edited_by, h.edit_message, h.is_revert, h.created_at, "
+        "SELECT h.id, h.page_id, h.title, h.edited_by, h.author_deleted, h.edit_message, h.is_revert, h.created_at, "
         "length(h.content) AS size, u.username AS editor "
         "FROM page_history h LEFT JOIN users u ON u.id = h.edited_by "
         "WHERE h.page_id = ? ORDER BY h.id DESC LIMIT ? OFFSET ?",
@@ -694,7 +704,8 @@ def clear_history(page_id: int) -> int:
 def transfer_history(page_id: int, entry_id: int, user_id: str | None) -> bool:
     """Credit one entry to *user_id* (``None`` removes the attribution)."""
     return db.execute(
-        "UPDATE page_history SET edited_by = ? WHERE id = ? AND page_id = ?", (user_id, entry_id, page_id)
+        "UPDATE page_history SET edited_by = ?, author_deleted = 0 WHERE id = ? AND page_id = ?",
+        (user_id, entry_id, page_id)
     ).rowcount > 0
 
 

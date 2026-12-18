@@ -2,19 +2,33 @@
 {% import "hosting/_macros.html" as ui with context %}
 {% block title %}{{ t('hosting.admin.delete_account') }}{% endblock %}
 {% block content %}
+{#- Only what applies is asked: the wikis it owns, then its accounts in the wikis and apps. An account
+    with neither is deleted with the warning and the button alone. -#}
+{%- set has_linked = linked.wikis or linked.apps %}
 <nav class="breadcrumbs" aria-label="{{ t('hosting.breadcrumbs') }}"><a href="{{ url_for('admin.account_page', account_id=target.id) }}">{{ target.username }}</a></nav>
 <h1>{{ t('hosting.admin.delete_account') }}: {{ target.username }}</h1>
 <section class="page-form card--danger">
 <div class="alert alert--error"><div class="alert__body">{{ t('hosting.admin.delete_account_warning') }}</div></div>
-<p>{{ tn('hosting.admin.delete_account_body', owned|length) }}</p>
-<ul class="plain-list">{% for inst in owned %}<li>{{ inst.subdomain }}</li>{% endfor %}</ul>
+{% if not owned and not has_linked %}<p>{{ t('hosting.admin.delete_account_simple') }}</p>{% endif %}
 <form method="post" class="form" data-confirm="{{ t('hosting.common.are_you_sure') }}">{{ ui.csrf() }}
+  {% if owned %}
+  <p>{{ tn('hosting.admin.delete_account_body', owned|length) }}</p>
+  <ul class="plain-list">{% for inst in owned %}<li>{{ inst.subdomain }}</li>{% endfor %}</ul>
   <fieldset class="plain"><legend>{{ t('hosting.admin.wikis_action_legend') }}</legend>
     <label class="check"><input type="radio" name="instance_action" value="terminate" checked><span>{{ t('hosting.admin.terminate_wikis') }}</span></label>
     <label class="check"><input type="radio" name="instance_action" value="transfer"><span>{{ t('hosting.admin.transfer_wikis') }}</span></label>
     {#- hosting.js keeps the new owner's field disabled unless "Transfer them" is chosen. -#}
     <fieldset class="plain indented" data-enabled-by="instance_action=transfer">{{ ui.field('transfer_username', t('hosting.transfers.to'), hint=t('hosting.admin.transfer_only_hint')) }}</fieldset>
   </fieldset>
-  {{ ui.check('notify_user', t('hosting.admin.notify_user'), checked=true) }}
+  {% endif %}
+  {% if has_linked %}
+  <fieldset class="plain"><legend>{{ t('hosting.admin.linked_legend') }}</legend>
+    <p class="small">{{ t('hosting.admin.linked_body') }}</p>
+    <ul class="plain-list">{% for name in linked.wikis %}<li>{{ t('hosting.admin.linked_wiki', name=name) }}</li>{% endfor %}{% for name in linked.apps %}<li>{{ name }}</li>{% endfor %}</ul>
+    <label class="check"><input type="radio" name="linked_accounts" value="keep" checked><span>{{ t('hosting.admin.linked_keep') }}<small>{{ t('hosting.admin.linked_keep_hint') }}</small></span></label>
+    <label class="check"><input type="radio" name="linked_accounts" value="delete"><span>{{ t('hosting.admin.linked_delete') }}<small>{{ t('hosting.admin.linked_delete_hint') }}</small></span></label>
+  </fieldset>
+  {% endif %}
+  {% if target.email %}{{ ui.check('notify_user', t('hosting.admin.notify_user'), checked=true) }}{% endif %}
   <p><button class="btn btn--danger" type="submit">{{ t('hosting.admin.delete_account') }}</button></p></form></section>
 {% endblock %}

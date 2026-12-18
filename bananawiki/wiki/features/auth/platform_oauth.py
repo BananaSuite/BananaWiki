@@ -31,6 +31,13 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   longer owns this wiki (``owner_changed``) also drops its link here, unless
   the link was made after it, and then ends every platform session of the
   linked account up to the time it is applied (they all came through it).
+  A deleted portal account (``deleted``) has its link dropped the same way:
+  the wiki account stays, as an ordinary account of this wiki. When the
+  portal's administrator chose to delete the accounts linked to it too
+  (``deleted_everywhere``), the wiki account is deleted as well, as an
+  administrator here would delete it: what it wrote stays, credited to a
+  deleted account. The last administrator, the last owner and a protected
+  account are kept, unlinked.
 * Platform sign-in confirms a local link with the portal before trusting it
   (:func:`confirm_link`): the portal drops its links at once, the wiki only
   when the sign-out job runs.
@@ -78,6 +85,7 @@ from ....core import crypto, http
 from ....core.timeutil import now_sql, parse, to_sql
 from ... import accounts
 from ...db import db
+from ...registry import emit
 
 log = logging.getLogger("bananawiki.platform_oauth")
 
@@ -504,7 +512,10 @@ def suggest_username(portal_username: str) -> str:
 SIGNOUT_PAGES_PER_RUN = 10
 SIGNOUT_REASON = "platform_signout"
 # Portal sign-out reasons after which the portal account may no longer use its link to a wiki account.
-UNLINKING_REASONS = frozenset({"owner_changed"})
+UNLINKING_REASONS = frozenset({"owner_changed", "deleted", "deleted_everywhere"})
+# ...and after which the wiki account it linked is deleted too: the portal's administrator deleted the
+# portal account and chose to delete its accounts in the wikis and apps with it.
+DELETING_REASONS = frozenset({"deleted_everywhere"})
 
 
 def signouts_url(cfg: dict[str, str]) -> str:
@@ -577,6 +588,25 @@ def _valid_event(event: Any, cursor: int) -> tuple[int, str, str, str, str] | No
     return event_id, account_id, wiki_user_id, min(to_sql(at), now_sql()), reason if isinstance(reason, str) else ""
 
 
+def _delete_linked_user(user_id: str) -> dict[str, Any] | None:
+    """Delete the wiki account a deleted portal account was linked to; returns it, or None when it stays.
+
+    Inside the job's transaction (a savepoint: a refusal changes nothing); the caller announces
+    ``user.deleted`` once that has committed. The last owner or administrator and a protected account
+    stay, unlinked: an administrator here decides about them.
+    """
+    user = accounts.by_id(user_id)
+    if user is None:
+        return None
+    try:
+        accounts.delete(user, deleted_by=None, protect_last_admin=True, protect_superuser=True, emit_event=False)
+    except accounts.AccountError as error:
+        log.info("Wiki account %s kept, unlinked, after its portal account was deleted (%s)", user_id, error.key)
+        return None
+    log.info("Wiki account %s deleted with its portal account", user_id)
+    return user
+
+
 def apply_signouts() -> int:
     """Job: carry out the portal's sign-outs for this wiki; returns how many sessions ended.
 
@@ -612,6 +642,7 @@ def apply_signouts() -> int:
         if any(event is None for event in events):
             log.warning("Platform sign-outs refused: the portal sent an invalid event")
             return ended
+        deleted: list[dict[str, Any]] = []
         with db.transaction():
             for event_id, account_id, wiki_user_id, at, reason in sorted(events):  # type: ignore[type-var]
                 user_id = _signed_out_user(account_id, wiki_user_id)
@@ -623,8 +654,15 @@ def apply_signouts() -> int:
                     # including one started after the event and before this run.
                     ended += end_platform_sessions(dropped, now_sql())
                     log.info("Platform link of portal account %s dropped (%s)", account_id, reason)
+                    # Only an account this wiki links (and linked before the event) is ever deleted: never
+                    # one named by the portal alone, nor one linked again after a restored portal's replay.
+                    gone = _delete_linked_user(dropped) if reason in DELETING_REASONS else None
+                    if gone is not None:
+                        deleted.append(gone)
                 cursor = max(cursor, event_id)
             _save_signout_cursor(cursor)
+        for user in deleted:
+            emit("user.deleted", user=user, deleted_by=None)
         if not data.get("more") or not events:
             break
     if ended:

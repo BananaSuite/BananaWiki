@@ -878,7 +878,9 @@ platforms.
   every minute (`GET /oauth/signouts` with its client credentials, job
   `auth.platform_signouts`) and ends that account's sessions which were signed
   in through the portal before the event. Sessions signed in with a wiki
-  password are left alone. After a change of owner the wiki also drops its
+  password are left alone. After the account's deletion the wiki also drops
+  its link, or deletes the wiki account when the administrator chose so
+  (see [Deleting an account](#deleting-an-account)). After a change of owner the wiki also drops its
   link between the previous owner's portal account and the wiki account, and
   ends every portal sign-in session of that wiki account up to that moment.
   The wiki does not wait for the event to stop using the link: each sign-in
@@ -1172,6 +1174,43 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   portal key, every tenant directory and the wikis' plugin quarantines, and
   the backup key to decrypt it (download it and keep it apart from the
   backups).
+
+### Deleting an account
+
+**Delete** on an account's page (and the bulk action on *Accounts*, and
+`bananawiki hosting-admin account delete`) asks only what concerns that account:
+
+* the wikis it **owns**, when it owns any: close them, or move them to another
+  account;
+* its **accounts in the wikis and apps**, when the portal links it to a wiki
+  account or it allowed an app (BananaChat, BananaGit, …), listed by name:
+  * **Keep them, unlinked** (the default): each wiki and app ends the
+    account's sessions and drops the link within a minute; its account there
+    stays as an ordinary account (its own password, if it has one, still
+    works). Event reason `deleted`.
+  * **Delete them too**: each wiki and app deletes its account within a
+    minute. What it wrote stays: wiki pages and their history show
+    *Deleted account* as the author, BananaGit shows *Ghost* on its issues,
+    comments and pull requests; BananaChat's chats are private and go with
+    the account. The last administrator of a wiki or app is never deleted
+    this way, nor a BananaGit user who owns repositories or packages or
+    belongs to an organization: those stay, unlinked (the wiki's log, the
+    app's audit log or BananaGit's system notices say why). Event reason
+    `deleted_everywhere`; the portal's moderation history records
+    `account.deleted_everywhere` instead of `account.deleted`.
+
+An account with neither gets a plain confirmation. A scheduled deletion
+remembers the choice (`accounts.pending_deletion_linked`, portal schema 19) and
+applies it when the time is up; cancelling it forgets it. On the command line,
+`bananawiki hosting-admin account delete NAME --linked delete` deletes them too
+(`keep` is the default). The bulk action has an *Also delete their accounts in
+the wikis and apps* box.
+
+Only a link made before the deletion is touched, so a portal restored from an
+older backup, which sends its events again, never reaches an account linked
+since. Wikis and apps from before this feature know neither reason: they only
+end the sessions, as before, and keep their accounts linked to a deleted
+portal account.
 
 ### Main wikis
 

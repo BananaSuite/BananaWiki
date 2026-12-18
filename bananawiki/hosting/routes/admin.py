@@ -218,7 +218,8 @@ def account_page(account_id: str):
                            domain_policy=settings.custom_domains_policy(), domains_configured=domains.configured(),
                            email_removable=accounts.email_removable(),
                            can_act=not auth.impersonating() and acting.may_act_as(account(), target),
-                           act_minutes=acting.minutes(), act_app_signin=acting.app_signin_enabled())
+                           act_minutes=acting.minutes(), act_app_signin=acting.app_signin_enabled(),
+                           linked=accounts.linked_accounts(account_id))
 
 
 @bp.post("/admin/accounts/create")
@@ -297,6 +298,10 @@ def stop_impersonating():
     return _dashboard()
 
 
+# The activity log says whether the account's accounts in the wikis and apps went with it.
+_DELETED_EVENT = {"keep": "account.deleted", "delete": "account.deleted_everywhere"}
+
+
 def _terminate_or_transfer(target: dict[str, Any], transfer_to: str) -> None:
     accounts.check_deletable(target["id"])
     if transfer_to:
@@ -313,17 +318,21 @@ def _terminate_or_transfer(target: dict[str, Any], transfer_to: str) -> None:
 @auth.admin_required
 @rate_limit(10)
 def delete_account(account_id: str):
+    """Delete an account. The page asks about its wikis only when it owns some, and about its accounts in
+    the wikis and apps only when it has some: an account with neither is just deleted."""
     target = _account_or_404(account_id)
     if request.method == "GET":
-        return render_template("hosting/admin/delete_account.html", target=target, owned=instances.owned_by(account_id))
+        return render_template("hosting/admin/delete_account.html", target=target,
+                               owned=instances.owned_by(account_id), linked=accounts.linked_accounts(account_id))
     try:
         _not_self(target)
         transfer_to = (request.form.get("transfer_username") or "").strip() \
             if request.form.get("instance_action") == "transfer" else ""
         _terminate_or_transfer(target, transfer_to)
         address, username = target["email"], target["username"]
-        accounts.delete(account_id)
-        events.record("account", account_id, "account.deleted", account()["id"])
+        linked = accounts.linked_choice(request.form.get("linked_accounts"))
+        accounts.delete(account_id, linked=linked)
+        events.record("account", account_id, _DELETED_EVENT[linked], account()["id"])
     except ServiceError as error:
         flash_error(error)
         return redirect(url_for("admin.delete_account", account_id=account_id))
@@ -341,14 +350,15 @@ def delete_account(account_id: str):
 def bulk_delete_accounts():
     """Delete every selected account on its own; the ones refused or failing are counted and the rest go on."""
     done = failed = 0
+    linked = accounts.linked_choice(request.form.get("linked_accounts"))
     for account_id in request.form.getlist("account_ids")[:200]:
         target = accounts.get(account_id)
         if target is None or target["id"] == account()["id"] or target["deleted_at"]:
             continue
         try:
             _terminate_or_transfer(target, "")
-            accounts.delete(account_id)
-            events.record("account", account_id, "account.deleted", account()["id"])
+            accounts.delete(account_id, linked=linked)
+            events.record("account", account_id, _DELETED_EVENT[linked], account()["id"])
             done += 1
         except ServiceError:
             failed += 1
@@ -374,7 +384,8 @@ def schedule_deletion(account_id: str):
             raise ServiceError("hosting.accounts.owns_main_wiki", slug=main)
         seconds = seconds_from_form("deletion") or 86400
         reason = (request.form.get("deletion_reason") or "").strip()
-        accounts.schedule_deletion(account_id, seconds, reason, account()["id"])
+        accounts.schedule_deletion(account_id, seconds, reason, account()["id"],
+                                   linked=accounts.linked_choice(request.form.get("linked_accounts")))
     except ServiceError as error:
         flash_error(error)
         return back(url_for("admin.account_page", account_id=account_id))

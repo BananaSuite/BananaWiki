@@ -44,7 +44,7 @@
       {% for edit in edits %}
       <li>
         {% if edit.url %}<a href="{{ edit.url }}">{{ edit.title }}</a>{% else %}{{ edit.title }}{% endif %}
-        <span class="muted"><span class="nowrap">· {% if edit.username %}{{ edit.username }}{% elif edit.edited_by %}{{ t('common.unknown_user') }}{% else %}{{ t('page_history.no_author') }}{% endif %}</span> <span class="nowrap">· {{ edit.created_at|time_ago }}</span></span>
+        <span class="muted"><span class="nowrap">· {% if edit.username %}{{ edit.username }}{% elif edit.edited_by or edit.author_deleted %}{{ t('common.unknown_user') }}{% else %}{{ t('page_history.no_author') }}{% endif %}</span> <span class="nowrap">· {{ edit.created_at|time_ago }}</span></span>
         {% if edit.edit_message %}<br><span class="muted">{{ page_history_message(edit.edit_message) }}</span>{% endif %}
       </li>
       {% endfor %}

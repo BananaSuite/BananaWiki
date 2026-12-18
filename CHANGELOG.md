@@ -4,7 +4,7 @@
 
 ### Upgrading
 
-* Wiki databases move to schema 26 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, then people's own permissions and requests for edit access) and the hosting portal's database to schema 18; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+* Wiki databases move to schema 27 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, people's own permissions and requests for edit access, then the authors of edits by deleted accounts) and the hosting portal's database to schema 19; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
 
 ### One interface for the suite
 
@@ -23,6 +23,12 @@
 * **Keep me signed in** on the portal's sign-in page (30 days; without it the session ends with the browser and after 7 days). The token response and userinfo carry it as `keep_signed_in`, and wikis and apps signed in through the portal follow it: the wiki's own "Stay signed in" box is the same choice. Portal schema 18 adds `keep_signed_in` to sessions, codes and tokens (1 for those that exist).
 * **Signing out after inactivity** (shared and public computers): a session without the box ends after 10 minutes nobody uses it, on the portal (`HOSTING_IDLE_MINUTES`) and the wikis (`BW_IDLE_MINUTES`), as on BananaChat and BananaGit; 0 switches it off. Opening pages, typing, clicking and scrolling count, requests pages make by themselves do not, and the open page then shows the sign-in page ("You were signed out after 10 minutes without activity"). The sign-in pages say so under the box.
 * **One sign-out**: signing out of the portal, of a wiki or of an app signs the account out of all of them. Wikis and apps ask the portal with `POST /oauth/signout` (client credentials, `account_id`); the portal ends the account's portal sessions, drops its tokens and queues a sign-out for every wiki and app it used. Apps (BananaChat, BananaGit, …) now fetch their own sign-outs from `GET /oauth/signouts` with their credentials, as wikis do (portal schema 18: `hosting_oauth_app_signouts`).
+
+### Deleting an account and its accounts in the wikis and apps
+
+* **Delete** on a portal account asks only what concerns that account: the wikis it owns, when it owns any, and its accounts in the wikis and apps, when it has any, listed by name. An account with neither gets a plain confirmation instead of choices about wikis it does not have.
+* **Keep them, unlinked** (the default) or **Delete them too**. Kept accounts lose their link within a minute and stay as ordinary accounts. Deleted ones go within a minute, except a wiki's or an app's last administrator and a BananaGit user who owns repositories, packages or belongs to an organization, which stay, unlinked. The sign-out event says which (`deleted` or the new `deleted_everywhere`); older wikis and apps only end the sessions. A scheduled deletion remembers the choice (portal schema 19), the bulk action has a box for it and `bananawiki hosting-admin account delete --linked delete` does it from the server. See [Deleting an account](docs/hosting.md#deleting-an-account).
+* **Edits by a deleted account stay, credited to a deleted account**: a page's "Last edited by", its history and the administration dashboard show *Deleted account* instead of making them look like the wiki's own automatic edits (wiki schema 27). This holds for every deletion of a wiki account, not only those from the portal.
 
 ### Sign-in with BananaWiki Hosting (BananaSuite sign-in round 3)
 

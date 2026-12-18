@@ -808,7 +808,7 @@ switched-off feature do not run.
 | `attachments.cleanup` | 1 day | Removes attachment files no row points at, and 1.4 database copies of them. |
 | `attention.notify` | 1 min | Emails administrators and reviewers about waiting requests (immediately, as a digest or daily, when switched on in **Admin → Notifications**) and people about decisions on their requests; reacts to new requests within a minute and otherwise polls the counts every 5 minutes; forgets notices after 90 days. |
 | `audit.prune` | 1 day | Applies the audit log retention. |
-| `auth.platform_signouts` | 1 min | Hosted wikis with platform sign-in: reads the portal's sign-out events and ends the sessions they name (see [hosting](hosting.md#platform-sign-in)). |
+| `auth.platform_signouts` | 1 min | Hosted wikis with platform sign-in: reads the portal's sign-out events and ends the sessions they name; for a deleted portal account it also drops the link or deletes the wiki account (see [hosting](hosting.md#platform-sign-in) and [deleting an account](hosting.md#deleting-an-account)). |
 | `auth.prune_rate_limits` | 1 hour | Removes old rate-limit records, used form tokens and sessions that ended more than 90 days ago. |
 | `badges.evaluate` | 15 min | Awards automatic badges. |
 | `canvas.prune` | 1 hour | Trims canvas operation logs and histories (200 entries, 32 MB per canvas). |

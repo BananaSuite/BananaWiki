@@ -247,13 +247,25 @@ def test_merge_requests_say_what_they_need(portal, make_account, login):
     assert 'id="f-target_username-hint">Username</p>' in page and "Reason (optional)" in page
 
 
-def test_deleting_an_account_groups_the_choice_for_the_wikis(portal, make_account, login):
+def test_deleting_an_account_groups_the_choice_for_the_wikis(portal, make_account, make_wiki, login):
     admin, member = make_account(admin=True), make_account()
+    make_wiki(member, "ownedwiki")
     client = portal.test_client()
     login(client, admin)
     page = client.get(f"/admin/accounts/{member['id']}/delete").get_data(as_text=True)
     assert "<legend>What happens to the wikis</legend>" in page
     assert 'data-enabled-by="instance_action=transfer"' in page
+    assert "Its accounts in the wikis and apps" not in page, "nothing linked: no question about it"
+
+
+def test_deleting_an_account_without_wikis_or_linked_accounts_asks_nothing_more(portal, make_account, login):
+    admin, member = make_account(admin=True), make_account()
+    client = portal.test_client()
+    login(client, admin)
+    page = client.get(f"/admin/accounts/{member['id']}/delete").get_data(as_text=True)
+    assert "What happens to the wikis" not in page and "Its accounts in the wikis and apps" not in page
+    assert "owns no wikis and has no accounts in the wikis or apps" in page
+    assert 'name="instance_action"' not in page and 'name="linked_accounts"' not in page
 
 
 # Wikis

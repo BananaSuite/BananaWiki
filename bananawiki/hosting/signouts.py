@@ -27,6 +27,13 @@ the wiki) the wiki also drops its own link to the wiki account when that link
 is no newer than the row, as the portal drops its copy: a former owner who
 had connected the wiki's administrator account must not keep signing in as it. Nothing is pushed to the wikis: the portal never
 opens connections to tenant containers.
+
+A deleted account sends ``deleted`` or ``deleted_everywhere``, as the administrator chose
+(:data:`bananawiki.hosting.accounts.LINKED_CHOICES`). After ``deleted`` each wiki and app drops its link
+and keeps the account it linked, as an ordinary account of its own; after ``deleted_everywhere`` it
+deletes that account too (its contributions stay, credited to a deleted account), unless it is the
+last administrator there, which keeps it unlinked. Both only reach a link made at or before the event.
+Wikis and apps from before this release only end the sessions.
 """
 
 from __future__ import annotations
@@ -39,8 +46,8 @@ from .db import db
 RETENTION_DAYS = 30
 PAGE_SIZE = 200
 REASONS = frozenset({
-    "signed_out", "access_removed", "password_changed", "suspended", "deleted", "deletion_scheduled", "merged",
-    "owner_changed",
+    "signed_out", "access_removed", "password_changed", "suspended", "deleted", "deleted_everywhere",
+    "deletion_scheduled", "merged", "owner_changed",
 })
 
 

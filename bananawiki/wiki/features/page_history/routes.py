@@ -80,7 +80,7 @@ def _history_rows(page_id: int, offset: int) -> list[dict[str, Any]]:
     over the whole history would count the characters of every version on every view.
     """
     rows = db.all(
-        "SELECT h.id, h.title, h.edited_by, h.edit_message, h.is_revert, h.created_at, "
+        "SELECT h.id, h.title, h.edited_by, h.author_deleted, h.edit_message, h.is_revert, h.created_at, "
         "length(h.content) AS size, u.username AS editor FROM page_history h "
         "LEFT JOIN users u ON u.id = h.edited_by WHERE h.id IN "
         "(SELECT id FROM page_history WHERE page_id = ? ORDER BY id DESC LIMIT ? OFFSET ?) ORDER BY h.id DESC",

@@ -16,8 +16,8 @@ section, then the 1.7.0 to 1.7.1, 1.7.1 to 1.7.2, 1.7.2 to 1.7.3, 1.7.3 to
 
 ## Upgrading from 1.8.0 to unreleased
 
-The first start migrates the wiki database from schema 19 to 26 (and the hosting
-portal's from 11 to 18, see below): how members
+The first start migrates the wiki database from schema 19 to 27 (and the hosting
+portal's from 11 to 19, see below): how members
 sign in (`site_settings.signin_mode`, `both` on every existing wiki, which is
 the behaviour of 1.8.0), then the easter eggs (`site_settings.easter_egg_configs`
 and `easter_egg_finds`), then the site icon switch (retired). Afterwards 1.8.0 cannot open the database, so back up
@@ -86,6 +86,17 @@ Behaviour that changes:
   browser unless **Stay signed in for 30 days** is ticked, and signing out of
   the portal, a wiki or an app signs the account out of all of them: tell
   your users.
+* **Hosting portal, schema 18 to 19, and wiki schema 27** (portal operators).
+  Deleting an account asks what happens to its accounts in the wikis and apps
+  when it has any: kept, unlinked (the default, and what a scheduled deletion
+  from before the upgrade does), or deleted too (see
+  [Deleting an account](docs/hosting.md#deleting-an-account)). Until now they
+  stayed linked to the deleted portal account. Wikis and apps learn this from
+  the sign-out events: update BananaChat and BananaGit with the portal, since
+  older releases only end the sessions. Wiki schema 27 adds
+  `page_history.author_deleted` and `pages.last_editor_deleted`, so edits by a
+  deleted account show *Deleted account* instead of looking like the wiki's
+  own; edits by accounts deleted before the upgrade keep showing as before.
 * **Signing out after inactivity** (wikis and portal). A session without
   **Stay signed in** / **Keep me signed in** now ends after 10 minutes nobody
   uses it (`BW_IDLE_MINUTES`, `HOSTING_IDLE_MINUTES`; 0 switches it off).

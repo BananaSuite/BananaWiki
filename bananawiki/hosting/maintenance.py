@@ -59,8 +59,10 @@ _stop = threading.Event()
 
 def _delete_account(account_id: str) -> None:
     accounts.check_deletable(account_id)
+    # What the administrator chose when scheduling it, for the account's accounts in the wikis and apps.
+    linked = accounts.linked_choice((accounts.get(account_id) or {}).get("pending_deletion_linked"))
     instances.terminate_all(account_id, actor_id=None)
-    accounts.delete(account_id)
+    accounts.delete(account_id, linked=linked)
 
 
 def _per_account(name: str, step: str, ids: list[str], action: Callable[[str], Any]) -> int:

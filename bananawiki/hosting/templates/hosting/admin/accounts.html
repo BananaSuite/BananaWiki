@@ -16,6 +16,7 @@
   <td class="small date col-optional">{{ acct.created_at|date }}</td></tr>
 {% endfor %}</tbody>
 <tfoot><tr><td colspan="5"><div class="bulk-bar"><span class="bulk-bar__label">{{ t('hosting.bulk.with_selected') }}</span>
+  <label class="check"><input type="checkbox" name="linked_accounts" value="delete" form="accounts-bulk"><span>{{ t('hosting.admin.linked_bulk') }}</span></label>
   <button class="btn btn--small btn--danger-quiet" type="submit" form="accounts-bulk">{{ t('hosting.admin.delete_selected') }}</button></div></td></tr></tfoot>
 </table></div>
 

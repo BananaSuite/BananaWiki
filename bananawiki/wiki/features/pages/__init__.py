@@ -14,6 +14,7 @@ from . import (  # noqa: F401 - register routes
     editing,
     navigation,
     presence,
+    service,
     uploads,
     views,
 )
@@ -61,6 +62,7 @@ FEATURE = Feature(
         Job("pages.prune_editing_sessions", 900, presence.prune),
     ],
     slots={"sidebar.navigation": _sidebar_navigation},
+    interceptors={"user.delete": service.mark_contributions_of_deleted},
     simplifications=[
         Simplification("pages.simple_editor", "pages.bm.simple_editor", "pages.bm.simple_editor_hint"),
         Simplification("pages.simple_actions", "pages.bm.simple_actions", "pages.bm.simple_actions_hint"),

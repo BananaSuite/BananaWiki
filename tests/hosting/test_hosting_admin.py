@@ -226,10 +226,10 @@ def test_bulk_account_deletion_reports_failures_and_goes_on(web, make_account, l
     login(web, admin)
     delete = accounts.delete
 
-    def flaky(account_id):
+    def flaky(account_id, **kwargs):
         if account_id == first["id"]:
             raise sqlite3.OperationalError("disk I/O error")
-        delete(account_id)
+        delete(account_id, **kwargs)
 
     monkeypatch.setattr(accounts, "delete", flaky)
     response = web.post("/admin/accounts/bulk-delete", data={"account_ids": [first["id"], second["id"]]})

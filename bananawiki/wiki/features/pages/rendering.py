@@ -77,14 +77,19 @@ def editor_name(user_id: str | None) -> str | None:
 
 
 def last_edit(page: dict[str, Any]) -> dict[str, Any] | None:
-    """``{username, profile_url, system, at}`` describing the latest change."""
+    """``{username, profile_url, system, deleted, at}`` describing the latest change.
+
+    ``deleted``: made by an account deleted since, which the page names as a deleted account.
+    """
     if not page.get("last_edited_at"):
         return None
     edited_by = page.get("last_edited_by")
     username = editor_name(edited_by)
+    deleted = bool(page.get("last_editor_deleted")) and edited_by is None
     return {
         "username": username,
         "profile_url": profile_url(username),
-        "system": edited_by is None or str(edited_by) in SYSTEM_USER_IDS,
+        "system": (edited_by is None and not deleted) or str(edited_by) in SYSTEM_USER_IDS,
+        "deleted": deleted,
         "at": page["last_edited_at"],
     }
