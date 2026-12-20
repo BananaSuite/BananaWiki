@@ -1,4 +1,4 @@
-"""Regression tests for the resource-exhaustion findings fixed by wperf (AUDIT.md W2-1..W2-4, W3-5, W4-1, W4-7).
+"""Regression tests for the resource-exhaustion findings fixed by wperf (W2-1..W2-4, W3-5, W4-1, W4-7).
 
 Each test reproduces the attack with its limits scaled down and asserts the bounded behaviour.
 """

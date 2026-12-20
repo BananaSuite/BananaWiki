@@ -58,7 +58,7 @@
 @media print { .tts-mini { display: none !important; } }
 
 .tts-stats { margin-bottom: 1rem; }
-/* Five small stats: one row on desktop, two per row on phones (like the leaderboard). */
+/* Five small stats: one row on desktop, two per row on phones. */
 .tts-stats.grid--3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 @media (max-width: 600px) { .tts-stats.grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tts-languages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: .5rem .75rem;
@@ -78,3 +78,6 @@
 .tts-badge--completed, .tts-voice--ready { background: var(--success-bg); color: var(--success); }
 .tts-badge--processing, .tts-badge--pending, .tts-voice--downloadable { background: var(--info-bg); color: var(--info); }
 .tts-badge--failed, .tts-voice--missing, .tts-voice--unmapped { background: var(--danger-bg); color: var(--danger); }
+
+/* The speed only matters once there is audio to play. */
+.tts-panel:has([data-tts-player][hidden]) .tts-panel__speed { display: none; }

@@ -51,11 +51,11 @@
             <button type="button" data-dialog-open="dlg-title">{{ t('pages.actions.rename_title') }}</button>
             {% if not page.is_home %}
             <button type="button" data-dialog-open="dlg-move">{{ t('pages.actions.move') }}</button>
-            <button type="button" data-dialog-open="dlg-slug" data-bm-hide="pages.simple_actions">{{ t('pages.actions.change_url') }}</button>
+            <button type="button" data-dialog-open="dlg-slug">{{ t('pages.actions.change_url') }}</button>
             {% endif %}
             {% endif %}
             {% if can_deindex and not blocked %}
-            <form method="post" action="{{ url_for('pages.deindex', slug=page.slug) }}" data-confirm="{{ t('pages.confirm.unhide') if page.is_deindexed else t('pages.confirm.hide') }}"{% if not page.is_deindexed %} data-bm-hide="pages.simple_actions"{% endif %}>
+            <form method="post" action="{{ url_for('pages.deindex', slug=page.slug) }}" data-confirm="{{ t('pages.confirm.unhide') if page.is_deindexed else t('pages.confirm.hide') }}"{% if not page.is_deindexed %}{% endif %}>
               {{ forms.csrf() }}<button type="submit">{{ t('pages.actions.unhide') if page.is_deindexed else t('pages.actions.hide') }}</button>
             </form>
             {% endif %}

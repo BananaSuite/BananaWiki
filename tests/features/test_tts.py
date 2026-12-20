@@ -480,7 +480,7 @@ def test_feature_switched_off_hides_endpoints(app, client, make_user, login, mak
     assert client.get("/page/guide/tts/status").status_code == 404
 
 
-def test_panel_slot(app, client, make_user, login, make_page, ctx, db):
+def test_panel_slot(app, client, make_user, login, make_page, ctx, db, synth):
     page = make_page()
     login(client, make_user("viewer"))
     view = client.get("/page/guide")
@@ -497,6 +497,21 @@ def test_panel_slot(app, client, make_user, login, make_page, ctx, db):
     with ctx(None):
         db.execute("UPDATE site_settings SET tts_page_panel_enabled = 1, public_mode = 1")
         assert render_panel(page=page) == ""  # visitors see the player only when audio exists
+
+
+def test_no_player_when_nothing_could_make_audio(app, make_user, make_page, ctx):
+    """Piper not installed and no GPU server: a page without audio shows no button that cannot work."""
+    page = make_page()
+
+    class Unusable(FakeSynth):
+        def problem(self):
+            return "Piper is not installed on the server (pip install piper-tts)."
+
+    app.extensions["bananawiki.tts.synthesizer"] = Unusable()
+    with ctx(make_user("reader")):
+        from bananawiki.wiki.features.tts.routes import render_panel
+
+        assert render_panel(page=pages.get(page["id"])) == ""
 
 
 # Speed downloads
@@ -530,7 +545,6 @@ def test_admin_page_and_actions(app, client, admin_client, make_user, make_page,
     make_page("Second", "More words to read in the second page of this wiki.")
     response = admin_client.get("/admin/tts")
     assert response.status_code == 200 and b"Read aloud" in response.data
-    assert admin_client.get("/admin/tts-status").status_code == 301
     admin_client.post("/admin/tts-status/backfill")
     assert db.scalar("SELECT COUNT(*) FROM tts_generations WHERE status = 'pending'") >= 2
     synth.error = backends.SynthesisError("broken", retryable=False)

@@ -23,12 +23,6 @@ def settings_row(db):
     return db.one("SELECT * FROM site_settings WHERE id = 1")
 
 
-def test_legacy_url_redirects_and_accepts_posts(admin_client, db):
-    assert admin_client.get("/global-settings").headers["Location"].endswith("/admin/settings")
-    assert admin_client.post("/global-settings", data=valid_form(site_name="Legacy")).status_code == 302
-    assert settings_row(db)["site_name"] == "Legacy"
-
-
 def test_saving_stores_normalised_values(admin_client, db):
     response = admin_client.post("/admin/settings", data=valid_form())
     assert response.status_code == 302
@@ -80,7 +74,6 @@ def test_each_tab_shows_and_saves_its_own_section(admin_client, db):
     access = admin_client.get("/admin/settings?section=access").get_data(as_text=True)
     assert 'name="public_mode"' in access and 'name="site_name"' not in access and 'name="section" value="access"' in access
     assert admin_client.get("/admin/settings?section=nonsense").status_code == 404
-    assert admin_client.get("/admin/settings/restart-server").status_code == 405, "the 1.4 POST address stays POST-only"
     db.execute("UPDATE site_settings SET pdf_export_enabled = 1, session_limit_enabled = 1 WHERE id = 1")
     response = admin_client.post("/admin/settings?section=access", data={
         "section": "access", "open_signup": "1", "approval_pending_timeout_hours": "0",
@@ -173,7 +166,7 @@ def test_the_page_builder_is_switched_under_plugins_only(admin_client, db):
 
 
 def test_public_notice_banner_for_visitors(app, client, db):
-    db.execute("UPDATE site_settings SET public_mode = 1, public_mode_show_message = 1, "
+    db.execute("UPDATE site_settings SET public_mode = 1, "
                "public_mode_message = '<b>Read only</b>' WHERE id = 1")
     home = client.get("/", follow_redirects=True).get_data(as_text=True)
     assert "&lt;b&gt;Read only&lt;/b&gt;" in home

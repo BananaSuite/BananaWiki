@@ -1,15 +1,10 @@
-/* The mascot: hop on every click; enough clicks in a row put its sunglasses on (saved on the account), as many
- * again take them off. Where to save them and how many clicks it takes are data attributes on the button itself,
- * which the top bar renders before any page content, so nothing a page contains can stand in for them. With
- * data-mascot-store="local" (no account) the sunglasses are kept in this browser instead.
- *
- * The sunglasses can be switched off on the button itself (wiki: Admin -> Appearance; portal: settings):
- * no data-mascot-clicks, or "0", turns them off (clicks only hop, nothing is saved). Key sequences such as
- * the Konami code are the BananaSuite easter eggs' (core/static/eggs/banana-eggs.js), not this script's. */
+/* The sunglasses easter egg: the banana hops on every click, and enough clicks in a row put sunglasses on it
+ * (saved on the account, or in this browser with data-mascot-store="local"); as many again take them off.
+ * data-mascot-clicks="0" switches the egg off. Key sequences are banana-eggs.js's, not this script's. */
 (function () {
   "use strict";
 
-  var SHADES_PATH = /\/mascot\/shades$/;
+  var SHADES_PATH = /\/eggs\/shades$/;
   var STORE_KEY = "bananawiki.mascot.shades";
   var SVG_NS = "http://www.w3.org/2000/svg";
 

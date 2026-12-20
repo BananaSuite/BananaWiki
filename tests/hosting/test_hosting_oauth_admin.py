@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -247,16 +246,15 @@ def test_the_schema_has_the_new_tables_and_columns(portal, query):
     assert settings == {"e": 1, "n": 5}
 
 
-def test_the_migration_runs_on_a_v11_database_and_twice(tmp_path):
-    from bananawiki.core.sqlite import execute_script
-    from bananawiki.hosting.migrations import _BASELINE_SQL, MIGRATIONS, v12_oauth_apps
+def test_the_migration_runs_on_a_1_8_0_portal_and_twice(tmp_path):
+    import shutil
+    import sqlite3
 
-    conn = sqlite3.connect(tmp_path / "old.db")
-    execute_script(conn, _BASELINE_SQL.read_text(encoding="utf-8"))
-    conn.execute("INSERT OR IGNORE INTO hosting_settings (id, signup_mode) VALUES (1, 'open')")
-    # Every migration before v12 (later ones may follow it in MIGRATIONS), then v12 twice.
-    for migration in MIGRATIONS[:MIGRATIONS.index(v12_oauth_apps.upgrade)]:
-        migration(conn)
+    from bananawiki.hosting.migrations import v12_oauth_apps
+
+    path = tmp_path / "old.db"
+    shutil.copyfile(Path(__file__).parent.parent / "fixtures" / "hosting-1.8.0.sqlite3", path)
+    conn = sqlite3.connect(path)
     assert "hosting_oauth_apps" not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
     v12_oauth_apps.upgrade(conn)
     v12_oauth_apps.upgrade(conn)

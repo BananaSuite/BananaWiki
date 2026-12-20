@@ -7,7 +7,6 @@ fix and must keep passing.
 from __future__ import annotations
 
 import io
-import json
 import re
 
 from bananawiki.wiki import permissions
@@ -336,30 +335,3 @@ def test_w4_4_kanban_sharing_dialog_does_not_list_every_account_and_role(app, cl
 
 
 # W4-6
-
-
-def test_w4_6_reading_heartbeat_refuses_odd_bodies_and_follows_the_clock(app, client, login, make_user, db,
-                                                                         monkeypatch):
-    from types import SimpleNamespace
-
-    from bananawiki.core import ratelimit
-
-    clock = [1_000.0]
-    monkeypatch.setattr(ratelimit, "time", SimpleNamespace(monotonic=lambda: clock[0]))
-    set_feature(app, "badges", True)
-    login(client, make_user("reader"))
-
-    assert client.post("/badges/reading", data=json.dumps([1]), content_type="application/json").status_code == 400
-    clock[0] += 60
-    # No reading-time badge: nothing is counted.
-    assert client.post("/badges/reading", json={"seconds": 120}).status_code == 200
-    assert db.scalar("SELECT COUNT(*) FROM badge_reading_time") == 0
-
-    db.execute("INSERT INTO badge_types (name, description, icon, color, auto_trigger, trigger_type, "
-               "trigger_threshold, enabled) VALUES ('Reader', '', '', '#123456', 1, 'reading_time', 1, 1)")
-    for _ in range(3):  # one report per allowed window, each claiming the maximum
-        clock[0] += 60
-        db.execute("UPDATE badge_reading_time SET updated_at = datetime(updated_at, '-60 seconds')")
-        assert client.post("/badges/reading", json={"seconds": 10**9}).status_code == 200
-    # 120 s for the first report, then never more than the 60 s that passed in between.
-    assert db.scalar("SELECT seconds FROM badge_reading_time") == 120 + 60 + 60

@@ -361,23 +361,6 @@ def test_without_a_gpu_address_hosted_wikis_get_no_gpu(ctx, make_account, make_w
     assert instances.policy(instances.get(inst["id"])).tts_gpu is None
 
 
-def test_version_16_empties_a_gpu_address_that_was_switched_off():
-    import sqlite3
-
-    from bananawiki.hosting.migrations import v16_gpu_address
-
-    conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, global_tts_gpu_enabled INTEGER, "
-                 "global_tts_gpu_url TEXT)")
-    conn.execute("INSERT INTO hosting_settings VALUES (1, 0, 'https://gpu.lan')")
-    v16_gpu_address.upgrade(conn)
-    assert conn.execute("SELECT global_tts_gpu_enabled, global_tts_gpu_url FROM hosting_settings").fetchone() == (0, "")
-    conn.execute("UPDATE hosting_settings SET global_tts_gpu_enabled = 1, global_tts_gpu_url = 'https://gpu.lan'")
-    v16_gpu_address.upgrade(conn)
-    assert conn.execute("SELECT global_tts_gpu_enabled, global_tts_gpu_url FROM hosting_settings").fetchone() == (
-        1, "https://gpu.lan")
-
-
 def test_hosted_wikis_never_receive_the_gpu_master_token(ctx, make_account, make_wiki):
     from bananawiki.hosting import instances, settings
 
@@ -457,3 +440,20 @@ def test_the_settings_page_has_one_save_for_every_section(web, make_account, mak
     assert "Not saved" in page or "suffix" in page.lower()
     assert query("SELECT grace_period_days FROM hosting_settings", one=True)["grace_period_days"] == 20
     assert query("SELECT api_enabled FROM hosting_settings", one=True)["api_enabled"] == 1
+
+
+def test_version_16_empties_a_gpu_address_that_was_switched_off():
+    import sqlite3
+
+    from bananawiki.hosting.migrations import v16_gpu_address
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, global_tts_gpu_enabled INTEGER, "
+                 "global_tts_gpu_url TEXT)")
+    conn.execute("INSERT INTO hosting_settings VALUES (1, 0, 'https://gpu.lan')")
+    v16_gpu_address.upgrade(conn)
+    assert conn.execute("SELECT global_tts_gpu_enabled, global_tts_gpu_url FROM hosting_settings").fetchone() == (0, "")
+    conn.execute("UPDATE hosting_settings SET global_tts_gpu_enabled = 1, global_tts_gpu_url = 'https://gpu.lan'")
+    v16_gpu_address.upgrade(conn)
+    assert conn.execute("SELECT global_tts_gpu_enabled, global_tts_gpu_url FROM hosting_settings").fetchone() == (
+        1, "https://gpu.lan")

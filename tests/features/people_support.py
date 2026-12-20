@@ -1,4 +1,4 @@
-"""Helpers for the users, profiles, badges, data export and leaderboard tests."""
+"""Helpers for the users, profiles, data export and people tests."""
 
 from __future__ import annotations
 

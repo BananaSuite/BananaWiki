@@ -126,7 +126,6 @@ without it the cookie ends with the browser session, and the session after
 | `BW_API_RATE_LIMIT`, `BW_API_ADMIN_RATE_LIMIT` | 60, 120 | REST API calls a minute per account, for members and for administrators. Settings until version 24. |
 | `BW_API_MAX_TOKENS_PER_USER` | 5 | Active API tokens per account. |
 | `BW_API_WEBHOOK_MAX_FAILURES` | 20 | Failed deliveries in a row after which a webhook is switched off (0: never). |
-| `BW_EASY_WIKI` | `0` | Starts the wiki in [BM mode](features.md#bm-mode), the easy mode: chat, assessments, custom pages, page builder, page governance, contributions, federation and read aloud are hidden, and pages, Kanban, canvases and the admin menu are simpler, until an administrator chooses otherwise under **Admin → BM mode**. A later change of this variable wins over that choice. |
 
 ## Email
 
@@ -202,7 +201,7 @@ Invalid values log a warning and fall back to the default.
 | Variable | Default | Meaning |
 |---|---|---|
 | `BW_TTS_BACKEND` | chosen from the admin page | `piper` (local; `local` and `offline` also mean this), `remote-gpu` or `stub` (silent clips, for development). |
-| `BW_TTS_INLINE_WORKER` | `0` | `1` runs the synthesis worker as threads inside the web workers instead of a separate `scripts/tts_worker.py` process. |
+| `BW_TTS_INLINE_WORKER` | `0` (`1` under `bananawiki serve`) | `1` runs the synthesis worker as threads inside the web workers instead of a separate `scripts/tts_worker.py` process. |
 | `BW_TTS_WORKER_COUNT` | 1 (1–8) | Worker threads. |
 | `BW_TTS_MANUAL_MAX_ACTIVE_JOBS` | 1 | Generations that may be pending or running at once, site-wide, before readers are told the queue is full. |
 | `BW_TTS_MANUAL_MAX_ACTIVE_PER_USER` | 1 | The same, per reader who asked. |

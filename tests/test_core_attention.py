@@ -64,7 +64,11 @@ def test_failures_back_off():
 def store():
     conn = sqlite3.connect(":memory:", isolation_level=None)
     conn.row_factory = dict_row
-    attention.create_tables(conn, "t_events", "t_recipients")
+    # The two tables each feature that notifies has (as in migrations/schema.sql).
+    conn.execute("CREATE TABLE t_events (id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL, "
+                 "object_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)")
+    conn.execute("CREATE TABLE t_recipients (recipient TEXT PRIMARY KEY, last_event_id INTEGER NOT NULL DEFAULT 0, "
+                 "counts TEXT NOT NULL DEFAULT '{}', last_sent_at TEXT, last_daily_on TEXT, last_failed_at TEXT)")
     return attention.Store(Session(conn), "t_events", "t_recipients")
 
 

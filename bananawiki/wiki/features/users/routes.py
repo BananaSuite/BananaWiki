@@ -20,7 +20,7 @@ from flask import (
 from ....core import passwords
 from ....core.timeutil import utcnow
 from ....core.web import safe_next
-from ... import accounts, auth, bm, registry, settings, storage
+from ... import accounts, auth, registry, settings, storage
 from ...i18n import enabled_languages, t
 from ..audit.service import record as audit_record
 from . import preferences, service, sessions
@@ -84,41 +84,6 @@ def _image_upload_allowed(user: dict[str, Any], upload: Any) -> bool:
     return limiter.hit(f"users:image-upload:{user['id']}", IMAGE_UPLOADS, IMAGE_UPLOAD_WINDOW)
 
 
-# BM mode's short settings (the users.simple_settings simplification)
-
-SIMPLE_SETTINGS = "users.simple_settings"
-# Sections other features add to the settings page that stay in the short version: the email address
-# and notification choices, and notices about the account itself (a scheduled deletion).
-SHORT_SETTINGS_KEEP = frozenset({"attention", "temporary_accounts"})
-
-
-def short_settings(user: dict[str, Any] | None) -> bool:
-    """Whether the settings pages show their short version to *user* in this request.
-
-    Never while something is waiting for them (a step a gate sends them to,
-    such as required two-step verification), and never after "All settings"
-    (``?all=1``), so everything stays one click away.
-    """
-    if user is None or request.args.get("all") == "1" or not bm.simplified(SIMPLE_SETTINGS):
-        return False
-    return auth.pending_account_step(user) is None and not _merge_waiting_for(user)
-
-
-def _merge_waiting_for(user: dict[str, Any]) -> bool:
-    """An account merge waits for *user*'s confirmation: its only way in is the button the short page hides."""
-    from ...db import db
-
-    return bool(db.scalar(
-        "SELECT 1 FROM account_merge_requests WHERE status = 'pending' AND "
-        "((source_user_id = ? AND source_approved = 0) OR (target_user_id = ? AND target_approved = 0)) LIMIT 1",
-        (user["id"], user["id"])))
-
-
-@bp.context_processor
-def _settings_context() -> dict[str, Any]:
-    return {"short_settings": short_settings(auth.current_user()), "short_settings_keep": SHORT_SETTINGS_KEEP}
-
-
 # Settings tabs (users/_tabs.html): Account, Security, Notifications, Appearance, Profile and Privacy.
 # The sections other features add to the settings (the account.settings_sections slot) go on the tab of
 # their feature; any other feature's section (points, account notices, third-party plugins) is on Account.
@@ -135,15 +100,10 @@ RETURN_TABS = {"account": "users.settings", "security": "users.security"}
 NOTIFICATION_FORM = "notification-prefs-form"
 
 
-def tab_sections(tab: str, *, short: bool = False) -> list[tuple[str, Any]]:
-    """The other features' settings sections on *tab*, as ``(feature id, HTML)`` pairs.
-
-    In BM mode's short settings (*short*) Account is the only tab shown: it also takes the sections
-    that stay in the short version (the email address, notices about the account).
-    """
+def tab_sections(tab: str) -> list[tuple[str, Any]]:
+    """The other features' settings sections on *tab*, as ``(feature id, HTML)`` pairs."""
     parts = [(feature_id, html) for feature_id, html in registry.slot_parts("account.settings_sections")
-             if SECTION_TABS.get(feature_id, "account") == tab
-             or (short and tab == "account" and feature_id in SHORT_SETTINGS_KEEP)]
+             if SECTION_TABS.get(feature_id, "account") == tab]
     order = list(SECTION_TABS)  # sorted() keeps the registry order of everything else
     return sorted(parts, key=lambda part: order.index(part[0]) if part[0] in order else len(order))
 
@@ -159,13 +119,10 @@ def _return_endpoint() -> str:
 @bp.get("/settings", endpoint="settings")
 def settings_page():
     user = auth.current_user()
-    sections = tab_sections("account", short=short_settings(user))
     return render_template(
         "users/settings.html", user=user, tab="account", languages=enabled_languages(),
         display_prefs=preferences.current(user), may_become_owner=service.may_become_owner(user),
-        sections=sections, tour_available=not settings.get("onboarding_replay_disabled"),
-        # BM mode's short version shows the notification settings here: the header's Save saves them.
-        save_form=NOTIFICATION_FORM if any(feature_id == "attention" for feature_id, _ in sections) else None,
+        sections=tab_sections("account"), tour_available=not settings.get("onboarding_replay_disabled"),
     )
 
 

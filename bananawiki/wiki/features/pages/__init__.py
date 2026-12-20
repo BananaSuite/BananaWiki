@@ -7,7 +7,7 @@ route modules below only add the web interface on top of it.
 from flask import render_template, request
 
 from ... import auth, settings
-from ...registry import Feature, Job, Simplification
+from ...registry import Feature, Job
 from . import (  # noqa: F401 - register routes
     api,
     category_routes,
@@ -63,12 +63,5 @@ FEATURE = Feature(
     ],
     slots={"sidebar.navigation": _sidebar_navigation},
     interceptors={"user.delete": service.mark_contributions_of_deleted},
-    simplifications=[
-        Simplification("pages.simple_editor", "pages.bm.simple_editor", "pages.bm.simple_editor_hint"),
-        Simplification("pages.simple_actions", "pages.bm.simple_actions", "pages.bm.simple_actions_hint"),
-        # "pages.simple_reading" (no History link in BM mode) was retired: since every simplification applies
-        # together, it left wikis in BM mode with no way to page history.
-        Simplification("pages.simple_sidebar", "pages.bm.simple_sidebar", "pages.bm.simple_sidebar_hint"),
-    ],
     order=10,
 )

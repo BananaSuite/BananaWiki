@@ -8,8 +8,7 @@ import pytest
 from bananawiki.core.timeutil import sql_in
 from bananawiki.wiki import storage
 from bananawiki.wiki.db import connection_scope
-from bananawiki.wiki.features.chat import retention, schema
-from bananawiki.wiki.migrations import LATEST
+from bananawiki.wiki.features.chat import retention
 
 from .chat_support import JSON, chat_folder, create_group, send, set_settings, start_dm, upload
 
@@ -105,35 +104,6 @@ def test_deleting_uploaded_messages_does_not_reset_daily_quota(app, client, make
         retention.housekeeping()
     assert db.scalar("SELECT COUNT(*) FROM chat__upload_usage") == 0
     assert send(client, prefix + "/send", "next day", attachment=upload()).status_code == 200
-
-
-def test_upload_usage_migrates_from_v4_and_is_removed_with_account(app, app_factory, client, make_user, login, db):
-    sender = make_user("sender")
-    make_user("recipient")
-    login(client, sender)
-    dm = start_dm(client, "recipient")
-    group = create_group(client)
-    assert send(client, f"/chats/{dm}/send", "dm", attachment=upload()).status_code == 200
-    assert send(client, f"/groups/{group}/send", "group", attachment=upload()).status_code == 200
-    dm_time, group_time = sql_in(hours=-2), sql_in(hours=-3)
-    db.execute("UPDATE chat_attachments SET created_at = ?", (dm_time,))
-    db.execute("UPDATE group_attachments SET created_at = ?", (group_time,))
-    db.execute("DROP TABLE chat__upload_usage")
-    db.execute("PRAGMA user_version = 4")
-    upgraded = app_factory()
-    assert db.scalar("PRAGMA user_version") == LATEST
-    assert db.column("SELECT created_at FROM chat__upload_usage ORDER BY source") == [dm_time, group_time]
-    # Re-running the hook neither doubles usage nor erases a deleted upload.
-    schema.upgrade_v5(db.conn)
-    db.execute("DELETE FROM chat_attachments")
-    schema.upgrade_v5(db.conn)
-    assert db.scalar("SELECT COUNT(*) FROM chat__upload_usage") == 2
-    set_settings(db, chat_attachments_per_day_limit=2)
-    upgraded_client = upgraded.test_client()
-    login(upgraded_client, sender)
-    assert send(upgraded_client, f"/chats/{dm}/send", "quota", attachment=upload()).status_code == 429
-    db.execute("DELETE FROM users WHERE id = ?", (sender["id"],))
-    assert db.scalar("SELECT COUNT(*) FROM chat__upload_usage") == 0
 
 
 @pytest.mark.parametrize("restriction", ["ban", "timeout", "pause"])

@@ -220,8 +220,8 @@ def forget_conversations(user: dict[str, Any], **_: Any) -> None:
     The database would drop the rows with the account (``ON DELETE CASCADE``)
     but not the files, including those the other participant sent: they go
     as soon as the deletion commits (:meth:`Session.after_commit`, whether or
-    not the chat feature is switched on or hidden by BM mode, since
-    ``user.delete`` reaches it either way), not at the next daily orphan
+    not the chat feature is switched on, since ``user.delete`` reaches it
+    either way), not at the next daily orphan
     clean-up. A deletion that is rolled back keeps them.
     """
     files: list[str] = []

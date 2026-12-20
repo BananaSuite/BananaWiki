@@ -22,9 +22,8 @@ from typing import Any
 from flask import current_app, g, request
 
 from ....core.timeutil import now_sql
-from ... import auth, bm, i18n, plugins_external, registry, settings
+from ... import auth, i18n, plugins_external, registry, settings
 from ...db import db
-from ..audit import record
 
 SNAPSHOT_DIR = "plugin_safety_snapshots"
 SNAPSHOT_KEEP = 5
@@ -56,8 +55,6 @@ class Entry:
     has_files: bool = False
     legacy: bool = False
     path: Path | None = None
-    # Hidden by BM mode: enabling it also shows it in BM mode (see bananawiki.wiki.bm).
-    bm_hidden: bool = False
     # The server's own configuration keeps it off whatever the switch says (see _server_lock).
     server_off: bool = False
     # A second switch inside the feature that is off: (translation key, endpoint of the page holding it).
@@ -65,14 +62,14 @@ class Entry:
 
     @property
     def can_enable(self) -> bool:
-        return self.kind != "retired" and self.toggle != "always" and (not self.stored or self.bm_hidden) \
+        return self.kind != "retired" and self.toggle != "always" and not self.stored \
             and not self.lock and not self.error_key
 
     @property
     def can_disable(self) -> bool:
         if self.kind == "external":
             return self.stored
-        return self.kind == "feature" and self.toggle != "always" and self.stored and not self.bm_hidden
+        return self.kind == "feature" and self.toggle != "always" and self.stored
 
     @property
     def removable(self) -> bool:
@@ -125,7 +122,6 @@ def _feature_entry(feature: registry.Feature, rows: dict[str, dict[str, Any]]) -
     else:
         row = rows.get(feature.id)
         stored = bool(row["enabled"]) if row else feature.default_enabled
-    hidden = not bm.feature_shown(feature)
     server = _server_lock(feature.id)
     lock = ""
     if _denied(feature.id):
@@ -138,7 +134,7 @@ def _feature_entry(feature: registry.Feature, rows: dict[str, dict[str, Any]]) -
     return Entry(
         id=feature.id, kind="feature", name=i18n.t(feature.name), description=i18n.t(feature.description, ""),
         version=feature.version, author="BananaWiki", toggle=feature.toggle, enabled=enabled,
-        stored=stored, lock=lock, loaded=True, bm_hidden=hidden, server_off=bool(server),
+        stored=stored, lock=lock, loaded=True, server_off=bool(server),
         note=_feature_note(feature.id, enabled),
     )
 
@@ -233,9 +229,6 @@ def enabled_dependents(entry: Entry) -> list[str]:
 def set_state(entry: Entry, enabled: bool) -> None:
     """Switch *entry*. Built-in features change at once; external plugins at the next start."""
     if entry.kind == "feature":
-        if enabled and entry.bm_hidden:
-            bm.show_feature(entry.id)
-            record("bm_mode.feature_shown", target_type="plugin", target_id=entry.id)
         registry.set_enabled(entry.id, enabled)
         return
     if entry.kind != "external":
@@ -338,7 +331,7 @@ def sidebar_apps() -> list[dict[str, Any]]:
     apps = []
     for feature in registry.registry().ordered():
         items = [item for item in feature.nav if item.area == "apps"]
-        if not items or not bm.feature_shown(feature) or _server_lock(feature.id):
+        if not items or _server_lock(feature.id):
             continue
         # A feature with several apps (chat: Messages and Groups) is named after all of them, as in the sidebar.
         labels = list(dict.fromkeys(i18n.t(item.label) for item in sorted(items, key=lambda item: item.order)))

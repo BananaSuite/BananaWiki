@@ -400,6 +400,12 @@ def _install_error_handlers(app: Flask) -> None:
         if code == 400 and request.method == "POST" and not web.csrf_valid():
             auth.flash_t("hosting.csrf_expired", "error")
             return redirect(request.referrer if web.is_safe_redirect(request.referrer or "") else url_for("public.index"))
+        if request.endpoint is None and "account" not in g:
+            # An address that matches nothing skips the request pipeline; the page still shows who is signed in.
+            try:
+                auth.load()
+            except Exception:  # noqa: BLE001 - the error page itself must never fail
+                g.account = g.real_account = None
         try:
             return render_template("hosting/error.html", code=code), code
         except Exception:  # noqa: BLE001 - the error page itself must never fail

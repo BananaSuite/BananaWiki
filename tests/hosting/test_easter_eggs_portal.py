@@ -218,3 +218,12 @@ def test_saving_the_settings_page_keeps_the_default_list_unsaved(web, login, adm
     assert query("SELECT easter_egg_configs FROM hosting_settings", one=True)["easter_egg_configs"] is None
     events = query("SELECT reason FROM hosting_events WHERE action = 'settings.changed'")
     assert not any("easter_egg_configs" in event["reason"] for event in events)
+
+
+def test_page_not_found_keeps_the_signed_in_navigation(web, make_account, login):
+    login(web, make_account("reader"))
+    response = web.get("/no-such-page")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 404 and 'href="/dashboard"' in page and "reader" in page
+    web.post("/logout")
+    assert 'href="/dashboard"' not in web.get("/no-such-page").get_data(as_text=True)

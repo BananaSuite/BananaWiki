@@ -898,7 +898,7 @@ _PRIVATE = ("password", "email_verification_token_hash", "password_reset_token_h
 def export_data(account: dict[str, Any]) -> dict[str, Any]:
     """What the account may download about itself (no credentials or secrets)."""
     instances = db.all(
-        "SELECT id, subdomain, domain_mode, status, created_at, expires_at, declared_use_case, easy_wiki "
+        "SELECT id, subdomain, domain_mode, status, created_at, expires_at, declared_use_case "
         "FROM instances WHERE account_id = ? AND status != 'terminated'", (account["id"],),
     )
     wiki_sign_ins = db.all(

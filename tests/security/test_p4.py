@@ -257,30 +257,3 @@ def test_pw4_4_a_spent_day_reports_its_real_wait(portal, runtime, make_account, 
     login(browser, owner)
     page = browser.post(f"/instances/{wiki['id']}/stop", follow_redirects=True).get_data(as_text=True)
     assert "24 hours" in page and "about 23 h" in page
-
-
-def test_pw4_4_easy_wiki_toggle_restarts_count_against_the_budget(portal, runtime, make_account,  # noqa: F811
-                                                                  make_wiki, login, query):  # noqa: F811
-    owner = make_account()
-    wiki = make_wiki(owner, "togglewiki")
-    browser = portal.test_client()
-    login(browser, owner)
-    with _services(portal):
-        from bananawiki.hosting import instances
-
-        budget = getattr(instances, "STATE_CHANGES_PER_MINUTE", 6)
-    before = len(runtime.calls)
-    for n in range(budget + 4):  # a new network each time: only the per-wiki budget can stop it
-        browser.post(f"/instances/{wiki['id']}/toggle-easy-wiki", data={"enable": "1" if n % 2 == 0 else "0"},
-                     environ_base={"REMOTE_ADDR": f"198.51.100.{n + 1}"})
-    assert sum(1 for name, _ in runtime.calls[before:] if name == "restart") == budget
-    assert query("SELECT COUNT(*) AS n FROM hosting_rate_limit_hits WHERE ip = ?", (wiki["id"],),
-                 one=True)["n"] == budget
-
-    admin = make_account("modeadm", admin=True)
-    staff = portal.test_client()
-    login(staff, admin)
-    mode = query("SELECT easy_wiki FROM instances WHERE id = ?", (wiki["id"],), one=True)["easy_wiki"]
-    before = len(runtime.calls)
-    staff.post(f"/admin/instances/{wiki['id']}/toggle-easy-wiki", data={"enable": "0" if mode else "1"})
-    assert sum(1 for name, _ in runtime.calls[before:] if name == "restart") == 1

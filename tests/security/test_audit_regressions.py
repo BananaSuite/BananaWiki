@@ -1,4 +1,4 @@
-"""Regression tests for the findings of the security audit (AUDIT.md), one or more per finding.
+"""Regression tests for the findings of the security audit, one or more per finding.
 
 Each test names its finding (``W3-1`` ...) and reproduces the attack: it
 failed before the fix and must keep passing.
@@ -166,31 +166,6 @@ def test_r2_1_blocked_and_plain_accounts_do_not_get_large_bodies(app_factory, ma
     token = csrf_token_from(plain.get("/"))
     upload = {"csrf_token": token, "file": (io.BytesIO(b"x" * (2 * MIB)), "site.zip")}
     assert plain.post("/admin/migration/import", data=upload, content_type="multipart/form-data").status_code == 413
-
-
-def test_r2_2_switching_bm_mode_on_does_not_pause_a_temporary_promotion(app, make_user, login, db):
-    import json
-    from datetime import timedelta
-
-    from bananawiki.core.timeutil import to_sql, utcnow
-
-    db.execute("UPDATE site_settings SET bm_choices = ?, bm_mode = 0, bm_mode_env = 0",
-               (json.dumps({"feature:temporary_accounts": False}),))
-    owner = make_user("theowner", role="owner")
-    temp = make_user("tempadmin", role="admin")
-    db.execute("INSERT INTO plugins (id, name, version, builtin, enabled, installed_at) "
-               "VALUES ('temporary_accounts', 'x', '1', 1, 1, '2026-01-01 00:00:00') "
-               "ON CONFLICT(id) DO UPDATE SET enabled = 1")
-    past = to_sql(utcnow() - timedelta(minutes=1))
-    db.execute("INSERT INTO temp_roles (user_id, original_role, expires_at, show_countdown, set_by, created_at, "
-               "updated_at) VALUES (?, 'user', ?, 0, ?, ?, ?)", (temp["id"], past, owner["id"], past, past))
-    client = app.test_client()
-    login(client, temp)
-
-    client.post("/admin/bm-mode", data={"bm_mode": "1"})
-    app.extensions["bananawiki.scheduler"].run_due(force=True, only="temporary_accounts.expire")
-
-    assert db.scalar("SELECT role FROM users WHERE id = ?", (temp["id"],)) == "user"
 
 
 def test_r1_2_head_requests_do_not_use_up_the_attachment_zip_slots(app, admin_client, make_user, login):

@@ -1032,7 +1032,9 @@ class Manager:
     # Update
 
     def update(self, *, automatic: bool = False, allow_divergent: bool = False,
-               retry_failed: bool = False, allow_unpinned: bool = False) -> dict[str, Any]:
+               retry_failed: bool = False, allow_unpinned: bool = False,
+               release: str | None = None) -> dict[str, Any]:
+        """Deploy what the source follows (or the release *release*), with a backup and a rollback on failure."""
         with maintenance_lock(self.root):
             self._begin()
             settings = self.settings()
@@ -1045,9 +1047,10 @@ class Manager:
                 return self.event("update", "skipped", reason="The application was intentionally stopped.")
             source = self.source()
             git = GitSource(self.root, source)
-            sha, selected, forward = git.resolve(settings["revision"])
+            sha, selected, forward = (git.resolve_release(settings["revision"], release) if release
+                                      else git.resolve(settings["revision"]))
             # What was deployed: the release, or the branch (and whether it was the fallback).
-            followed = ({"release": selected} if source["track"] == "tags"
+            followed = ({"release": selected} if release or source["track"] == "tags"
                         else {"branch": selected, "used_fallback": selected != source["branch"]})
             if git.skipped_releases:
                 # Anyone who can push tags can push one that does not verify: reported, never deployed.

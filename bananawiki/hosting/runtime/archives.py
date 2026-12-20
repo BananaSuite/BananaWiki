@@ -1,17 +1,17 @@
 """Portable wiki archives: export a tenant, validate and unpack an uploaded one.
 
-The format is 1.4's unified BananaWiki archive, which a self-hosted wiki's
-site migration page also imports::
+The format is the BananaWiki archive, which a self-hosted wiki's site
+migration page also imports::
 
     manifest.json   {"format_version": 1, "source": "hosting", ...}
     bananawiki.db   consistent snapshot (made inside the tenant container)
     uploads/ attachments/ chat_attachments/ kanban_attachments/ custom_page_files/
     favicons/ translations/ ...
 
-Imports also accept the older 1.4 shapes: everything under one ``<slug>/``
-folder (hosting archives, with ``storage/<name>/`` asset paths) and
-``site_export.json`` plus ``assets/<name>/`` (early standalone exports; the
-JSON dump is turned into a database inside the tenant container).
+Imports also accept everything under one ``<slug>/`` folder (older hosting
+archives, with ``storage/<name>/`` asset paths). An early 1.4 export
+(``site_export.json`` without a database) is refused inside the tenant
+container: it has to go through BananaWiki 1.8 first.
 
 Import safety: the whole member list is checked before anything is written
 (no absolute or ``..`` paths, backslashes, links, special files, duplicates,

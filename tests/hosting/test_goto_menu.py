@@ -166,5 +166,6 @@ def test_version_13_adds_the_columns_and_the_finds_table(query):
     row = query("SELECT easter_egg_configs, goto_chat_url, goto_git_url FROM hosting_settings", one=True)
     assert row == {"easter_egg_configs": None, "goto_chat_url": "", "goto_git_url": ""}
     table = query("SELECT sql FROM sqlite_master WHERE name = 'account_egg_finds'", one=True)["sql"]
-    assert table == ("CREATE TABLE account_egg_finds (account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, "
-                     "egg_id TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (account_id, egg_id))")
+    assert re.sub(r"\s+", " ", table).replace("( ", "(").replace(" )", ")") == (
+        "CREATE TABLE account_egg_finds (account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, "
+        "egg_id TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (account_id, egg_id))")

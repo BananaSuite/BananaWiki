@@ -1,4 +1,4 @@
-"""Regression tests for the security audit findings W1-1, W1-3..W1-7, W3-3, W3-4 and W4-5 (AUDIT.md).
+"""Regression tests for the security audit findings W1-1, W1-3..W1-7, W3-3, W3-4 and W4-5.
 
 Each test names its finding and reproduces the attack: it failed before the
 fix and must keep passing.

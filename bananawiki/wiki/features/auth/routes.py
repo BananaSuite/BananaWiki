@@ -87,8 +87,10 @@ def setup():
                 with db.transaction():
                     if settings.setup_done() or db.scalar("SELECT 1 FROM users LIMIT 1"):
                         abort(409)
+                    # The first account may be called "admin": the name is reserved so nobody else poses as staff.
                     user = accounts.create(username, password, role="owner", emit_event=False,
-                                           extra={"onboarding_required": 1, "is_superuser": 1})
+                                           extra={"onboarding_required": 1, "is_superuser": 1},
+                                           allow_reserved=username.strip().lower() == "admin")
                     settings.update({"interface_language": language if language in BUILTIN_LANGUAGES else "en"})
                     settings.update({"setup_done": 1}, internal=True)
             except accounts.AccountError as exc:
@@ -352,13 +354,6 @@ def maintenance():
     if not settings.maintenance_active():
         return redirect("/")
     return render_template("auth/maintenance.html", message=settings.get("maintenance_message") or "")
-
-
-@bp.route("/lockdown")
-@auth.public
-@auth.exempt(*ALL_GATES)
-def lockdown_legacy():
-    return redirect(url_for("auth.maintenance"))
 
 
 # Forced steps

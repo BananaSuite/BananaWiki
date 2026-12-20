@@ -30,7 +30,7 @@ from .auth import admin_mfa_missing
 from .db import db
 from .errors import ServiceError
 
-PERMISSIONS = ("view", "start_stop", "terminate", "reset_password", "reset_wiki", "download", "toggle_mode",
+PERMISSIONS = ("view", "start_stop", "terminate", "reset_password", "reset_wiki", "download",
                "manage_collaborators", "use_case", "analytics")
 ROLES = ("full_access", "custom")
 # What the previous owner keeps after a transfer, as the recipient chooses.

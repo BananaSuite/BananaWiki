@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import json
 import runpy
+import shutil
 import sqlite3
 import sys
 import threading
@@ -150,24 +151,6 @@ def test_a_generated_password_never_trips_the_password_policy(wiki_env, capsys, 
     assert output["password"] == "Zq3-kP9_wL2mVt8r" and output["must_change"]
 
 
-def test_prune_retired_plugin_tables(wiki_env, capsys):
-    run_admin(capsys, "migrate")
-    database = sqlite3.connect(wiki_env / "instance/bananawiki.db")
-    database.execute("CREATE TABLE IF NOT EXISTS banana_ai__chats (id INTEGER PRIMARY KEY)")
-    database.execute("CREATE TABLE IF NOT EXISTS meetings__rooms (id INTEGER PRIMARY KEY)")
-    database.commit()
-    database.close()
-    code, output = run_admin(capsys, "db", "prune-retired")
-    assert code == 1  # not interactive and no --yes: nothing happens
-    code, output = run_admin(capsys, "db", "prune-retired", "--yes")
-    assert code == 0 and {"banana_ai__chats", "meetings__rooms"} <= set(output["dropped"])
-    assert Path(output["backup"]).is_file()
-    database = sqlite3.connect(wiki_env / "instance/bananawiki.db")
-    remaining = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    database.close()
-    assert "banana_ai__chats" not in remaining and "users" in remaining and "pages" in remaining
-
-
 def test_export_import_round_trip(wiki_env, capsys, monkeypatch):
     run_admin(capsys, "create-admin", "bob", "--password-file", str(wiki_env / "password"))
     (wiki_env / "instance/uploads").mkdir(exist_ok=True)
@@ -243,12 +226,7 @@ def test_the_gunicorn_master_upgrades_the_database_before_any_worker_starts(wiki
 
     path = wiki_env / "instance" / "bananawiki.db"
     path.parent.mkdir()
-    legacy = sqlite3.connect(path)  # as 1.4 left it: schema version 3
-    legacy.executescript(migrations._BASELINE_SQL.read_text(encoding="utf-8"))
-    legacy.execute(f"PRAGMA application_id={migrations.APPLICATION_ID}")
-    legacy.execute("PRAGMA user_version=3")
-    legacy.commit()
-    legacy.close()
+    shutil.copyfile(Path(__file__).parents[1] / "fixtures" / "v18_instance" / "bananawiki-1.8.0.sqlite3", path)
     import bananawiki.ops.gunicorn_conf as conf
 
     conf = importlib.reload(conf)
@@ -256,7 +234,7 @@ def test_the_gunicorn_master_upgrades_the_database_before_any_worker_starts(wiki
     upgraded = sqlite3.connect(path)
     assert upgraded.execute("PRAGMA user_version").fetchone()[0] == migrations.LATEST
     upgraded.close()
-    assert len(list((wiki_env / "instance" / "backups").glob("pre-upgrade-v3-*.db"))) == 1
+    assert len(list((wiki_env / "instance" / "backups").glob("pre-upgrade-v19-*.db"))) == 1
     # The managed units and Compose run the root gunicorn.conf.py: Gunicorn takes the hook from it.
     hook = runpy.run_path(str(compat("gunicorn.conf.py")))["on_starting"]
     gunicorn_config = pytest.importorskip("gunicorn.config")

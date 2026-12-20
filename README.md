@@ -29,8 +29,8 @@ as a hosting platform that gives each customer their own wiki.
   edits with review, a 48-hour grace period for deletions, scheduled deletion
   of pages and accounts, and temporary roles.
 * **Collaboration**: direct messages and group chats with retention rules,
-  kanban boards, visual canvases, quizzes attached to pages, announcements,
-  badges, a contributor leaderboard and member profiles with custom fields.
+  kanban boards, visual canvases, quizzes attached to pages, announcements
+  and member profiles with custom fields.
 * **Read aloud**: audio versions of pages, using local neural voices (Piper)
   or a GPU server.
 * **Integration**: a REST API with scoped tokens and an OpenAPI description,
@@ -65,9 +65,8 @@ python -m pip install -e .
 bananawiki serve
 ```
 
-Then open <http://127.0.0.1:5001>. To create the first account, run
-`bananawiki setup-token` in a second terminal, in the same folder and virtual
-environment, and enter the token it prints. For more details, see
+Then open <http://127.0.0.1:5001> and enter the setup token that
+`bananawiki serve` printed to create the first account. For more details, see
 [Getting started](docs/getting-started.md).
 
 ### Docker Compose

@@ -29,7 +29,6 @@ FEATURE = Feature(
     description="feature.page_governance.description",
     toggle="plugin",
     default_enabled=False,
-    easy_wiki=False,
     blueprints=[bp],
     nav=[
         NavItem("page_governance.nav.directory", "page_governance.directory", icon="lock", area="apps",

@@ -118,7 +118,7 @@ def test_http_policy_blocks_metadata_and_allows_private_services():
 
 
 def test_gpu_settings_ignore_tenant_columns_on_managed_hosting(app, db):
-    db.execute("UPDATE site_settings SET tts_gpu_enabled = 1, tts_gpu_url = 'http://evil.example', "
+    db.execute("UPDATE site_settings SET tts_gpu_url = 'http://evil.example', "
                "tts_gpu_auth_token = 'tenant-token'")
     with app.test_request_context(), connection_scope():
         assert options.backend_name() == "remote-gpu"
@@ -131,7 +131,7 @@ def test_gpu_settings_ignore_tenant_columns_on_managed_hosting(app, db):
 
 def test_gpu_settings_never_send_the_environment_token_to_a_saved_url(app, db):
     """An operator token from the environment only goes to the operator's URL, never to one an admin saved."""
-    db.execute("UPDATE site_settings SET tts_gpu_enabled = 1, tts_gpu_url = 'http://evil.example', "
+    db.execute("UPDATE site_settings SET tts_gpu_url = 'http://evil.example', "
                "tts_gpu_auth_token = 'tenant-token'")
     with app.test_request_context(), connection_scope():
         cfg = options.config()

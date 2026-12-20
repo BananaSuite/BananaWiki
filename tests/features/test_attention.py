@@ -124,7 +124,6 @@ def test_new_items_emit_attention_created(app, people, page, db):
 
 def test_quota_requests_always_wait_for_a_reviewer(app, people, db):
     """Approving requests automatically below a size was retired in version 24: every request is reviewed."""
-    db.execute("UPDATE site_settings SET reservation_quota_auto_approve_max = 50")  # ignored
     with app.test_request_context(), connection_scope():
         row = reservation_quota.create_request(people["editor"]["id"], 20, "more pages")
     assert row["status"] == "pending"

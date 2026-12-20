@@ -1,0 +1,8 @@
+<link rel="stylesheet" href="{{ asset_url('mascot/mascot.css') }}">
+<script src="{{ asset_url('mascot/mascot.js') }}" defer></script>
+<button type="button" class="mascot" data-mascot
+        {% if clicks %}data-mascot-url="{{ url_for('easter_eggs.shades') }}" {% endif %}data-mascot-clicks="{{ clicks }}"
+        aria-label="{{ t('easter_eggs.label_shades' if shades else 'easter_eggs.label') }}"
+        title="{{ t('easter_eggs.label_shades' if shades else 'easter_eggs.label') }}">
+  <span class="mascot__body">{{ sprite }}</span>
+</button>

@@ -54,10 +54,10 @@ def test_docs_settings_need_deletion_slowdown(app, admin_client, db):
 def test_restart_explains_outside_gunicorn(admin_client, monkeypatch, db):
     sent = []
     monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
-    page = admin_client.post("/admin/settings/restart-server", data={"confirm": "1"}, follow_redirects=True)
+    page = admin_client.post("/admin/server/restart", data={"confirm": "1"}, follow_redirects=True)
     assert "not running under Gunicorn" in page.get_data(as_text=True)
     assert sent == [] and db.scalar("SELECT last_server_restart_at FROM site_settings") is None
-    assert admin_client.get("/admin/settings/restart-server").status_code == 405
+    assert admin_client.get("/admin/server/restart").status_code == 405
 
 
 def test_restart_signals_gunicorn_once_per_cooldown(admin_client, monkeypatch, db):
@@ -66,9 +66,9 @@ def test_restart_signals_gunicorn_once_per_cooldown(admin_client, monkeypatch, d
     sent = []
     monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
     monkeypatch.setattr(server, "gunicorn_master_pid", lambda: 4242)
-    admin_client.post("/global-settings/restart-server", environ_base=GUNICORN)
+    admin_client.post("/admin/server/restart", environ_base=GUNICORN)
     assert sent == []  # not confirmed
-    admin_client.post("/global-settings/restart-server", data={"confirm": "1"}, environ_base=GUNICORN)
+    admin_client.post("/admin/server/restart", data={"confirm": "1"}, environ_base=GUNICORN)
     assert sent == [(4242, signal.SIGHUP)]
     page = admin_client.post("/admin/server/restart", data={"confirm": "1"}, environ_base=GUNICORN,
                              follow_redirects=True)

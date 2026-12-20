@@ -19,27 +19,12 @@ larghezza del contenuto e della barra laterale, contrasto, colori personali,
 un'immagine di sfondo, un carattere adatto alla dislessia, meno animazioni e
 quanto risaltano grassetto, collegamenti, titoli e codice. **Ripristina le
 preferenze di visualizzazione** torna a quelle del sito e rimuove l'immagine
-di sfondo; la lingua e le scelte sulla mascotte restano come sono.
+di sfondo; la lingua resta com'è.
 
-La **modalità BM** è la modalità facile: schermate più semplici (una barra
-dell'editor più corta, meno menu) e meno funzioni tra cui orientarsi. Se la
-tua wiki lo consente, la attivi o la disattivi qui per il tuo account;
-altrimenti la pagina dice che decidono gli amministratori. Quando tutta la
-wiki usa la modalità BM, ci sono dentro tutti.
-
-In modalità BM la barra laterale mostra solo pagine, Kanban e canvas, le
-pagine non mostrano il collegamento alla cronologia né l'etichetta di
-difficoltà e le Impostazioni mostrano profilo, nome utente, password, lingua,
-indirizzo email e **Aspetto**. Il resto (sessioni, verifica in due
-passaggi, i tuoi dati, unione di account, eliminazione dell'account) è in
-**Tutte le impostazioni**, in fondo alla pagina delle Impostazioni. Gli
-amministratori scelgono quali di queste semplificazioni valgono.
-
-Se la tua wiki ha la mascotte, una banana al posto del logo nella barra
-superiore, un clic la fa saltare; il nome del sito accanto porta alla pagina
-iniziale. Resta nella barra finché gli amministratori la tengono attiva. Se
-hai scoperto come metterle gli occhiali da sole, puoi toglierglieli qui in
-**Aspetto**.
+Se la tua wiki mostra una banana al posto del logo nella barra superiore, un
+clic la fa saltare; il nome del sito accanto porta alla pagina iniziale. Se
+hai scoperto come metterle gli occhiali da sole, lo stesso trucco glieli
+toglie.
 
 ## Lingua
 

@@ -182,15 +182,12 @@ def _tab_url(section: str) -> str:
 
 
 # One tab per section (?section=access), each a form of its own. A form posted without a "section" field
-# (a script, or the one-page form of 1.7) still sets every field at once.
+# (a script) sets every field at once.
 @bp.route("/admin/settings", methods=["GET", "POST"])
-@bp.route("/global-settings", methods=["GET", "POST"], endpoint="general_legacy")
 @auth.admin_required
 def general():
     section = request.args.get("section") or None
     if request.method == "GET":
-        if request.endpoint == "site_admin.general_legacy":
-            return redirect(url_for("site_admin.general"))
         return _render(_section_or_404(section), _current_values(), {})
     posted = request.form.get("section") or section
     shown = _section_or_404(posted)

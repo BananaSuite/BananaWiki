@@ -101,9 +101,9 @@ def test_start_is_idempotent_and_recreates_on_policy_change(setup):
     provision(runtime, spec)
     runtime.start(spec)
     assert len(agent.ops("tenant.start")) == 1, "an up-to-date container is left alone"
-    runtime.start(replace(spec, policy=TenantPolicy(easy_wiki=True)))
+    runtime.start(replace(spec, policy=TenantPolicy(forbid_public_mode=False)))
     assert len(agent.ops("tenant.start")) == 2
-    assert agent.ops("tenant.start")[-1]["env"]["BW_EASY_WIKI"] == "1"
+    assert agent.ops("tenant.start")[-1]["env"]["BW_FORBID_PUBLIC_MODE"] == "0"
 
 
 @pytest.mark.parametrize("key,value", [("quota_protected", False), ("quota_protected", None),
@@ -173,13 +173,13 @@ def test_isolated_wikis_do_not_try_to_download_voices(tmp_path):
 def test_environment_maps_the_policy_and_keeps_portal_secrets_out(tmp_path):
     runtime, _agent = make_runtime(tmp_path, HOSTING_ALLOW_TENANT_PLUGINS="1")
     policy = TenantPolicy(
-        easy_wiki=True, forbid_public_mode=False, storage_limit_bytes=5 * 1024 * 1024, upload_max_bytes=32 * 1024 ** 2,
+        forbid_public_mode=False, storage_limit_bytes=5 * 1024 * 1024, upload_max_bytes=32 * 1024 ** 2,
         max_request_bytes=16 * 1024 ** 2, blocked_extensions=("exe", "bat"), expires_at="2027-01-01 00:00:00",
         tts_gpu=TtsGpu("https://gpu.example", "gpu-token", 90), plugin_denylist=("evil",),
         oauth=OAuthClient("bw_client", "client-secret", "https://portal.example", "inst1"),
     )
     env = tenant_environment(make_spec(policy=policy), runtime._cfg(), quarantined=False)
-    assert env["BW_EASY_WIKI"] == "1" and env["BW_FORBID_PUBLIC_MODE"] == "0"
+    assert env["BW_FORBID_PUBLIC_MODE"] == "0"
     assert env["BW_STORAGE_LIMIT_BYTES"] == str(5 * 1024 * 1024)
     assert env["BW_MAX_CONTENT_LENGTH_BYTES"] == str(32 * 1024 ** 2)
     assert env["BW_PLATFORM_UPLOAD_BLACKLIST"] == "exe,bat"
@@ -617,13 +617,13 @@ def test_apply_limits_and_analytics(setup):
     spec = replace(make_spec(), policy=TenantPolicy(upload_max_bytes=20 * 1024 ** 2, blocked_extensions=("exe",)))
     provision(runtime, spec)
     with _db(runtime) as conn:
-        conn.execute("UPDATE site_settings SET tts_gpu_url = 'https://evil.example', tts_gpu_enabled = 1")
+        conn.execute("UPDATE site_settings SET tts_gpu_url = 'https://evil.example'")
         conn.execute("INSERT INTO analytics_daily (day, kind, count) VALUES (date('now'), 'request', 7)")
     runtime.apply_limits(spec)
     with _db(runtime) as conn:
-        row = conn.execute("SELECT upload_max_size_mb, platform_upload_blacklist, tts_gpu_url, tts_gpu_enabled "
+        row = conn.execute("SELECT upload_max_size_mb, platform_upload_blacklist, tts_gpu_url "
                            "FROM site_settings").fetchone()
-    assert tuple(row) == (20, "exe", "", 0)
+    assert tuple(row) == (20, "exe", "")
     summary = runtime.analytics(spec, 7)
     assert summary["window_days"] == 7 and summary["totals"]["request"] == 7 and len(summary["daily"]) == 7
 

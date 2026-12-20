@@ -83,8 +83,9 @@ Run **one** of:
   to the wiki). Flags: `--once`, `--max-jobs N`, `--poll-interval S`,
   `--threads N`, `--skip-recovery`. It idles, instead of exiting, while the
   feature is off or Piper is missing, so systemd never sees a crash loop.
-* threads inside the web workers: `BW_TTS_INLINE_WORKER=1`. Simpler (Docker
-  Compose, small wikis), but synthesis then competes with web requests.
+* threads inside the web workers: `BW_TTS_INLINE_WORKER=1` (what
+  `bananawiki serve` does unless told otherwise). Simpler (Docker Compose,
+  small wikis), but synthesis then competes with web requests.
 
 Several workers can run at once: jobs are claimed in the database, and jobs of
 a worker that stopped are put back in the queue. `BW_TTS_WORKER_COUNT` sets the

@@ -17,8 +17,8 @@ from tests.save_controls import assert_one_save_in_header, assert_save_is_the_on
 from .pages_support import in_app, make_page
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGINS = ("announcements", "assessments", "audit", "badges", "canvas", "custom_pages", "deletion_slowdown",
-           "mascot", "page_governance", "tts", "user_profiles", "api_service", "temporary_accounts", "chat")
+PLUGINS = ("announcements", "assessments", "audit", "canvas", "custom_pages", "deletion_slowdown",
+           "easter_eggs", "page_governance", "tts", "user_profiles", "api_service", "temporary_accounts", "chat")
 
 
 @pytest.fixture
@@ -32,8 +32,6 @@ def site(app, db, make_user, login, client):
     login(client, owner)
     client.post("/admin/roles/create", data={"name": "Reviewers", "description": "", "base_role": "editor",
                                               "permissions": ["page.view_all"]})
-    client.post("/admin/badges/create", data={"name": "Helper", "description": "Helps", "icon": "*",
-                                              "color": "#123456", "enabled": "1"})
     client.post("/admin/announcements/create", data={"content": "Hello", "color": "blue", "text_size": "normal",
                                                      "visibility": "both", "audience_mode": "all"})
     client.post("/admin/custom-pages/create", data={"path": "/landing", "title": "Landing",
@@ -49,7 +47,6 @@ def site(app, db, make_user, login, client):
     ids = {
         "member": member["id"], "canvas": layout["slug"], "page": page["slug"],
         "role": db.scalar("SELECT id FROM custom_roles WHERE name = 'Reviewers'"),
-        "badge": db.scalar("SELECT id FROM badge_types WHERE name = 'Helper'"),
         "announcement": db.scalar("SELECT MAX(id) FROM announcements"),
         "custom_page": db.scalar("SELECT id FROM custom_pages WHERE path = '/landing'"),
     }
@@ -60,7 +57,7 @@ def site(app, db, make_user, login, client):
 # (address, whether it must have a Save): every page that edits settings, a profile or a configuration.
 PAGES = [
     ("/admin/settings", True), ("/admin/appearance", True), ("/admin/interface-languages", True),
-    ("/admin/sessions", False), ("/admin/notifications", True), ("/admin/bm-mode", True),
+    ("/admin/sessions", False), ("/admin/notifications", True),
     ("/admin/chats/settings", True),
     ("/admin/governance", True), ("/admin/api-service", False), ("/admin/tts", True), ("/admin/audit", False),
     ("/admin/pending-deletions", True), ("/admin/contributions", True), ("/admin/custom-pages", True),
@@ -68,12 +65,12 @@ PAGES = [
     ("/admin/custom-pages/create", False), ("/admin/custom-pages/{custom_page}/edit", True),
     ("/admin/assessments", True), ("/admin/plugins", True), ("/admin/profile-fields", True),
     ("/admin/roles/create", False), ("/admin/roles/{role}", True), ("/admin/roles/base/user", True),
-    ("/admin/roles/base/editor", True), ("/admin/badges/{badge}/edit", True),
+    ("/admin/roles/base/editor", True),
     ("/admin/announcements/{announcement}/edit", True),
     ("/admin/users/{member}", False), ("/admin/users/{member}/permissions", True),
     ("/admin/users/{member}/profile", True),
     ("/admin/users/{member}/profile-fields", True), ("/admin/users/{member}/reservation-quota", True),
-    ("/admin/temporary", False), ("/admin/badges", False), ("/admin/announcements", False), ("/admin/roles", False),
+    ("/admin/temporary", False), ("/admin/announcements", False), ("/admin/roles", False),
     ("/settings", False), ("/settings/security", False), ("/settings/notifications", True),
     ("/settings/privacy", False), ("/settings/display", True), ("/settings/profile", True),
     ("/settings/profile-fields", True), ("/settings/reservation-quota", True),
@@ -90,15 +87,6 @@ def test_a_settings_page_has_one_save_in_its_header(site, client, path, has_save
     assert_one_save_in_header(page, where=address)
     assert len(save_controls(page)) == (1 if has_save else 0), (address, save_controls(page))
     assert_save_is_the_only_primary(page, where=address)
-
-
-def test_bm_modes_short_account_tab_saves_the_notifications_from_its_header(site, client):
-    """BM mode's short settings show the notification settings on Account: its header saves them."""
-    assert client.post("/settings/bm-mode", data={"bm_mode": "1"}).status_code == 302
-    page = client.get("/settings").get_data(as_text=True)
-    assert 'id="notification-prefs-form"' in page
-    assert_one_save_in_header(page, where="/settings (short)")
-    assert 'form="notification-prefs-form"' in page
 
 
 def test_no_stylesheet_hides_a_second_save():

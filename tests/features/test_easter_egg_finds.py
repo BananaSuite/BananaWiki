@@ -10,8 +10,6 @@ import re
 import pytest
 
 from bananawiki.core import eggs
-from bananawiki.wiki.db import connection_scope
-from bananawiki.wiki.features.mascot import service
 
 from .pages_support import set_feature
 
@@ -96,7 +94,7 @@ def test_the_account_asking_for_less_motion_gets_it_in_the_config(app, make_user
 
 
 def test_switching_the_mascot_off_takes_the_eggs_away(app, member_client):
-    set_feature(app, "mascot", False)
+    set_feature(app, "easter_eggs", False)
     assert _config(member_client)[0] is None
     assert _found(member_client).status_code == 404
 
@@ -108,7 +106,7 @@ def test_a_find_is_stored_once_and_audited_once(member_client, member, db):
     assert _found(member_client).get_json() == {"ok": True, "new": True}
     assert _found(member_client).get_json() == {"ok": True, "new": False}
     assert _finds(db, member) == ["konami"]
-    rows = db.all("SELECT target_id, details FROM audit_log WHERE action = 'mascot.egg_found'")
+    rows = db.all("SELECT target_id, details FROM audit_log WHERE action = 'easter_eggs.egg_found'")
     assert [(row["target_id"], json.loads(row["details"])) for row in rows] == [(member["id"], {"egg": "konami"})]
 
 
@@ -163,44 +161,6 @@ def test_impersonation_finds_nothing(app, make_user, login, db):
     assert db.scalar("SELECT COUNT(*) FROM easter_egg_finds") == 0
 
 
-def _badge(db, name="Egg hunter", **values):
-    db.execute("INSERT INTO badge_types (name, description, icon, color, enabled, auto_trigger, trigger_type, "
-               "trigger_threshold, allow_multiple, created_at) VALUES (?, '', '🥚', '#ffd700', 1, ?, ?, ?, 0, "
-               "datetime('now'))", (name, values.get("auto", 0), values.get("trigger", ""), values.get("threshold", 0)))
-    return db.scalar("SELECT id FROM badge_types WHERE name = ?", (name,))
-
-
-def test_a_first_find_awards_the_eggs_badge(member_client, member, db):
-    badge = _badge(db)
-    _store(db, _egg("one", badge=str(badge)))
-    assert _found(member_client, "one").get_json()["new"] is True
-    assert db.column("SELECT badge_type_id FROM user_badges WHERE user_id = ?", (member["id"],)) == [badge]
-    _found(member_client, "one")
-    assert db.scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = ?", (member["id"],)) == 1
-
-
-def test_the_easter_egg_trigger_counts_eggs_found(member_client, member, db):
-    badge = _badge(db, "Two eggs", auto=1, trigger="easter_egg", threshold=2)
-    _store(db, _egg("one"), _egg("two"))
-    _found(member_client, "one")
-    assert db.scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = ?", (member["id"],)) == 0
-    _found(member_client, "two")
-    assert db.column("SELECT badge_type_id FROM user_badges WHERE user_id = ?", (member["id"],)) == [badge]
-
-
-def test_the_trigger_is_offered_to_badges(admin_client):
-    page = admin_client.get("/admin/badges").get_data(as_text=True)
-    assert 'value="easter_egg"' in page and "Easter eggs found" in page
-
-
-def test_without_the_badges_feature_finds_award_nothing(app, member_client, member, db):
-    badge = _badge(db)
-    _store(db, _egg("one", badge=str(badge)))
-    set_feature(app, "badges", False)
-    assert _found(member_client, "one").get_json()["new"] is True
-    assert db.scalar("SELECT COUNT(*) FROM user_badges") == 0
-
-
 def test_finds_are_in_the_accounts_data_export(app):
     from bananawiki.wiki.features.user_data_export import service as export
 
@@ -244,12 +204,11 @@ def _list_value(page):
                                                  page).group(1)))
 
 
-def test_the_editor_starts_from_the_stored_list_with_the_wikis_badges(admin_client, db):
-    badge = _badge(db)
+def test_the_editor_starts_from_the_stored_list(admin_client, db):
     page = admin_client.get("/admin/appearance").get_data(as_text=True)
     assert _list_value(page) == eggs.default_config()
     options = _editor_options(page)
-    assert options["badges"] == [{"value": str(badge), "label": "Egg hunter"}]
+    assert options["badges"] == []
     assert options["strings"]["title"] == "Easter egg {n}" and options["strings"]["stop"] == "Stop ({s})"
     assert options["emojis"] == eggs.EMOJIS and options["mascot"] is True
     assert "/static/eggs/banana-eggs-admin.js" in page
@@ -262,11 +221,11 @@ def test_saving_the_list_cleans_it_and_audits_it(app, admin_client, db):
     assert response.status_code == 302
     stored = json.loads(db.scalar("SELECT easter_egg_configs FROM site_settings"))
     assert stored["eggs"][0]["keys"] == ["p", "a"] and stored["eggs"][0]["message"] == "Party time"
-    rows = db.all("SELECT details FROM audit_log WHERE action = 'mascot.easter_egg_list_changed'")
+    rows = db.all("SELECT details FROM audit_log WHERE action = 'easter_eggs.easter_egg_list_changed'")
     assert [json.loads(row["details"]) for row in rows] == [{"eggs": ["party"]}]
     # The same list again changes nothing and records nothing.
     admin_client.post("/admin/appearance/easter-eggs/list", data={"easter_egg_configs": json.dumps(stored)})
-    assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'mascot.easter_egg_list_changed'") == 1
+    assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'easter_eggs.easter_egg_list_changed'") == 1
 
 
 def test_a_wrong_list_is_refused_with_each_problem(admin_client, db):
@@ -320,7 +279,7 @@ def test_administrators_remove_an_accounts_finds(admin_client, member_client, me
     response = admin_client.post(f"/admin/users/{member['id']}/easter-eggs/revoke")
     assert response.status_code == 302
     assert _finds(db, member) == []
-    rows = db.all("SELECT target_id, details FROM audit_log WHERE action = 'mascot.egg_finds_revoked'")
+    rows = db.all("SELECT target_id, details FROM audit_log WHERE action = 'easter_eggs.egg_finds_revoked'")
     assert [(row["target_id"], json.loads(row["details"])) for row in rows] == [(member["id"], {"count": 1})]
     assert 'id="mascot-finds"' not in admin_client.get(f"/admin/users/{member['id']}").get_data(as_text=True)
 
@@ -336,19 +295,6 @@ def test_members_cannot_remove_finds(app, member_client, member, make_user, logi
 # 1.4's list in the switches' column
 
 
-def test_the_switches_never_overwrite_a_list_1_4_left_until_it_is_imported(app, admin_client, db):
-    legacy = '[{"keys": "38,38,40,40,37,39,37,39,66,65", "emoji": "x"}]'
-    db.execute("UPDATE site_settings SET easter_eggs = ?, easter_egg_configs = NULL", (legacy,))
-    admin_client.post("/admin/appearance/easter-eggs", data={"egg_sunglasses": "1"})
-    assert db.scalar("SELECT easter_eggs FROM site_settings") == legacy
-    with app.test_request_context(), connection_scope():
-        assert service.eggs() == {"sunglasses": True, "konami": True, "peek": True}
-    # Once imported (version 21 always stores what it imported), the switches take the column back.
-    db.execute("UPDATE site_settings SET easter_egg_configs = '{\"version\":1,\"eggs\":[]}'")
-    admin_client.post("/admin/appearance/easter-eggs", data={"egg_sunglasses": "1"})
-    assert json.loads(db.scalar("SELECT easter_eggs FROM site_settings")) == {"sunglasses": 1, "konami": 0, "peek": 0}
-
-
 def test_the_appearance_pages_save_refuses_a_wrong_list_and_stores_nothing(admin_client, db):
     """The list goes with Appearance's one Save: refused, the colours are not stored either and the page
     shows what was sent, the colours too."""
@@ -357,7 +303,7 @@ def test_the_appearance_pages_save_refuses_a_wrong_list_and_stores_nothing(admin
     wrong = {"version": 1, "eggs": [{**_egg("bad"), "keys": ["x"]}]}
     switches_before = db.scalar("SELECT easter_eggs FROM site_settings")
     response = admin_client.post("/admin/appearance/colors", data={
-        **colors_form(primary_color="#abcdef"), "mascot_eggs": "1", "egg_konami": "1",
+        **colors_form(primary_color="#abcdef"), "easter_eggs_form": "1", "egg_konami": "1",
         "easter_egg_configs": json.dumps(wrong)})
     assert response.status_code == 400
     page = response.get_data(as_text=True)
@@ -375,9 +321,9 @@ def test_the_appearance_pages_save_stores_the_list(admin_client, db):
 
     party = _egg("party", keys=["P", "a"])
     response = admin_client.post("/admin/appearance/colors", data={
-        **colors_form(), "mascot_eggs": "1", "egg_sunglasses": "1", "egg_konami": "1", "egg_peek": "1",
+        **colors_form(), "easter_eggs_form": "1", "egg_sunglasses": "1", "egg_konami": "1", "egg_peek": "1",
         "easter_egg_configs": json.dumps({"version": 1, "eggs": [party]})})
     assert response.status_code == 302
     stored = json.loads(db.scalar("SELECT easter_egg_configs FROM site_settings"))
     assert [egg["id"] for egg in stored["eggs"]] == ["party"]
-    assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'mascot.easter_egg_list_changed'") == 1
+    assert db.scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'easter_eggs.easter_egg_list_changed'") == 1

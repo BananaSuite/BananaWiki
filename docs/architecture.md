@@ -12,7 +12,7 @@ review rules. This page is a map of the repository around it.
 |---|---|
 | `bananawiki/core/` | Shared infrastructure: typed environment, SQLite connections and migrations, crypto, passwords, timestamps, CSRF/CSP/headers, rate limiters, translations, static assets, the outbound HTTP client, outgoing email and the notification schedule. |
 | `bananawiki/core/static/css/bananawiki.css` | The wiki and portal's shared design system, served by both at `/static/css/bananawiki.css`. |
-| `bananawiki/core/mascot.py`, `bananawiki/core/static/mascot/` | The mascot's pixel art, script and stylesheet, used by the wiki's mascot plugin and the portal's top bar (served at `/static/mascot/`). |
+| `bananawiki/core/mascot.py`, `bananawiki/core/static/mascot/` | The banana's pixel art, script and stylesheet, used by the wiki's Easter eggs plugin and the portal's top bar (served at `/static/mascot/`). |
 | `bananawiki/wiki/` | The wiki application (`create_app()`), with one package per feature in `features/`. |
 | `bananawiki/hosting/` | The hosting portal, its maintenance service and the runtime boundary. |
 | `bananawiki/ops/` | The `banana` lifecycle controller (standard library only), the runtime agent, Gunicorn settings, the tenant entry point. |
@@ -50,11 +50,10 @@ use one database connection per request (`bananawiki.wiki.db.db`), write in
 transactions, and emit events after commit; other features react to events
 and fill template slots, so features do not import each other's internals
 except the shared services (pages, categories, accounts, auth, settings,
-storage, markdown). The schema is versioned (`PRAGMA user_version`): 1.4
-databases are version 3, version 4 is the takeover migration from 1.4 plus
-each feature's `schema.py`, and later versions are the numbered migrations
-in `bananawiki/wiki/migrations/`, so upgraded and new databases end up with
-the same schema.
+storage, markdown). The schema is versioned (`PRAGMA user_version`): new
+databases are created from `bananawiki/wiki/migrations/schema.sql`, and
+existing ones (from 1.8.0 on) run the numbered migrations next to it, so
+upgraded and new databases end up with the same schema.
 
 ## Why things are the way they are
 

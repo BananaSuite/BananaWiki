@@ -89,7 +89,13 @@ too slowly, for `BW_WRITE_TIMEOUT` seconds and was disconnected (see
 
 ```sh
 sudo bananawiki update
+sudo bananawiki update --release v1.8.0   # this release, once, instead of the newest
 ```
+
+`--release` deploys the named release whatever the source follows, as long
+as it is not older than what runs now; the next update follows the source
+again. A server older than 1.8.0 needs it once: see
+[UPGRADING](../UPGRADING.md#starting-from-a-release-before-180).
 
 What happens:
 
@@ -119,8 +125,10 @@ What happens:
    commit as failed. Hosting servers have more to prepare; see
    [the tenant image](#the-tenant-image-hosting).
 4. **Preflight.** The new release runs its own `banana preflight` as root
-   (system Python, 3-minute limit) before anything stops. On hosting servers
-   it checks that the running wikis can start again on this storage under its
+   (system Python, 3-minute limit) before anything stops. It checks that the
+   databases are recent enough for it to upgrade (from 1.8.0 on; on hosting
+   servers each wiki's too, read as bytes from the file header, and wikis
+   that stayed stopped are named). On hosting servers it also checks that the running wikis can start again on this storage under its
    quota policy (see [hard storage quotas](#hard-storage-quotas-hosting)),
    that its settings are valid (`HOSTING_ALLOW_TENANT_PLUGINS=1` needs
    subdomain mode) and that the kernel has the IPv6 sysctls its wiki
@@ -494,8 +502,9 @@ temporary name first, so a file with that name is always complete).
 * A standalone wiki that cannot save its copy (a full disk) does not start
   and says where it needs free space; nothing is upgraded.
 
-What changes between releases, including the upgrade from 1.4, is in
-[UPGRADING](../UPGRADING.md).
+What changes between releases is in [UPGRADING](../UPGRADING.md). A release
+upgrades databases from 1.8.0 on; an older installation updates to 1.8.0
+first.
 
 ## Backups
 
@@ -810,7 +819,6 @@ switched-off feature do not run.
 | `audit.prune` | 1 day | Applies the audit log retention. |
 | `auth.platform_signouts` | 1 min | Hosted wikis with platform sign-in: reads the portal's sign-out events and ends the sessions they name; for a deleted portal account it also drops the link or deletes the wiki account (see [hosting](hosting.md#platform-sign-in) and [deleting an account](hosting.md#deleting-an-account)). |
 | `auth.prune_rate_limits` | 1 hour | Removes old rate-limit records, used form tokens and sessions that ended more than 90 days ago. |
-| `badges.evaluate` | 15 min | Awards automatic badges. |
 | `canvas.prune` | 1 hour | Trims canvas operation logs and histories (200 entries, 32 MB per canvas). |
 | `chat.retention` | 1 hour | Applies the chat retention policy when due. |
 | `chat.housekeeping` | 1 day | Removes orphaned chat files and 1.4 leftovers of deleted messages. |
@@ -820,7 +828,6 @@ switched-off feature do not run.
 | `federation.poll` | 30 s | Synchronises paired wikis (only with `BW_FEDERATION_ENABLED`). |
 | `kanban.prune_events` | 1 hour | Trims board sync events. |
 | `kanban.sweep_files` | 1 day | Removes orphaned kanban files. |
-| `leaderboard.refresh` | 5 min | Computes revision sizes for the leaderboard. |
 | `page_governance.cleanup` | 1 hour | Ends expired reservations and cooldowns. |
 | `pages.cleanup_uploads` | 6 hours | Deletes images no page, draft or other text mentions (older than 24 hours). |
 | `pages.prune_editing_sessions` | 15 min | Forgets stale "who is editing" markers. |
@@ -927,7 +934,6 @@ Results are printed as JSON; errors exit with status 1.
 | `migrate`, `db migrate` | Create or upgrade the database (with the automatic pre-upgrade copy). |
 | `db check` | Integrity check and schema version. |
 | `db backup [--output FILE]` | Online copy of the database. |
-| `db prune-retired [--yes]` | Drop the tables of the plugins retired in late 1.4 (`banana_ai__*`, `meetings__*`, `bw_oauth_provider__*`, `oauth_login__*`, `git_override__*`, `feedback__*`, `beta_testers`, `beta_tester_invites`, `feedback_reports`, `feedback_banned_users`) and the unused 1.4 token tables (`api_tokens`, `userbot_api_tokens`) after a backup to `backups/pre-prune-<time>.db`. Asks for confirmation unless `--yes`. |
 | `create-admin NAME [--owner] [--password-file F]` | Create an administrator (or owner). Marks setup as done. |
 | `reset-password NAME [--password-file F \| --generate] [--temporary]` | Set a new password, end the account's sessions and revoke its API tokens. `--generate` prints a random password and requires a change at next sign-in; `--temporary` requires the change for a password you chose. |
 | `reset-two-step NAME` | Turn off two-step verification for an account that lost its authenticator app and recovery codes (owners and superusers included), end its sessions and record it in the audit log. |

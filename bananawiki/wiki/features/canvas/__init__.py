@@ -9,7 +9,7 @@ script is added to every page through the ``page.scripts`` slot.
 from flask import render_template
 from markupsafe import Markup
 
-from ...registry import Feature, Job, NavItem, Simplification
+from ...registry import Feature, Job, NavItem
 from . import access, service
 from .routes import bp
 
@@ -41,10 +41,4 @@ FEATURE = Feature(
         "page.restored": [service.on_page_restored],
     },
     slots={"page.scripts": _embed_scripts},
-    simplifications=[
-        Simplification("canvas.simple_tools", "canvas.bm.simple_tools", "canvas.bm.simple_tools_hint"),
-        Simplification("canvas.big_controls", "canvas.bm.big_controls", "canvas.bm.big_controls_hint"),
-        Simplification("canvas.connect_arrow", "canvas.bm.connect_arrow", "canvas.bm.connect_arrow_hint"),
-        Simplification("canvas.first_note", "canvas.bm.first_note", "canvas.bm.first_note_hint"),
-    ],
 )

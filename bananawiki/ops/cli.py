@@ -111,6 +111,9 @@ def parser() -> argparse.ArgumentParser:
                         help="Explicitly permit a reviewed switch to unrelated or rewritten history")
     update.add_argument("--retry-failed", action="store_true")
     update.add_argument("--allow-unpinned", action="store_true", help=ALLOW_UNPINNED)
+    update.add_argument("--release", metavar="vX.Y.Z",
+                        help="Deploy this release instead of what the source follows, once (an older server "
+                             "runs v1.8.0 this way before it can take the latest release)")
     backup = commands.add_parser("backup", aliases=["migrate"],
                                  help="Create a private portable package (code, data, configuration, credentials)")
     backup.add_argument("--output", type=Path)
@@ -482,8 +485,11 @@ def dispatch(manager: Manager, args: argparse.Namespace) -> dict[str, Any] | Non
         warnings = caddy.layout_warnings(manager.settings())
         return {**result, "warnings": warnings} if warnings and isinstance(result, dict) else result
     if command == "update":
+        if args.automatic and args.release:
+            raise SystemExit("--release is an operator's choice; automatic updates follow the source.")
         return manager.update(automatic=args.automatic, allow_divergent=args.allow_divergent,
-                              retry_failed=args.retry_failed, allow_unpinned=args.allow_unpinned)
+                              retry_failed=args.retry_failed, allow_unpinned=args.allow_unpinned,
+                              release=args.release)
     if command in {"backup", "migrate"}:
         package = manager.backup(args.output)
         unready = manager.last_event.get("unready_tenants")

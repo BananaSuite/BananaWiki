@@ -26,7 +26,6 @@ FEATURE = Feature(
     toggle="setting",
     setting="contribution_approval_enabled",
     default_enabled=False,
-    easy_wiki=False,
     blueprints=[bp],
     nav=[
         NavItem("contributions.nav.mine", "contributions.mine", icon="edit", area="user", order=50,

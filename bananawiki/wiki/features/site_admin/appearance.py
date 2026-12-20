@@ -4,7 +4,7 @@ Custom icons are stored in the ``favicons`` folder under names starting with
 ``custom_`` (``templating.favicon_url`` only serves those).
 ``favicon_order`` lists the uploaded icons in display order,
 ``favicon_type``/``favicon_custom`` hold the selection (the default is the
-yellow banana; the old ``favicon_enabled`` switch is retired, version 22).
+yellow banana).
 """
 
 from __future__ import annotations

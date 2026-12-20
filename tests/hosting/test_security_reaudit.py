@@ -1,4 +1,4 @@
-"""Regression tests for the hosting findings of the security re-audit (AUDIT.md, R3-*)."""
+"""Regression tests for the hosting portal's security fixes (re-audit findings R3-*)."""
 
 from __future__ import annotations
 

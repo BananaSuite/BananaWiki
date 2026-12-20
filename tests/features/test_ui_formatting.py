@@ -7,8 +7,8 @@ from bananawiki.wiki import i18n, templating
 
 def test_tn_picks_the_singular_only_when_the_language_has_one(app):
     with app.test_request_context("/?lang=it"):
-        assert i18n.tn("badges.banner", 1) == "Hai ottenuto un nuovo distintivo."
-        assert i18n.tn("badges.banner", 3) == "Hai ottenuto 3 nuovi distintivi."
+        assert i18n.tn("kanban.mine.count", 1) == "1 scheda assegnata a te"
+        assert i18n.tn("kanban.mine.count", 3) == "3 schede assegnate a te"
     with app.test_request_context("/"):
         assert i18n.tn("kanban.mine.count", 1) == "1 ticket assigned to you"
         assert i18n.tn("missing.key", 1) == "missing.key"

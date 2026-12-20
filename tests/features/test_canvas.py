@@ -283,15 +283,6 @@ def test_nav_link_and_embed_script_slot(client, login, people, app, db):
         assert registry.is_enabled("canvas")
 
 
-def test_bm_mode_keeps_canvases_in_their_simple_form(app_factory):
-    easy = app_factory(environ={"BW_EASY_WIKI": "1"})
-    with easy.test_request_context(), connection_scope():
-        from bananawiki.wiki import bm
-
-        assert bm.active() and registry.is_enabled("canvas") and not registry.is_enabled("chat")
-        assert "canvas.simple_tools" in bm.applied()
-
-
 def test_canvas_export_hides_pages_the_exporter_cannot_read(app, client, db, login, make_user):
     from tests.features.pages_support import in_app, make_category, make_page, restrict
 

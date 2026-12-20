@@ -468,8 +468,6 @@ get their fixes from Debian: rebuild the images regularly (see
 * Two-step verification keys are encrypted (Fernet, key derived from the
   secret key) and recovery codes stored as HMAC-SHA256 digests; codes are
   shown once.
-* Upgrading from 1.4 erases the secrets of retired 1.4 features (the
-  Telegram bot token, feedback bot settings).
 
 Losing or changing the secret key signs everyone out and makes API tokens,
 encrypted settings and two-step verification unusable (reset it with
@@ -545,9 +543,7 @@ account and address:
   redirect the host it leads to, and the account acted as when made while
   impersonating; site-wide announcements created, changed or deleted
   (`announcement.*`, with who sees them, until when, the hosts their links
-  lead to and how they begin); badge types created, changed or deleted, and
-  badges an administrator awards or takes away (`badge.*`, with the badge
-  and the member; automatic awards are not recorded); public profile fields
+  lead to and how they begin); public profile fields
   added, changed or deleted (`profile_field.*`, with the label, type and,
   for a deletion, how many members' answers went with it); temporary
   schedules set or removed and each one the job carries out, with whoever

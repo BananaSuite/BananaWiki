@@ -1,6 +1,6 @@
 """Schema version 23: the per-feature access settings become permissions and each item's visibility.
 
-Each test builds a wiki at version 22 with the old settings, upgrades it, and
+Each test takes a 1.8.0 wiki to version 22, gives it the old settings, upgrades it, and
 checks that the people who could see, change, create or manage something
 still can (and nobody else), except for the new defaults of the base roles.
 """
@@ -12,30 +12,21 @@ from pathlib import Path
 
 import pytest
 
-from bananawiki.core.sqlite import Database
 from bananawiki.wiki import migrations
 from bananawiki.wiki.migrations import v23_permissions
+from tests.wiki_versions import database, released
 
 USERS = {"own": "owner", "adm": "admin", "ed1": "editor", "ed2": "editor", "us1": "user", "us2": "user"}
 
 
-def _database(path: Path, upto: int | None = None) -> Database:
-    chain = migrations.MIGRATIONS if upto is None else migrations.MIGRATIONS[: upto - migrations.BASELINE]
-    return Database(path, application_id=migrations.APPLICATION_ID, migrations=chain,
-                    baseline=migrations.BASELINE, bootstrap=migrations.bootstrap)
-
-
 def _version_22(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
-    conn.executescript(migrations._BASELINE_SQL.read_text(encoding="utf-8"))
-    conn.execute("INSERT INTO site_settings (id, setup_done) VALUES (1, 1)")
+    conn = sqlite3.connect(released(path))
+    conn.execute("UPDATE site_settings SET setup_done = 1")
     for user_id, role in USERS.items():
         conn.execute("INSERT INTO users (id, username, password, role) VALUES (?, ?, 'x', ?)", (user_id, user_id, role))
-    conn.execute(f"PRAGMA application_id={migrations.APPLICATION_ID}")
-    conn.execute("PRAGMA user_version=3")
     conn.commit()
     conn.close()
-    assert _database(path, upto=22).initialize() == 19
+    assert database(path, upto=22).initialize() == 22 - migrations.BASELINE
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     return conn
@@ -44,7 +35,7 @@ def _version_22(path: Path) -> sqlite3.Connection:
 def _upgrade(path: Path, conn: sqlite3.Connection) -> sqlite3.Connection:
     conn.commit()
     conn.close()
-    assert _database(path, upto=23).initialize() == 1
+    assert database(path, upto=23).initialize() == 1
     upgraded = sqlite3.connect(path)
     upgraded.row_factory = sqlite3.Row
     return upgraded
@@ -90,8 +81,7 @@ def _keys(conn, kind, owner):
 
 
 def test_a_new_wiki_starts_from_the_built_in_defaults(tmp_path):
-    database = _database(tmp_path / "fresh.db")
-    database.initialize()
+    database(tmp_path / "fresh.db").initialize()
     conn = sqlite3.connect(tmp_path / "fresh.db")
     assert conn.execute("SELECT COUNT(*) FROM base_role_permissions").fetchone()[0] == 0
     assert "created_by" in {row[1] for row in conn.execute("PRAGMA table_info(pages)")}

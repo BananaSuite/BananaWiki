@@ -13,7 +13,7 @@ switched on. If something described here is missing, ask an administrator.
 3. [Organising the wiki](organising.md): categories, moving and renaming,
    hiding and deleting, protection and reservations, proposed edits.
 4. [Working together](collaboration.md): chats and groups, kanban boards,
-   canvases, quizzes, announcements, badges.
+   canvases, quizzes, announcements.
 5. [Your account](account.md): profile, display, password, sessions, data
    export, API tokens.
 6. [Administering the wiki](administration.md): a short tour of the Admin

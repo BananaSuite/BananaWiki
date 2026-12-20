@@ -160,7 +160,6 @@
   "site_admin.migration.error.failed": "Import failed. The previous site was restored. See the server log for details.",
   "site_admin.migration.error.impersonating": "Return to your own account before exporting or importing the whole wiki.",
   "site_admin.migration.error.incomplete": "The wiki in the archive is not usable. It needs a finished setup, an administrator and a home page.",
-  "site_admin.migration.error.json": "The data file in the archive could not be read.",
   "site_admin.migration.error.manifest": "The archive's manifest.json is not valid.",
   "site_admin.migration.error.newer_format": "The archive was made by a newer BananaWiki. Update this wiki first.",
   "site_admin.migration.error.no_database": "The archive contains no BananaWiki database.",

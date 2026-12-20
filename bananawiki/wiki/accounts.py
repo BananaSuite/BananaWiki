@@ -17,7 +17,6 @@ from flask import current_app
 from ..core import passwords
 from ..core.sqlite import Session
 from ..core.timeutil import now_sql
-from . import bm
 from .db import db
 from .registry import emit, prepare
 
@@ -156,9 +155,10 @@ def create(
     password_hash: str | None = None,
     extra: dict[str, Any] | None = None,
     emit_event: bool = True,
+    allow_reserved: bool = False,
 ) -> dict[str, Any]:
     """Create an account. Pass *password* (validated and hashed) or a ready *password_hash*."""
-    name = validate_username(username)
+    name = validate_username(username, allow_reserved=allow_reserved)
     if role not in ("user", "editor", "admin", "owner"):
         raise AccountError("auth.error.invalid_role")
     if password_hash is None:
@@ -178,7 +178,6 @@ def create(
             "invite_code": invite_code,
             "force_password_change": 1 if force_password_change else 0,
             "created_at": now_sql(),
-            "bm_mode": 1 if bm.new_accounts() else 0,  # whether new accounts start in BM mode
         }
         values.update(extra or {})
         db.insert("users", values)

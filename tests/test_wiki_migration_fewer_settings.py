@@ -2,38 +2,28 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from pathlib import Path
 
 import pytest
 
-from bananawiki.core.sqlite import Database
 from bananawiki.wiki import migrations
-
-
-def _database(path: Path, upto: int | None = None) -> Database:
-    chain = migrations.MIGRATIONS if upto is None else migrations.MIGRATIONS[: upto - migrations.BASELINE]
-    return Database(path, application_id=migrations.APPLICATION_ID, migrations=chain,
-                    baseline=migrations.BASELINE, bootstrap=migrations.bootstrap)
+from tests.wiki_versions import database, released
 
 
 def _upgrade(tmp_path: Path, **values) -> dict:
     path = tmp_path / "w.db"
-    conn = sqlite3.connect(path)
-    conn.executescript(migrations._BASELINE_SQL.read_text(encoding="utf-8"))
-    conn.execute("INSERT INTO site_settings (id, setup_done) VALUES (1, 1)")
-    conn.execute(f"PRAGMA application_id={migrations.APPLICATION_ID}")
-    conn.execute("PRAGMA user_version=3")
+    conn = sqlite3.connect(released(path))
+    conn.execute("UPDATE site_settings SET setup_done = 1")
     conn.commit()
     conn.close()
-    _database(path, upto=23).initialize()
+    database(path, upto=23).initialize()
     conn = sqlite3.connect(path)
     for column, value in values.items():
         conn.execute(f"UPDATE site_settings SET {column} = ?", (value,))
     conn.commit()
     conn.close()
-    assert _database(path).initialize() == migrations.LATEST - 23
+    assert database(path).initialize() == migrations.LATEST - 23
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     return dict(conn.execute("SELECT * FROM site_settings").fetchone())
@@ -66,9 +56,3 @@ def test_chat_retention_becomes_four_numbers(tmp_path, values, expected):
     row = _upgrade(tmp_path, **values)
     assert tuple(row[f"chat_{scope}_{kind}_retention_days"] for scope in ("dm", "group")
                  for kind in ("message", "attachment")) == expected
-
-
-def test_bm_mode_keeps_the_features_shown_and_drops_the_simplification_choices(tmp_path):
-    choices = {"feature:chat": True, "simplify:pages.simple_editor": False}
-    row = _upgrade(tmp_path, bm_choices=json.dumps(choices))
-    assert json.loads(row["bm_choices"]) == {"feature:chat": True}

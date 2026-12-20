@@ -5,27 +5,19 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from bananawiki.core.sqlite import Database, Session, dict_row
+from bananawiki.core.sqlite import Session, dict_row
 from bananawiki.wiki import migrations
 from bananawiki.wiki import permissions as perms
-
-
-def _database(path: Path, upto: int | None = None) -> Database:
-    chain = migrations.MIGRATIONS if upto is None else migrations.MIGRATIONS[: upto - migrations.BASELINE]
-    return Database(path, application_id=migrations.APPLICATION_ID, migrations=chain,
-                    baseline=migrations.BASELINE, bootstrap=migrations.bootstrap)
+from tests.wiki_versions import database, released
 
 
 def _at_25(tmp_path: Path) -> Path:
     path = tmp_path / "w.db"
-    conn = sqlite3.connect(path)
-    conn.executescript(migrations._BASELINE_SQL.read_text(encoding="utf-8"))
-    conn.execute("INSERT INTO site_settings (id, setup_done) VALUES (1, 1)")
-    conn.execute(f"PRAGMA application_id={migrations.APPLICATION_ID}")
-    conn.execute("PRAGMA user_version=3")
+    conn = sqlite3.connect(released(path))
+    conn.execute("UPDATE site_settings SET setup_done = 1")
     conn.commit()
     conn.close()
-    _database(path, upto=25).initialize()
+    database(path, upto=25).initialize()
     return path
 
 
@@ -142,7 +134,7 @@ def test_everyones_access_stays_exactly_the_same(tmp_path):
         return found
 
     before = resolve(_v25_grants)
-    assert _database(path).initialize() == migrations.LATEST - 25
+    assert database(path).initialize() == migrations.LATEST - 25
     after = resolve(perms.load_grants)
     assert after == before
     # The fixture covers what it means to: some own sets differ from the defaults, some categories are limited.
@@ -169,7 +161,7 @@ def test_people_with_their_own_sets_keep_them_when_defaults_change_later(tmp_pat
                      [("page.view_all",)])
     conn.commit()
     conn.close()
-    _database(path).initialize()
+    database(path).initialize()
     conn = sqlite3.connect(path)
     conn.row_factory = dict_row
     session = Session(conn)
@@ -181,7 +173,7 @@ def test_people_with_their_own_sets_keep_them_when_defaults_change_later(tmp_pat
 
 def test_new_and_upgraded_wikis_have_the_same_schema(tmp_path):
     for path in (_at_25(tmp_path), tmp_path / "new.db"):
-        _database(path).initialize()
+        database(path).initialize()
         conn = sqlite3.connect(path)
         assert "granted" in {row[1] for row in conn.execute("PRAGMA table_info(user_permissions)")}
         assert {"id", "user_id", "scope", "category_id", "page_id", "message", "status", "created_at",

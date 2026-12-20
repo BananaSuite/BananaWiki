@@ -23,8 +23,8 @@ Impostazioni (**Visita guidata**).
   contenuto.
 * **Home** è la pagina iniziale della wiki. **Tutte le pagine**
   (`/navigation`) mostra l'albero completo.
-* **App** in fondo alla barra laterale elenca gli strumenti attivati nella tua
-  wiki: bacheche kanban, canvas, messaggi, gruppi, persone, classifica.
+* La **barra superiore** elenca gli strumenti attivati nella tua wiki:
+  bacheche kanban, canvas, messaggi, gruppi, persone.
 * Il pulsante del **tema** passa dal tema chiaro a quello scuro.
 
 ## Ricerca
@@ -68,5 +68,4 @@ L'audio viene rigenerato dopo ogni modifica della pagina.
 ## Persone
 
 **Persone** (`/users`) elenca i membri. Un profilo mostra ciò che la persona
-ha scelto di pubblicare: nome, biografia, campi personalizzati, distintivi e
-contributi.
+ha scelto di pubblicare: nome, biografia, campi personalizzati e contributi.

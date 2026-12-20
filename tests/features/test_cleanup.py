@@ -128,7 +128,7 @@ def test_no_empty_profile_fields_card_on_a_wiki_without_fields(app, admin_client
 
 
 def test_documentation_suggests_the_default_language(admin_client, db):
-    db.execute("UPDATE site_settings SET interface_language = 'it', interface_language_fallback = 'de'")
+    db.execute("UPDATE site_settings SET interface_language = 'it'")
     page = admin_client.get("/admin/documentation").get_data(as_text=True)
     assert '<option value="it" selected>' in page
     db.execute("UPDATE site_settings SET interface_language = 'fr'")

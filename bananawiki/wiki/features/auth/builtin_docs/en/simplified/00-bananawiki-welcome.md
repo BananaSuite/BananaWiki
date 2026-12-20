@@ -13,7 +13,7 @@ BananaWiki keeps your group's pages in one place on your own server. Administrat
 - Markdown pages with preview and history
 - categories and sidebar navigation
 - users, editors, administrators and custom roles
-- chat, Kanban boards, canvases, badges, attachments and a REST API, when switched on
+- chat, Kanban boards, canvases, attachments and a REST API, when switched on
 - PDF export, Markdown import, backup and restore
 
 ## Who can do what

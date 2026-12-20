@@ -76,20 +76,17 @@ def test_rw3_3_merge_removes_the_pairs_conversation_files(app, make_user, login,
         assert db.scalar("SELECT COUNT(*) FROM file_blobs WHERE filename = ?", (files[0],)) == 0
 
 
-def test_rw3_3_files_go_while_chat_is_switched_off_or_hidden_by_bm_mode(app, make_user, login, db):
+def test_rw3_3_files_go_while_chat_is_switched_off(app, make_user, login, db):
     """Switching chat off keeps its data, so ``user.delete`` still reaches it: the files must go too."""
-    from bananawiki.wiki import accounts, bm, registry
+    from bananawiki.wiki import accounts, registry
     from bananawiki.wiki.db import connection_scope
 
-    for how in ("switched off", "bm mode"):
+    for how in ("switched off",):
         with app.test_request_context(), connection_scope():
             registry.set_enabled("chat", True)
         one, _two, _, files = _exchange(app, make_user, login, db, f"gina{how[0]}", f"hank{how[0]}")
         with app.test_request_context(), connection_scope():
-            if how == "switched off":
-                registry.set_enabled("chat", False)
-            else:
-                bm.save(mode=True, features={}, simplifications_on={})
+            registry.set_enabled("chat", False)
         with app.test_request_context(), connection_scope():
             assert not registry.is_enabled("chat"), how
             accounts.delete(one, deleted_by=None)

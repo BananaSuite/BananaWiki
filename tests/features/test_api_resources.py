@@ -303,7 +303,7 @@ def test_settings_hide_secrets_and_round_trip(api_app, client, db, people):
 
 @pytest.mark.parametrize("key, value, status", [
     ("setup_done", 0, 403), ("last_server_restart_at", "2025-01-01 00:00:00", 403), ("tts_gpu_url", "http://10.0.0.1", 403),
-    ("tts_gpu_auth_token", "guess", 403), ("banana_mode", 1, 403), ("no_such_setting", 1, 400),
+    ("tts_gpu_auth_token", "guess", 403), ("banana_mode", 1, 400), ("no_such_setting", 1, 400),
     ("api_service_rate_limit", "fast", 403), ("primary_color", "red", 400), ("timezone", "Mars/Base", 400),
     ("public_mode_until", "2001-01-01T00:00:00Z", 400),
 ])
@@ -331,11 +331,11 @@ def test_settings_feature_gates_platform_rules_and_clamping(api_app, client, db,
 @pytest.mark.parametrize("key", ["kanban_access", "kanban_write_access", "kanban_open_access",
                                  "kanban_public_access_enabled", "canvas_access", "canvas_write_access",
                                  "canvas_open_access", "canvas_public_access_enabled", "page_builder_access"])
-def test_settings_refuse_the_retired_access_settings(api_app, client, people, key):
+def test_settings_refuse_the_removed_access_settings(api_app, client, people, key):
     """Who may do what is in the permissions (Admin → Roles) and each item's visibility, not in settings."""
     token = issue(api_app, people["admin"], ["settings"])
     answer = call(client, "PUT", "/settings", token, json={key: "all"})
-    assert answer.status_code == 403 and key in answer.json["refused"]
+    assert answer.status_code == 400 and key in answer.json["invalid"]
     assert key not in call(client, "GET", "/settings", token).json["settings"]
 
 

@@ -196,8 +196,6 @@
       upload: app.dataset.uploadUrl, pages: app.dataset.pagesUrl
     };
     this.storageKey = app.dataset.storageKey;
-    /* BM mode's simplifications applying to this person (data-bm on <html>, written by the server). */
-    this.simplified = (document.documentElement.getAttribute("data-bm") || "").split(" ").filter(Boolean);
     this.statusEl = app.querySelector("[data-status]");
     this.stage = app.querySelector("[data-canvas-stage]");
     this.session = randomId("s");
@@ -212,16 +210,12 @@
     this.failed = false;
     this.interaction = null;
     this.clipboard = null;
-    /* With fewer tools the grid toggle is hidden: snap stays on, whatever someone left on this browser. */
-    this.snap = this.simplifies("canvas.simple_tools") || readSetting("canvas-snap", true);
+    this.snap = readSetting("canvas-snap", true);
     var editor = this;
     this.scene = new Canvas.Scene(this.stage, {
       editable: this.canEdit,
       wheelPans: true,
-      handles: this.canEdit && {
-        resize: this.simplifies("canvas.big_controls"),
-        arrow: this.simplifies("canvas.connect_arrow")
-      },
+      handles: this.canEdit && { resize: true, arrow: true },
       onBackgroundDown: function (event) { return editor.backgroundDown(event); },
       onBackgroundClick: function () { editor.clearSelection(); },
       onViewportDone: function () { editor.rememberViewport(); },
@@ -629,9 +623,6 @@
   Editor.prototype.undo = function () { this.restore(this.undoStack, this.redoStack); };
   Editor.prototype.redo = function () { this.restore(this.redoStack, this.undoStack); };
 
-  /* Whether BM mode applies simplification *id* (such as "canvas.simple_tools") to this person. */
-  Editor.prototype.simplifies = function (id) { return this.simplified.indexOf(id) >= 0; };
-
   /* Selection */
 
   Editor.prototype.selectedNodes = function () {
@@ -706,7 +697,7 @@
 
     stage.addEventListener("pointerdown", function (event) {
       if (event.button !== 0 || Object.keys(editor.scene.pointers).length > 1) return;
-      /* BM mode's handles on the selected element: the knob resizes it, the arrow connects it. */
+      /* The handles on the selected element: the knob resizes it, the arrow connects it. */
       var handle = event.target.closest("[data-handle]");
       var handled = handle && handle.closest("[data-for]").getAttribute("data-for");
       if (handle && handle.getAttribute("data-handle") === "arrow") { editor.grabArrow(event, handled); return; }
@@ -885,7 +876,7 @@
     this.scene.render();
   };
 
-  /* BM mode's connect arrow under the selected element. Dragged onto another element it connects the
+  /* The connect arrow under the selected element. Dragged onto another element it connects the
    * two; clicked (it moved less than ARROW_CLICK_PX on screen, so an unsteady hand still clicks) it adds
    * a matching note below; let go anywhere else, it does nothing. */
   Editor.prototype.grabArrow = function (event, fromId) {
@@ -999,7 +990,7 @@
     return node;
   };
 
-  /* BM mode's connect arrow (canvas.connect_arrow), clicked or Shift+Enter: a note that looks like this
+  /* The connect arrow, clicked or Shift+Enter: a note that looks like this
    * element (a note's shape, colour and size; any other element's colour), connected just below it, with
    * its dialog open to write in. One undo step; a second note goes beside the first, not on top of it. */
   Editor.prototype.addBelow = function (fromId) {
@@ -1322,8 +1313,7 @@
     external_link: ["display_text", "url"]
   };
 
-  /* The shape and colour fields are lists, or radio buttons with pictures under BM mode's bigger
-   * controls (canvas.big_controls): these set and read either. */
+  /* The shape and colour fields are lists or radio buttons: these set and read either. */
   function choiceRadios(form, name) {
     return Array.prototype.slice.call(form.querySelectorAll('input[type="radio"][name="' + name + '"]'));
   }
@@ -1644,12 +1634,7 @@
     var key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     var focusedNode = event.target.closest && event.target.closest(".cv-node");
     var focusedEdge = event.target.closest && event.target.closest(".cv-edge");
-    /* Fewer tools hide the grid, lock and group controls, and their keys: only the way back stays,
-     * L on a selection that is all locked (unlock) and Ctrl+Shift+G (ungroup), so nothing gets stuck. */
-    var fewerTools = this.simplifies("canvas.simple_tools");
     if (!this.canEdit) return false;
-    if (fewerTools && key === "g" && !(mod && event.shiftKey)) return false;
-    if (fewerTools && key === "l" && !this.selectedNodes().every(function (node) { return node.locked; })) return false;
     if (mod && key === "z") { if (event.shiftKey) this.redo(); else this.undo(); return true; }
     if (mod && key === "y") { this.redo(); return true; }
     if (mod && key === "a") { this.select(this.scene.nodes.map(function (n) { return n.id; }), false); return true; }
@@ -1669,8 +1654,7 @@
     if (key === "Delete" || key === "Backspace") { this.deleteSelection(); return true; }
     /* The arrow's click from the keyboard; on a locked element, which has no arrow, it is plain Enter. */
     var source = focusedNode && this.scene.node(focusedNode.dataset.id);
-    if (source && !source.locked && key === "Enter" && event.shiftKey && !this.scene.connectFrom &&
-        this.simplifies("canvas.connect_arrow")) {
+    if (source && !source.locked && key === "Enter" && event.shiftKey && !this.scene.connectFrom) {
       this.addBelow(source.id);
       return true;
     }

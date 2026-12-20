@@ -12,8 +12,7 @@ from . import service
 
 def offer_proposal(page: dict[str, Any], user: dict[str, Any] | None) -> Any:
     """``page.edit_denied``: send readers who may propose to the proposal form."""
-    # The proposal form 404s for someone whose own BM mode hides contributions: they get the plain refusal.
-    if auth.wants_json() or not registry.shown("contributions") or not service.can_propose(page, user):
+    if auth.wants_json() or not registry.is_enabled("contributions") or not service.can_propose(page, user):
         return None
     auth.flash_t("contributions.redirected_to_proposal", "info")
     return redirect(url_for("contributions.propose", slug=page["slug"]))

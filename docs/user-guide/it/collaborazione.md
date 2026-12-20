@@ -128,14 +128,6 @@ e gestiscono i quiz e vedono i risultati di tutti.
 Fasce in cima alla wiki con le notizie degli amministratori. Puoi chiudere
 una fascia; ricompare se viene modificata.
 
-## Distintivi e classifica
-
-I distintivi sul tuo profilo riconoscono contributi e traguardi; alcuni si
-ottengono automaticamente (prima modifica, numero di modifiche, tempo di
-lettura, giorni di iscrizione), altri li assegnano gli amministratori. Ricevi
-una notifica quando ne ottieni uno. La **Classifica** ordina i contributori
-in un periodo.
-
 ## Pagine federate
 
 Se la tua wiki è collegata ad altre installazioni di BananaWiki, **Pagine

@@ -1,10 +1,4 @@
-"""Administration: check-outs, reservation quotas, protected pages and governance settings.
-
-1.4 URLs kept: ``/admin/checkouts`` (+ ``/release``, ``/assign``,
-``/assign-new``, ``/clear-cooldown``), ``/admin/users/<id>/reservation-quota``
-and the page-protection unlock actions under ``/admin/settings/page-protection``
-and ``/global-settings/page-protection``.
-"""
+"""Administration: check-outs, reservation quotas, protected pages and governance settings."""
 
 from __future__ import annotations
 
@@ -197,8 +191,6 @@ def _settings_from_form() -> dict[str, Any] | None:
 
 
 @bp.post("/admin/governance/protection/<int:page_id>/request-unlock")
-@bp.post("/admin/settings/page-protection/<int:page_id>/request-unlock", endpoint="legacy_request_unlock")
-@bp.post("/global-settings/page-protection/<int:page_id>/request-unlock", endpoint="legacy_request_unlock_2")
 @auth.admin_required
 def request_unlock(page_id: int):
     page = _page_or_404(page_id)
@@ -213,8 +205,6 @@ def request_unlock(page_id: int):
 
 
 @bp.post("/admin/governance/protection/<int:page_id>/force-unlock")
-@bp.post("/admin/settings/page-protection/<int:page_id>/force-unlock", endpoint="legacy_force_unlock")
-@bp.post("/global-settings/page-protection/<int:page_id>/force-unlock", endpoint="legacy_force_unlock_2")
 @auth.admin_required
 def force_unlock(page_id: int):
     page = _page_or_404(page_id)

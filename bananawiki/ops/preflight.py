@@ -22,18 +22,27 @@ Keep this protocol stable: controllers of earlier releases run it in newer ones.
 from __future__ import annotations
 
 import json
+import os
 import re
+import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from .files import Refused, read_environment
+from .files import Refused, open_directory, open_regular, read_environment
 from .manager import Manager
 from .profile import ReleaseFeatures
 from .system import DockerUnavailable
 
 PROTOCOL = 1
 REFUSED = 3
+# The schemas of BananaWiki 1.8.0, the oldest this release upgrades: bananawiki.wiki.migrations.BASELINE and
+# bananawiki.hosting.migrations.BASELINE (this check runs with the system Python, without the release's packages).
+WIKI_BASELINE = 19
+PORTAL_BASELINE = 11
+FIRST_UPGRADE = ("This release upgrades databases from BananaWiki 1.8.0 on: update to 1.8.0 first, then to this "
+                 "release (UPGRADING.md, \"Starting from a release before 1.8.0\"). Nothing was stopped.")
+LISTED = 10  # wikis named in a message
 IPV6_SYSCTLS = Path("/proc/sys/net/ipv6")  # missing when the kernel was booted with ipv6.disable=1
 _IP_ADDRESS = re.compile(r"^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$"  # as hosting.config
                          r"|^\[?[0-9a-fA-F:]+\]?$")
@@ -65,16 +74,112 @@ def check_hosting_host(environment: Mapping[str, str]) -> None:
                          "off on the host, set the sysctl net.ipv6.conf.all.disable_ipv6=1 instead), then retry.")
 
 
+def schema_version(folder: Path, name: str) -> int | None:
+    """The schema version (``user_version``) in the header of the database *name* in *folder*.
+
+    0 when there is no database yet; None when the header cannot tell: the
+    file is not a database, or a WAL next to it may hold a newer header. The
+    header is read as bytes, never with SQLite: a hosted wiki's database is
+    the tenant's, and the root controller does not parse it (``snapshot``).
+    Neither the folder nor the file is reached through a link.
+    """
+    try:
+        directory = open_directory(folder)
+    except FileNotFoundError:
+        return 0
+    try:
+        try:
+            fd = open_regular(name, directory)
+        except FileNotFoundError:
+            return 0
+        try:
+            header = os.read(fd, 100)
+        finally:
+            os.close(fd)
+        try:
+            wal = os.stat(name + "-wal", dir_fd=directory, follow_symlinks=False).st_size
+        except FileNotFoundError:
+            wal = 0
+    finally:
+        os.close(directory)
+    if len(header) < 100 or not header.startswith(b"SQLite format 3\0") or wal:
+        return None if header else 0
+    return int.from_bytes(header[60:64], "big")
+
+
+def check_databases(root: Path, mode: str, environment: Mapping[str, str]) -> list[str]:
+    """Refuse (ValueError) when a database is older than this release upgrades; return warnings.
+
+    A wiki of the hosting portal that stayed stopped while the server ran
+    1.8.0 still has an older database, which this release could never
+    start: it is named while the release that can upgrade it still runs.
+    The kept data of deleted wikis, and databases whose version cannot be
+    told, are warnings.
+    """
+    if mode != "hosting":
+        database = Path(environment.get("BW_DATABASE_PATH") or root / "data/bananawiki.db")
+        version = schema_version(database.parent, database.name)
+        if version and version < WIKI_BASELINE:
+            raise ValueError(f"The wiki's database has schema version {version}, from a release before 1.8.0. "
+                             + FIRST_UPGRADE)
+        return []
+    portal = Path(environment.get("HOSTING_DATABASE_PATH") or root / "data/hosting.db")
+    version = schema_version(portal.parent, portal.name)
+    if version and version < PORTAL_BASELINE:
+        raise ValueError(f"The hosting portal's database has schema version {version}, from a release before "
+                         "1.8.0. " + FIRST_UPGRADE)
+    if not portal.is_file():
+        return []
+    connection = sqlite3.connect(portal.absolute().as_uri() + "?mode=ro", uri=True, timeout=10)
+    try:
+        rows = connection.execute("SELECT subdomain, domain_mode, status FROM instances ORDER BY subdomain").fetchall()
+    finally:
+        connection.close()
+    base = Path(environment.get("INSTANCES_DIR") or root / "data/instances")
+    running, stopped, deleted, unknown = [], [], [], []
+    for subdomain, domain_mode, status in rows:
+        name = str(subdomain)
+        try:
+            version = schema_version(base / (name + ("__apex" if domain_mode == "apex" else "")), "bananawiki.db")
+        except (OSError, ValueError):  # a link or something else where the folder or database should be
+            version = None
+        if version is None:
+            if status != "running":  # a running wiki writes its WAL all the time: its version is the server's
+                unknown.append(name)
+        elif 0 < version < WIKI_BASELINE:
+            {"running": running, "terminated": deleted}.get(str(status), stopped).append(name)
+    if running:
+        raise ValueError(f"The wikis this server runs have databases from a release before 1.8.0 ({listed(running)}). "
+                         + FIRST_UPGRADE)
+    if stopped:
+        raise ValueError(f"These wikis have not run since before 1.8.0, so this release could not start them: "
+                         f"{listed(stopped)}. Start each once with the release this server runs now (stop it again "
+                         "afterwards if you like), then update. Nothing was stopped.")
+    warnings = []
+    if deleted:
+        warnings.append(f"The kept data of these deleted wikis is from before 1.8.0, so this release cannot "
+                        f"restore them: {listed(deleted)}. Restore any you need before updating.")
+    if unknown:
+        warnings.append(f"The database version of these wikis could not be read (stopped while writing, or not "
+                        f"a database): {listed(unknown)}. One from before 1.8.0 will not start after this update.")
+    return warnings
+
+
+def listed(names: list[str]) -> str:
+    return ", ".join(names[:LISTED]) + (f" and {len(names) - LISTED} more" if len(names) > LISTED else "")
+
+
 def check(manager: Manager, release: Path | None = None) -> dict[str, Any]:
     """This release's verdict on the server *manager* manages; raises (:class:`Refused`, ValueError) to refuse."""
     features = ReleaseFeatures.of(release or Path(__file__).resolve().parents[2])
     settings = manager.settings()
     manager.package_limit()
-    warnings: list[str] = []
+    environment = read_environment(manager.config_dir / "app.env")
+    warnings: list[str] = check_databases(manager.root, settings["mode"], environment)
     notes: list[str] = []
     if settings["mode"] == "hosting":
         manager.unready_policy()
-        check_hosting_host(read_environment(manager.config_dir / "app.env"))
+        check_hosting_host(environment)
         manager.system.check_docker(settings)
         manager.system.tenant_quota_setting(settings)
         if features.project_quotas:

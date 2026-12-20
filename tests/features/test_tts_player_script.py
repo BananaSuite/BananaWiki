@@ -32,6 +32,7 @@ from flask import g
 
 from bananawiki.wiki.db import connection_scope
 from bananawiki.wiki.features.pages import service as pages
+from bananawiki.wiki.features.tts import backends
 from bananawiki.wiki.features.tts.routes import render_panel
 
 NODE = shutil.which("node")
@@ -425,6 +426,7 @@ class _Spec(HTMLParser):
 def panel(app, make_user):
     """The panel the wiki renders for a page without audio yet, as harness markup."""
     listener = make_user("listener")
+    app.extensions["bananawiki.tts.synthesizer"] = backends.StubBackend()  # a backend that can run
     with app.test_request_context("/page/guide"), connection_scope():
         g.user = g.real_user = listener
         page = pages.create("Guide", "Some text to read aloud.", category_id=None, author_id=None)

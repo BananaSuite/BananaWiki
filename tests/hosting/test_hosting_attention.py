@@ -303,17 +303,3 @@ def test_test_email_button_is_rate_limited(portal, login, admin, outbox):
 def test_test_email_is_for_administrators(portal, make_account, login, outbox):
     response = _client(portal, login, make_account(email="u@example.org")).post("/admin/notifications/test")
     assert response.status_code in (302, 403, 404) and outbox == []
-
-
-def test_digest_hours_become_minutes_on_upgrade(tmp_path):
-    import sqlite3
-
-    from bananawiki.hosting.migrations import v3_takeover
-
-    conn = sqlite3.connect(tmp_path / "old.db")
-    conn.execute("CREATE TABLE accounts (id TEXT PRIMARY KEY)")
-    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, approval_notify_digest_hours INTEGER)")
-    conn.execute("INSERT INTO hosting_settings VALUES (1, 3)")
-    v3_takeover.add_attention(conn)
-    v3_takeover.add_attention(conn)  # idempotent
-    assert conn.execute("SELECT approval_notify_interval_minutes FROM hosting_settings").fetchone()[0] == 180

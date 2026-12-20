@@ -42,7 +42,7 @@ FEATURE = Feature(
     description="feature.user_profiles.description",
     toggle="plugin",
     blueprints=[bp],
-    nav=[NavItem("profiles.admin.nav", "user_profiles.admin_definitions", icon="id-card", area="admin", bm_hide="admin.short_menu", order=62,
+    nav=[NavItem("profiles.admin.nav", "user_profiles.admin_definitions", icon="id-card", area="admin", order=62,
                  visible=lambda user: bool(user) and auth.is_admin(user))],
     slots={
         "profile.sections": _profile_sections,

@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from bananawiki.wiki.features.kanban import history, schema
+from bananawiki.wiki.features.kanban import history
 
 from .access_support import members_see, role_default
 from .test_kanban import as_client, board_id_from, columns, new_ticket
@@ -263,7 +263,7 @@ def test_history_changes_unit():
     assert history.changes(new, new) == []
 
 
-# Board page and schema
+# Board page
 
 
 def test_board_page_has_lanes_archive_and_no_inline_scripts(admin_client, board):
@@ -277,11 +277,3 @@ def test_board_page_has_lanes_archive_and_no_inline_scripts(admin_client, board)
         for tag in re.findall(r"<script\b[^>]*>", page):
             assert "src=" in tag or 'type="application/json"' in tag, (url, tag)
         assert " onclick=" not in page
-
-
-def test_schema_adds_archive_columns_idempotently(db):
-    schema.upgrade_v4(db.conn)
-    schema.upgrade_v4(db.conn)
-    for table in ("kanban_tickets", "kanban_boards"):
-        found = db.column(f"SELECT name FROM pragma_table_info('{table}') WHERE name IN ('archived_at', 'archived_by')")
-        assert sorted(found) == ["archived_at", "archived_by"]

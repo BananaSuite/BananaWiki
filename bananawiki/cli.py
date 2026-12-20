@@ -6,7 +6,6 @@ Wiki commands (configuration comes from ``BW_*`` variables, as for the server)::
     bananawiki setup-token                            the first-run setup token
     bananawiki migrate | db migrate                   create or upgrade the database
     bananawiki db check | db backup [--output FILE]   integrity check, online copy
-    bananawiki db prune-retired [--yes]               drop tables of retired 1.4 plugins
     bananawiki create-admin NAME [--owner] [--password-file F]
     bananawiki reset-password NAME [--password-file F | --generate] [--temporary]
     bananawiki reset-two-step NAME                    turn off two-step verification (lost app and codes)
@@ -31,7 +30,6 @@ import json
 import os
 import secrets
 import shutil
-import sqlite3
 import sys
 import tarfile
 import tempfile
@@ -45,9 +43,6 @@ LIFECYCLE_COMMANDS = frozenset({
     "install", "update", "backup", "restore", "rollback", "recover", "status", "start", "stop", "restart",
     "uninstall", "updates", "source", "proxy", "backups", "agent",
 })
-RETIRED_PREFIXES = ("banana_ai__", "meetings__", "bw_oauth_provider__", "oauth_login__", "git_override__", "feedback__")
-RETIRED_TABLES = frozenset({"beta_testers", "beta_tester_invites", "feedback_reports", "feedback_banned_users",
-                            "api_tokens", "userbot_api_tokens"})
 EXPORT_FORMAT = "bananawiki-instance-export"
 
 
@@ -122,11 +117,24 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from .wiki.app import create_app
 
     os.environ.setdefault("BW_ENV", "development")
+    # One process serves everything here, the read-aloud queue included (a managed server runs it as a service).
+    os.environ.setdefault("BW_TTS_INLINE_WORKER", "1")
     app = create_app(_config())
+    _print_setup_token(app)
     if not _is_loopback(host):
         print(f"Warning: serving on {host} without TLS; use Gunicorn behind a proxy in production.", file=sys.stderr)
     app.run(host=host, port=args.port, debug=args.debug, use_reloader=args.debug)
     return 0
+
+
+def _print_setup_token(app: Any) -> None:
+    from .wiki import settings
+    from .wiki.db import connection_scope
+
+    with app.app_context(), connection_scope():
+        if not settings.setup_done():
+            print(f"Open the wiki and enter this setup token to create the first account:\n  {app.config['BW'].setup_token}",
+                  flush=True)
 
 
 def cmd_setup_token(args: argparse.Namespace) -> int:
@@ -141,12 +149,12 @@ def cmd_setup_token(args: argparse.Namespace) -> int:
 
 
 def cmd_migrate(args: argparse.Namespace) -> int:
-    from .wiki import takeover
+    from .wiki import upgrade
     from .wiki.app import open_database
 
     cfg = _config()
     database = open_database(cfg)
-    applied = database.initialize(before=lambda conn: takeover.backup_before_upgrade(cfg, database, conn))
+    applied = database.initialize(before=lambda conn: upgrade.backup_before_upgrade(cfg, database, conn))
     _app_id, version = database.version()
     _print({"database": str(database.path), "migrations_applied": applied, "schema_version": version})
     return 0
@@ -165,58 +173,11 @@ def cmd_db(args: argparse.Namespace) -> int:
         _print({"database": str(database.path), "integrity": result, "application_id": hex(app_id),
                 "schema_version": version, "supported_version": database.latest_version})
         return 0 if result == "ok" and version <= database.latest_version else 1
-    if args.db_action == "backup":
-        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        output = Path(args.output) if args.output else Path(cfg.instance_dir) / "backups" / f"manual-{stamp}.db"
-        if output.exists():
-            raise CommandError(f"{output} exists; choose a new file name.")
-        _print({"backup": str(database.backup_to(output))})
-        return 0
-    return prune_retired(database, assume_yes=args.yes)
-
-
-def retired_tables(conn: sqlite3.Connection) -> list[str]:
-    from .core.sqlite import tuples
-
-    names = [row[0] for row in tuples(conn, "SELECT name FROM sqlite_master WHERE type = 'table'")]
-    return sorted(name for name in names if name in RETIRED_TABLES or name.startswith(RETIRED_PREFIXES))
-
-
-def prune_retired(database: Any, *, assume_yes: bool) -> int:
-    """Drop the tables of retired 1.4 plugins, after an online backup."""
-    from .core.sqlite import quote_identifier, tuples
-
-    conn = database.connect()
-    try:
-        tables = retired_tables(conn)
-        if not tables:
-            _print({"dropped": []})
-            return 0
-        print("Tables of retired 1.4 plugins:\n  " + "\n  ".join(tables), file=sys.stderr)
-        if not assume_yes:
-            if not sys.stdin.isatty():
-                raise CommandError("Confirm with --yes when not running interactively.")
-            if input("Type 'drop' to delete them permanently: ").strip() != "drop":
-                print("Nothing was changed.", file=sys.stderr)
-                return 1
-        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        backup = database.backup_to(database.path.parent / "backups" / f"pre-prune-{stamp}.db")
-        conn.execute("PRAGMA foreign_keys=OFF")
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            for table in tables:
-                conn.execute(f"DROP TABLE IF EXISTS {quote_identifier(table)}")
-            if tuples(conn, "PRAGMA foreign_key_check"):
-                raise CommandError("Dropping these tables would break foreign keys; nothing was changed.")
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
-        finally:
-            conn.execute("PRAGMA foreign_keys=ON")
-    finally:
-        conn.close()
-    _print({"dropped": tables, "backup": str(backup)})
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    output = Path(args.output) if args.output else Path(cfg.instance_dir) / "backups" / f"manual-{stamp}.db"
+    if output.exists():
+        raise CommandError(f"{output} exists; choose a new file name.")
+    _print({"backup": str(database.backup_to(output))})
     return 0
 
 
@@ -427,8 +388,6 @@ def parser() -> argparse.ArgumentParser:
     db_actions.add_parser("check")
     backup = db_actions.add_parser("backup")
     backup.add_argument("--output")
-    prune = db_actions.add_parser("prune-retired", help="Drop tables of retired 1.4 plugins (after a backup)")
-    prune.add_argument("--yes", action="store_true")
     admin = commands.add_parser("create-admin", help="Create an administrator account")
     admin.add_argument("username")
     admin.add_argument("--owner", action="store_true")

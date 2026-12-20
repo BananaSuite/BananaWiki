@@ -383,7 +383,7 @@ def test_restore_rejects_a_database_from_a_newer_version(wiki_folder, tmp_path):
 @pytest.mark.parametrize(("application_id", "version", "key"), [
     (0x42574B49, 2, "archive_too_old"),
     (0, 0, "archive_too_old"),  # unversioned, from before schema versions
-    (0, 5, "archive_foreign"),  # a schema version without BananaWiki's application id
+    (0, 28, "archive_foreign"),  # a schema version without BananaWiki's application id
 ])
 def test_restore_rejects_a_database_the_wiki_could_not_open_before_replacing_anything(
         wiki_folder, tmp_path, application_id, version, key):

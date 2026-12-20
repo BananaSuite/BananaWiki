@@ -5,26 +5,17 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from bananawiki.core.sqlite import Database
 from bananawiki.wiki import migrations
-
-
-def _database(path: Path, upto: int | None = None) -> Database:
-    chain = migrations.MIGRATIONS if upto is None else migrations.MIGRATIONS[: upto - migrations.BASELINE]
-    return Database(path, application_id=migrations.APPLICATION_ID, migrations=chain,
-                    baseline=migrations.BASELINE, bootstrap=migrations.bootstrap)
+from tests.wiki_versions import database, released
 
 
 def _at_24(tmp_path: Path) -> Path:
     path = tmp_path / "w.db"
-    conn = sqlite3.connect(path)
-    conn.executescript(migrations._BASELINE_SQL.read_text(encoding="utf-8"))
-    conn.execute("INSERT INTO site_settings (id, setup_done) VALUES (1, 1)")
-    conn.execute(f"PRAGMA application_id={migrations.APPLICATION_ID}")
-    conn.execute("PRAGMA user_version=3")
+    conn = sqlite3.connect(released(path))
+    conn.execute("UPDATE site_settings SET setup_done = 1")
     conn.commit()
     conn.close()
-    _database(path, upto=24).initialize()
+    database(path, upto=24).initialize()
     return path
 
 
@@ -50,7 +41,7 @@ def test_accounts_made_through_hosting_are_found_once(tmp_path):
     _user(conn, "local", "2026-03-01 12:00:00", method="password")
     conn.commit()
     conn.close()
-    assert _database(path).initialize() == migrations.LATEST - 24
+    assert database(path).initialize() == migrations.LATEST - 24
     conn = sqlite3.connect(path)
     flags = dict(conn.execute("SELECT id, password_set FROM users").fetchall())
     assert flags == {"made": 0, "connected": 1, "typed": 1, "local": 1}
@@ -60,7 +51,7 @@ def test_accounts_made_through_hosting_are_found_once(tmp_path):
 
 
 def test_a_new_wiki_has_the_columns(tmp_path):
-    db = _database(tmp_path / "new.db")
+    db = database(tmp_path / "new.db")
     db.initialize()
     conn = sqlite3.connect(tmp_path / "new.db")
     assert "password_set" in {row[1] for row in conn.execute("PRAGMA table_info(users)")}

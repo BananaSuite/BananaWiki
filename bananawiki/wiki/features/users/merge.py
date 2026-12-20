@@ -309,15 +309,6 @@ def _prepare_special_tables(source_id: str, target_id: str) -> list[str]:
     return chat_files
 
 
-def _dedupe_badges(target_id: str) -> None:
-    db.execute(
-        "DELETE FROM user_badges WHERE user_id = ? AND revoked = 0 AND badge_type_id IN "
-        "(SELECT id FROM badge_types WHERE allow_multiple = 0) AND id NOT IN (SELECT MIN(id) FROM user_badges "
-        "WHERE user_id = ? AND revoked = 0 GROUP BY badge_type_id)",
-        (target_id, target_id),
-    )
-
-
 def _merge_preferences(source: dict[str, Any], target: dict[str, Any]) -> None:
     merged = {**preferences.parse(source.get("accessibility")), **preferences.parse(target.get("accessibility"))}
     db.execute("UPDATE users SET accessibility = ? WHERE id = ?", (json.dumps(merged), target["id"]))
@@ -458,8 +449,6 @@ def execute(source: dict[str, Any], target: dict[str, Any], admin: dict[str, Any
             )
             if cursor.rowcount:
                 moved[f"{table}.{column}"] = cursor.rowcount
-        if "user_badges.user_id" in moved:
-            _dedupe_badges(target["id"])
         _merge_preferences(source, target)
         if merge_id is not None:
             db.execute("UPDATE account_merge_requests SET status = 'merged', completed_at = ?, admin_approved = ? "

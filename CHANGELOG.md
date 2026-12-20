@@ -4,7 +4,27 @@
 
 ### Upgrading
 
-* Wiki databases move to schema 28 (`site_settings.signin_mode`, the easter eggs, the retired site icon switch, the permission model, fewer settings, sign-in methods and acting administrators, people's own permissions and requests for edit access, the authors of edits by deleted accounts, then passwords on wikis that take hosting accounts only) and the hosting portal's database to schema 19; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-180-to-unreleased) first.
+* **Start from 1.8.0** (or 1.7.6, which has the same schemas). This release upgrades wikis and portals running 1.8.0 or later. Wiki databases move from schema 19 to 29 and the hosting portal's from 11 to 20; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md) first.
+* New databases start from one schema file (`migrations/schema.sql`) instead of replaying every migration since 1.4.
+* An update checks the databases before it stops anything (`banana preflight`): a server older than 1.8.0 is told to run 1.8.0 first, and on a hosting platform the wikis that stayed stopped while it ran 1.8.0 are named. Hosted wikis' databases are read from their file header, never opened.
+* `sudo bananawiki update --release vX.Y.Z` deploys one named release instead of the newest, never an older one than runs now. A server older than 1.8.0 runs 1.8.0 this way (see [UPGRADING.md](UPGRADING.md#starting-from-a-release-before-180)).
+
+### Removed
+
+* **Badges** and the **contributor leaderboard**, with their tables. The built-in guide loses its Badges page.
+* **BM mode**, the simpler interface, for the whole wiki and for single accounts, and the hosting portal's **easy mode** for new wikis. Everyone gets the same screens; on canvases the resize knob and the connect arrow are now there for everyone.
+* The mascot plugin is now called **Easter eggs**. The sunglasses, the key-sequence eggs and the banana on "page not found" stay; the administrators' bulk actions on everyone's sunglasses are gone.
+* Settings retired in earlier releases, and the tables of 1.4 plugins that were never carried over (step 29). `PUT /api/v1/settings` answers 400 for their names, which it now reports as unknown.
+* Addresses kept from 1.4 (`/global-settings`, `/lockdown`, `/admin/tts-status` and the old appearance and favicon routes), importing a 1.4 JSON dump in **Site migration**, and `bananawiki prune-retired`.
+
+### Simpler setup
+
+* `bananawiki serve` prints the setup token when the wiki has no owner yet, so a first start needs no second command.
+* The first owner may be called `admin`.
+* **Set up this wiki** asks for the name, the language, the theme and the features. The user guide is one box, written in the wiki's language; accounts are created afterwards under **Admin → Users**.
+* The read-aloud bar shows its speed choice only once there is audio, and does not show at all on a page without audio while nothing could make it (Piper not installed, no GPU server); **Admin → Read aloud** says why.
+* `bananawiki serve` runs the read-aloud queue in the same process, so a wiki started that way with Piper installed (`pip install -e '.[tts]'`) reads pages aloud.
+* The portal's "page not found" keeps the navigation of the account signed in.
 
 ### E-PEEL
 
@@ -30,7 +50,6 @@
 * The sign-in page matches BananaChat's: full-width buttons, "or" between the password form and E-PEEL, "No account yet?" under the card.
 * **One message at a time on the sign-in pages** of the wikis, the portal and BananaChat, at the top of the card and in the same words: what just happened ("Incorrect username or password.", "You are signed out.", a sign-out after inactivity), else why the page asks ("Sign in to continue."), never both. The portal now says so after signing out too.
 * `/` focuses the page search, as it focuses the chat search in BananaChat.
-* **Page history in BM mode**: the History link no longer disappears for wikis in BM mode. Its simplification (`pages.simple_reading`, "Simpler page view"), which hid only that link and could not be switched off since every simplification applies together, is retired.
 
 ### Keep me signed in, one sign-out for the suite
 
@@ -86,18 +105,18 @@
 ### Fewer settings
 
 * The wiki's settings pages have about half the controls (328 to 153 on the rendered pages, permission forms aside). Settings few administrators changed have one value for every wiki (`settings.FIXED`), some with an operator override (`BW_TTS_LANGUAGES`, `BW_AUDIT_RETENTION_DAYS`, `BW_API_RATE_LIMIT`, `BW_API_ADMIN_RATE_LIMIT`, `BW_API_MAX_TOKENS_PER_USER`, `BW_API_WEBHOOK_MAX_FAILURES`); the ones folded into another are translated by schema 24. See UPGRADING.md for the list.
-* Read aloud reads pages in the wiki's languages; BM mode is one switch; chat cleanup is four numbers of days; Site settings have four tabs; the admin menu groups pages as People and permissions, Content, Features, Appearance and System.
+* Read aloud reads pages in the wiki's languages; chat cleanup is four numbers of days; Site settings have four tabs; the admin menu groups pages as People and permissions, Content, Features, Appearance and System.
 * Invite codes keep their role under open sign-up.
 * Hosting portal: a saved read-aloud GPU address is the GPU switch (schema 16 empties an address whose switch was off).
 * Hosting portal: a wiki's storage limit and largest file are each one choice (platform default, no limit, custom); a refused easter-egg list comes back as typed; an account whose creation date cannot be read is no longer on probation for ever, and new accounts keep a share of at least one wiki on a very small platform.
 
 ### Easter eggs
 
-* The customisable easter eggs of BananaWiki 1.4 are back, in the format the whole BananaSuite shares (`banana-eggs/v1`, `bananawiki/core/eggs.py` and `core/static/eggs/`). Administrators design up to ten key-sequence eggs under **Admin → Appearance**: the keys (recorded by pressing them), the emoji or the mascot that falls, how many, how fast, and what happens afterwards (the easter egg page, a message, or nothing), with a preview. An egg can award a badge, and badges have an **Easter eggs found** trigger again.
+* The customisable easter eggs of BananaWiki 1.4 are back, in the format the whole BananaSuite shares (`banana-eggs/v1`, `bananawiki/core/eggs.py` and `core/static/eggs/`). Administrators design up to ten key-sequence eggs under **Admin → Appearance**: the keys (recorded by pressing them), the emoji or the mascot that falls, how many, how fast, and what happens afterwards (the easter egg page, a message, or nothing), with a preview.
 * The Konami code is now the default egg, and the mascot's **Konami code** switch became **Key sequences**, the switch for every egg. Everyone can find eggs, signed in or not; keys typed in a field, held down or pressed with Ctrl/Alt/Cmd never count, and reduced motion shows one still item instead of a shower.
 * Finds of signed-in members are kept (`POST /easter-eggs/<id>/found`, 10 a minute per account) and listed on `/easter-egg`, the address 1.4 used. They are in the personal data export, and administrators can remove an account's finds under **Admin → Users**. Visitors' finds stay in their browser.
-* Upgrading from 1.4 imports its eggs (the list, or the older single-egg settings) as `legacy-1`, `legacy-2`, … and every account that had found the egg keeps a find.
-* The hosting portal has the same eggs under **Settings → Easter eggs** (no badges), with its own easter egg page that also lists what a visitor found in this browser.
+* A wiki that came from 1.4 gets its eggs back (the list, or the older single-egg settings) as `legacy-1`, `legacy-2`, … and every account that had found the egg keeps a find.
+* The hosting portal has the same eggs under **Settings → Easter eggs**, with its own easter egg page that also lists what a visitor found in this browser.
 
 ### Hosting portal: Go to
 
@@ -218,9 +237,8 @@
 
 ### Security
 
-* Fixes from a security audit; every finding, with how it was reproduced and
-  the test that guards it, is in `AUDIT.md`, and the behaviour changes are in
-  [UPGRADING.md](UPGRADING.md#upgrading-from-173-to-176).
+* Fixes from a security audit, each with a regression test under
+  `tests/security/`.
   Highlights: syntax highlighting is bounded in time whatever the language;
   request bodies are bounded before CSRF reads them and refused requests count
   against the global limit; plain administrators can no longer switch

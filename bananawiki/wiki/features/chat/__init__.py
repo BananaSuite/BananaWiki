@@ -64,7 +64,6 @@ FEATURE = Feature(
     description="feature.chat.description",
     toggle="plugin",
     default_enabled=True,
-    easy_wiki=False,
     blueprints=[bp],
     nav=[
         # Messages and Groups sit together, after the boards and canvases and before People.

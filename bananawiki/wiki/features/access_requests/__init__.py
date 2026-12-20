@@ -35,7 +35,7 @@ FEATURE = Feature(
     blueprints=[bp],
     nav=[
         NavItem("access_requests.nav", "access_requests.admin", icon="lock", area="admin", order=15,
-                visible=_admin, badge=attention.badge(service.SOURCE), bm_hide="admin.short_menu"),
+                visible=_admin, badge=attention.badge(service.SOURCE)),
     ],
     attention=[
         AttentionSource(service.SOURCE, "attention.source.access_requests.pending", "access_requests.admin",

@@ -339,7 +339,6 @@ def test_signup_cleanup_job(app, make_user, db):
         jobs.account_cleanup()
     assert fetch(db, old_denied) is None and fetch(db, new_denied) is not None
     assert fetch(db, old_pending) is not None  # unreviewed sign-ups wait until someone decides
-    db.execute("UPDATE site_settings SET approval_pending_timeout_hours = 48 WHERE id = 1")  # retired: ignored
     with app.app_context(), connection_scope():
         jobs.account_cleanup()
     assert fetch(db, old_pending) is not None

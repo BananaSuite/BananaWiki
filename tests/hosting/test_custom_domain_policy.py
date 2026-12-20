@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
-from pathlib import Path
-
 import pytest
 
 from bananawiki.hosting import domains
@@ -315,34 +312,6 @@ def test_an_administrator_looking_as_the_owner_changes_nothing(portal, runtime, 
 
 
 # Upgrading
-
-
-def test_upgrade_lets_owners_ask_for_custom_domains_and_keeps_old_requests(tmp_path):
-    from .test_hosting_migration import _legacy_database
-
-    environ = portal_environ(tmp_path)
-    path = Path(environ["HOSTING_DATABASE_PATH"])
-    _legacy_database(path)
-    conn = sqlite3.connect(path)
-    conn.execute("INSERT INTO instance_feature_requests (id, instance_id, feature, requested_by, reason, status) "
-                 "VALUES (5, 'i1', 'public_access', 'a2', 'Please open it to everyone for our users.', 'pending')")
-    conn.commit()
-    conn.close()
-    build_portal(tmp_path, environ=environ)
-    conn = sqlite3.connect(path)
-    assert conn.execute("SELECT id, feature, status FROM instance_feature_requests").fetchall() == [
-        (5, "public_access", "pending")]
-    conn.execute("INSERT INTO instance_feature_requests (instance_id, feature, requested_by, reason) "
-                 "VALUES ('i1', 'custom_domain', 'a2', 'Our own domain for this wiki, please.')")
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO instance_feature_requests (instance_id, feature, requested_by, reason) "
-                     "VALUES ('i1', 'root_shell', 'a2', 'x')")
-    assert conn.execute("SELECT custom_domains_policy FROM hosting_settings").fetchone() == ("admins",)
-    assert conn.execute("SELECT custom_domains_allowed FROM accounts WHERE id = 'a2'").fetchone() == (0,)
-    indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index' "
-                                              "AND tbl_name = 'instance_feature_requests'")}
-    assert {"ux_instance_feature_requests_pending", "ix_instance_feature_requests_instance",
-            "ix_instance_feature_requests_status"} <= indexes
 
 
 def test_a_domain_follows_its_owner_at_once(portal, runtime, make_account, make_wiki, login, query):

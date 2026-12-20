@@ -368,7 +368,7 @@ def test_import_accepts_1x_hosting_archives(setup, tmp_path):
     assert (new_root / ".secret_key").read_text() != "leaked"
 
 
-def test_import_accepts_a_json_dump_without_database(setup, tmp_path):
+def test_import_refuses_a_1_4_json_dump_without_database(setup, tmp_path):
     runtime, _agent, _spec, _root = setup
     dump = {
         "users": [{"id": "u1", "username": "boss", "password": "pbkdf2:sha256:1000$x$y", "role": "admin"}],
@@ -380,11 +380,8 @@ def test_import_accepts_a_json_dump_without_database(setup, tmp_path):
         archive.writestr("site_export.json", json.dumps(dump))
         archive.writestr("assets/uploads/b.png", b"b")
     spec = make_spec("fromjson")
-    runtime.import_archive(spec, archive_path)
-    assert [u.username for u in runtime.list_users(spec)[0]] == ["boss"]
-    root = Path(runtime._cfg().instances_dir) / "fromjson"
-    assert (root / "storage" / "uploads" / "b.png").exists()
-    assert not (root / ".bw-host" / "site_export.json").exists()
+    with pytest.raises(Exception, match="1.4"):
+        runtime.import_archive(spec, archive_path)
 
 
 def _zip(tmp_path, members, name="bad.zip") -> Path:

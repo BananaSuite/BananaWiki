@@ -578,8 +578,3 @@ its length and long values are cut (2000 characters at most). Entries older
 than a year are removed by the hourly `api_service.prune` job; superusers can
 clear older entries sooner on the admin page. Entries written by 1.4 may
 still contain request bodies.
-
-## Upgrading from 1.4
-
-What changed for API clients written for 1.4 is listed in
-[UPGRADING](../UPGRADING.md#upgrading-from-14), under *REST API*.

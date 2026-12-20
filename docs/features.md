@@ -15,143 +15,37 @@ How a feature is switched:
 * **Always on**: part of the core.
 * **Operator**: an environment variable (see [configuration](configuration.md)).
 
-[BM mode](#bm-mode), the easy mode, hides the features marked *hidden* in the
-last column and simplifies the ones marked *simpler*, until an administrator
-chooses otherwise. `BW_MANAGED_PLUGIN_DENYLIST` removes features entirely.
+`BW_MANAGED_PLUGIN_DENYLIST` removes features entirely.
 
-| Feature | Id | Switch | Default | BM mode |
-|---|---|---|---|---|
-| [Pages and categories](#pages-and-categories) | `pages` | always on | on | simpler |
-| [Page history](#page-history) | `page_history` | plugin | on | |
-| [Drafts](#drafts) | `drafts` | plugin | on | |
-| [Attachments](#attachments) | `attachments` | plugin | on | |
-| [Difficulty tags](#difficulty-tags) | `difficulty_tags` | plugin | on | |
-| [Page export](#page-export) | `page_export` | always on (settings per format) | on | |
-| [Page builder](#page-builder) | `page_builder` | plugin (stored as `page_builder_enabled`) | off | hidden |
-| [Page governance](#page-governance) | `page_governance` | plugin | off | hidden |
-| [Proposed edits](#proposed-edits) | `contributions` | setting `contribution_approval_enabled` | off | hidden |
-| [Deletion slowdown](#deletion-slowdown) | `deletion_slowdown` | plugin | off | |
-| [Temporary items](#temporary-items) | `temporary_accounts` | plugin | off | |
-| [Announcements](#announcements) | `announcements` | plugin | on | |
-| [Assessments](#assessments) | `assessments` | plugin | on | hidden |
-| [Kanban boards](#kanban-boards) | `kanban` | plugin | on | simpler |
-| [Canvases](#canvases) | `canvas` | plugin | on | simpler |
-| [Chats and groups](#chats-and-groups) | `chat` | plugin | on | hidden |
-| [Read aloud](#read-aloud) | `tts` | plugin | on | hidden |
-| [People and profiles](#people-and-profiles) | `users`, `user_profiles` | always on / plugin | on | |
-| [Badges](#badges) | `badges` | plugin | on | |
-| [Leaderboard](#leaderboard) | `leaderboard` | setting `contributor_leaderboard_enabled` | off | |
-| [Mascot](#mascot) | `mascot` | plugin | on | |
-| [Personal data export](#personal-data-export) | `user_data_export` | plugin | on | |
-| [Custom pages](#custom-pages) | `custom_pages` | plugin | off | hidden |
-| [REST API](#rest-api) | `api_service` | plugin | off | |
-| [Federation](#federation) | `federation` | operator `BW_FEDERATION_ENABLED` | off | hidden |
-| [Audit log](#audit-log) | `audit` | plugin | on | |
-| [Administration](#administration) | `admin`, `site_admin`, `bulk_manage`, `plugin_manager` | always on | on | simpler |
-| [BM mode](#bm-mode) | `bm_mode` | always on | full mode | |
-| [Needs your attention and notifications](#needs-your-attention-and-notifications) | `attention` | always on (emails off by default) | on | |
-| [Sign-in and onboarding](#sign-in-and-onboarding) | `auth` | always on | on | |
-
-## BM mode
-
-BM mode is the easy mode of a wiki, for groups that want pages and little
-else. It replaces the 1.7 "easy wiki" setting. **Admin → BM mode**
-(`/admin/bm-mode`) turns it on or off, says whether people may switch it for
-themselves and whether new accounts start in it:
-
-* **Features**: in BM mode the features marked *hidden* in the table above
-  are hidden; every other feature shows, Kanban boards and canvases included.
-  A hidden feature behaves as if it were switched off (its pages answer 404),
-  but its own plugin switch and settings are kept: switching it on under
-  **Admin → Plugins** shows it in BM mode too. Third-party plugins are left
-  as **Admin → Plugins** sets them.
-* **Simplifications**, all of them while BM mode is on (they only
-  change how controls and menu entries look, mostly by hiding them; every
-  page behind them stays at its address and nobody loses a permission):
-  * a shorter editor toolbar (bold, italic, a heading, bulleted and numbered
-    lists, links, images and files) without the edit summary;
-  * fewer page actions (no change of address or hiding);
-  * a simpler page view: no link to the page's history next to its author or
-    in its actions;
-  * no difficulty tags on pages, in their actions or in the editor (the tags
-    are kept; only while difficulty tags are on);
-  * a shorter sidebar: the page tree, Kanban boards and canvases, without the
-    other apps (people, messages, the leaderboard, reservations, plugins'
-    apps);
-  * shorter settings: profile, user name, password, language, email address
-    and **Appearance**; sessions, two-step verification, API tokens, data
-    export, account merges, deleting the account and the other sections move
-    behind an **All settings** link. Anything the person must do first (two-step
-    verification an administrator must turn on, for example) shows the whole
-    page;
-  * a short admin menu (roles, sessions, the audit log, the REST API, bulk
-    delete, export, profile fields, notification settings and the language,
-    documentation, migration and server pages leave the menu);
-  * simpler Kanban boards (no bulk selection, archive, activity, history,
-    export, filters or keyboard help) and tickets (no priority, labels,
-    colour, checklist, history or archive button);
-  * fewer canvas tools (no code blocks, bring to front or back, arrange menu,
-    snap toggle, minimap, canvas file export or keyboard help; the text
-    outline, the canvas for screen readers, stays, and the image download is
-    one **Save as image** button for a PNG). Elements
-    always snap to the grid, and G and Ctrl+G do nothing. L only unlocks, and
-    Ctrl+Shift+G still ungroups, so locked or grouped elements made elsewhere
-    can still be freed;
-  * bigger canvas tools (hiding nothing): every tool shows its name under
-    its icon, the buttons are bigger and coloured by what they do (adding in
-    blue, changing in green, undo and redo in yellow, deleting in red), a
-    round knob on the selected element's corner resizes it (in place of the
-    small corners), and the element dialog offers shapes and colours as
-    pictures with their names instead of lists. A colour from outside the
-    palette (an imported canvas, for example) shows as **Current colour** and
-    is kept;
-  * an arrow to connect canvas elements, under the selected element: dragged
-    onto another element it connects the two; clicked (or Shift+Enter) it
-    adds a note below that looks the same (a note's shape, colour and size;
-    any other element gives a plain note in its colour), already connected
-    and with its dialog open to write in; let go anywhere else, it does
-    nothing. A second note goes beside the first (under it, on a template
-    column), and the view moves to show it if needed. The locked columns of
-    a template are not elements to connect to, and locked elements have no
-    arrow;
-  * new canvases start from **A note to start with**, one note to write in,
-    instead of an empty canvas; the empty canvas and the other templates stay
-    in the list;
-  * a "Getting started" list on the admin dashboard until the wiki has a page
-    of its own, a second member (or an invite code or open sign-up) and a
-    name.
-
-Changes are recorded in the audit log (`bm_mode.changed`). Hosting platforms
-start a wiki in BM mode when its owner picks **Easy mode (BM mode)**
-(`BW_EASY_WIKI=1`); a later change by the wiki's administrators holds until
-the platform's own choice changes again.
-
-**For the whole wiki or for single accounts.** While BM mode is on for the
-wiki, everyone is in it. While it is off, each account can be in BM mode on
-its own (`users.bm_mode`): that person gets the same simplifications, and the
-features BM mode hides leave their menus and answer 404 for them (published
-custom pages stay visible, as they are the wiki's content). Those features
-keep working for the wiki: their background jobs and the REST API
-run as before, and their checks (page protection and reservations, for
-example) still apply to that person's actions.
-
-* **Appearance → BM mode**: people switch it for their own account when the
-  wiki allows it (*Everyone may switch BM mode on or off for their own
-  account*, on by default) and their account is not set otherwise.
-* **Admin → Users → an account → BM mode**: administrators switch it for that
-  account and decide whether it may switch it itself (as the wiki says, yes,
-  or no), within the usual limits (a plain administrator does not change
-  owners, superusers or other administrators). Changes are recorded in the
-  audit log (`bm_mode.account_changed`).
-* **Admin → BM mode → Accounts by role** puts the accounts the
-  administrator may manage in BM mode or takes them all out, for the roles
-  ticked there: users (ticked to begin with), editors and administrators. An
-  account with a custom role counts under its base role, and the
-  administrator's own account counts only under administrators (for a plain
-  administrator, the only one that box adds). With no role ticked nothing
-  changes. The audit log records the roles (`bm_mode.everyone_changed`).
-  *New accounts start in BM mode* (off by default) decides how accounts
-  created from then on begin.
+| Feature | Id | Switch | Default |
+|---|---|---|---|
+| [Pages and categories](#pages-and-categories) | `pages` | always on | on |
+| [Page history](#page-history) | `page_history` | plugin | on |
+| [Drafts](#drafts) | `drafts` | plugin | on |
+| [Attachments](#attachments) | `attachments` | plugin | on |
+| [Difficulty tags](#difficulty-tags) | `difficulty_tags` | plugin | on |
+| [Page export](#page-export) | `page_export` | always on (settings per format) | on |
+| [Page builder](#page-builder) | `page_builder` | plugin (stored as `page_builder_enabled`) | off |
+| [Page governance](#page-governance) | `page_governance` | plugin | off |
+| [Proposed edits](#proposed-edits) | `contributions` | setting `contribution_approval_enabled` | off |
+| [Deletion slowdown](#deletion-slowdown) | `deletion_slowdown` | plugin | off |
+| [Temporary items](#temporary-items) | `temporary_accounts` | plugin | off |
+| [Announcements](#announcements) | `announcements` | plugin | on |
+| [Assessments](#assessments) | `assessments` | plugin | on |
+| [Kanban boards](#kanban-boards) | `kanban` | plugin | on |
+| [Canvases](#canvases) | `canvas` | plugin | on |
+| [Chats and groups](#chats-and-groups) | `chat` | plugin | on |
+| [Read aloud](#read-aloud) | `tts` | plugin | on |
+| [People and profiles](#people-and-profiles) | `users`, `user_profiles` | always on / plugin | on |
+| [Easter eggs](#easter-eggs) | `easter_eggs` | plugin | on |
+| [Personal data export](#personal-data-export) | `user_data_export` | plugin | on |
+| [Custom pages](#custom-pages) | `custom_pages` | plugin | off |
+| [REST API](#rest-api) | `api_service` | plugin | off |
+| [Federation](#federation) | `federation` | operator `BW_FEDERATION_ENABLED` | off |
+| [Audit log](#audit-log) | `audit` | plugin | on |
+| [Administration](#administration) | `admin`, `site_admin`, `bulk_manage`, `plugin_manager` | always on | on |
+| [Needs your attention and notifications](#needs-your-attention-and-notifications) | `attention` | always on (emails off by default) | on |
+| [Sign-in and onboarding](#sign-in-and-onboarding) | `auth` | always on | on |
 
 ## Pages and categories
 
@@ -789,8 +683,7 @@ See [read aloud](tts.md) for installation and configuration.
   user name, password, language (on the **Account** tab), **Appearance**
   (theme, text size,
   line and letter spacing, content and sidebar width, contrast, colours,
-  background picture, dyslexia-friendly font, reduced motion, the
-  [mascot](#mascot)'s sunglasses), sessions (list, end one,
+  background picture, dyslexia-friendly font, reduced motion), sessions (list, end one,
   sign out everywhere, clear history), two-step verification
   (`/settings/two-step`: authenticator app and recovery codes), API tokens,
   personal data export, account merges, and deleting the account.
@@ -803,7 +696,7 @@ See [read aloud](tts.md) for installation and configuration.
     old mentions stop leading to the account.
   * Members can rename themselves at most 3 times a day.
 * **People** (`/users`) lists members; `/users/<username>` shows a profile
-  with contributions, badges and custom fields when the owner published it.
+  with contributions and custom fields when the owner published it.
 * **User profiles** feature (`user_profiles`): published profile pages,
   administrator-defined profile fields (**Admin → Profile fields**) and custom
   tags. While it is off, profiles are visible only to their owners and
@@ -832,40 +725,22 @@ See [read aloud](tts.md) for installation and configuration.
   entry per page. The last owner and the last active administrator cannot
   be merged away.
 
-## Badges
-
-Awards shown on profiles. Administrators create badge types
-(**Admin → Badges**) and award or revoke them by hand, or let them be earned
-automatically: first edit, number of edits, categories edited, pages created,
-days of membership, minutes spent reading. Automatic badges are checked by a
-job and when the author saves or signs in. Members are notified of new badges.
-A revoked badge is not awarded again automatically; deleting the award instead
-lets its trigger award it again.
-
-## Leaderboard
-
-`/leaderboard` ranks members by contributions over a period (score, edits,
-characters added and removed, streaks), counting only pages the viewer may
-see, with CSV export. Revision sizes are computed once in the background.
-
-## Mascot
+## Easter eggs
 
 A pixel-art banana in the top bar, in place of the logo, for every signed-in
-person; visitors who are not signed in see the logo. It bobs, blinks and hops
-when clicked (Enter and Space too), and stands still with reduced motion.
+person; visitors who are not signed in see the logo. It hops when clicked
+(Enter and Space too) and stands still otherwise, and with reduced motion.
 Eleven clicks on the same page put sunglasses on it for that account, and
-eleven more take them off. **Appearance** takes them off too;
-**Admin → Appearance** puts them on or takes them off for every account, and
-records it in the audit log. Switch the plugin off (or deny it with
+eleven more take them off. Switch the plugin off (or deny it with
 `BW_MANAGED_PLUGIN_DENYLIST`) to show the logo for everyone. While it is on,
-key sequences play the wiki's easter eggs (below), and the mascot peeks into
+key sequences play the wiki's easter eggs (below), and the banana peeks into
 the "page not found" card.
 Each easter egg (the sunglasses, the key sequences and the peek into "page not
 found") can be switched off for the whole wiki under **Admin → Appearance →
 Easter eggs** (recorded in the audit log). With the sunglasses off nobody wears
 them; each account's choice is kept for when they are on again. Switching the
-mascot plugin off removes them all.
-The hosting portal's top bar shows the same mascot to everyone; there the
+plugin off removes them all.
+The hosting portal's top bar shows the same banana to everyone; there the
 sunglasses are kept in the browser, and the platform's administrators switch
 the same three easter eggs under **Settings → Easter eggs**.
 
@@ -875,36 +750,31 @@ The BananaSuite easter eggs (format `banana-eggs/v1`, shared with the hosting
 portal, BananaChat and BananaGit: `bananawiki/core/eggs.py` and
 `bananawiki/core/static/eggs/`). Typing an egg's keys anywhere on a page, but
 not in a field, with Ctrl, Alt or Cmd held or by holding a key down, drops its
-emoji or the mascot down the page; Shift alone does not count, so `B` counts as
+emoji or the banana down the page; Shift alone does not count, so `B` counts as
 `b`. With reduced motion (the system's or the account's setting) one still
 item appears instead. Afterwards the egg opens the easter egg page, shows a
 message or does nothing; with unsaved changes on the page, the page becomes a
 message with a link. Without anything saved, the egg is the Konami code
-(↑ ↑ ↓ ↓ ← → ← → B A) with a short shower of mascots.
+(↑ ↑ ↓ ↓ ← → ← → B A) with a short shower of bananas.
 
 * **Editor.** **Admin → Appearance → Key-sequence easter eggs**: up to ten
   eggs (8 KB), each with a name, its keys (press **Record keys**, type 2 to 32
   keys, **Stop**), what falls, how many and how fast, what happens afterwards,
-  whether finds are kept, a badge and a message, and a **Preview** that plays
+  whether finds are kept and a message, and a **Preview** that plays
   it without recording it. The server checks the whole list again and names
   each problem; saving is recorded in the audit log. Administrators only, not
   while impersonating.
 * **Finds.** The page carries the enabled eggs in
-  `<script type="application/json" id="banana-eggs">` in `<head>` (never their
-  badges). A signed-in person's find is sent to `POST /easter-eggs/<id>/found`
+  `<script type="application/json" id="banana-eggs">` in `<head>`. A signed-in person's find is sent to `POST /easter-eggs/<id>/found`
   (CSRF header, 10 a minute per account; 404 for an unknown, switched off or
   unrecorded egg) and kept once per account and egg (`easter_egg_finds`); the
-  first find is recorded in the audit log, awards the egg's badge and counts
-  for the badges' **Easter eggs found** trigger. Visitors' finds stay in their
-  browser. Finds are easily forged, so they only ever earn cosmetic rewards.
+  first find is recorded in the audit log. Visitors' finds stay in their
+  browser. Finds are easily forged, so they earn nothing.
 * **Easter egg page.** `/easter-egg` (the 1.4 address) lists every egg to find:
   found ones with their date, the others as "?", and "N of M found". It needs
   an account unless the wiki is public.
 * **Data.** Finds are in the personal data export; administrators remove an
   account's finds under **Admin → Users → the account** (audit log).
-* **From 1.4.** The 1.4 eggs (the JSON list in `site_settings.easter_eggs`, or
-  the older `easter_egg_*` columns) are imported once as `legacy-1`, … and
-  `users.easter_egg_found` becomes a find of `legacy-1`.
 
 ## Personal data export
 
@@ -977,11 +847,11 @@ Everything under **Admin** (`/admin/dashboard`), for administrators:
   lost its app and recovery codes). Pending sign-ups are approved or denied
   here.
 The menu groups the pages as **People and permissions** (users, roles,
-invite codes, sessions, account merges, profile fields, badges, temporary
+invite codes, sessions, account merges, profile fields, temporary
 items), **Content** (announcements, custom pages, proposed edits, pending
 deletions, reservations, page governance, documentation, bulk delete and
 export), **Features** (plugins, chats, assessments, read aloud, REST API,
-federation), **Appearance** (appearance, languages, BM mode) and **System**
+federation), **Appearance** (appearance, languages) and **System**
 (site settings, notifications, audit log, site migration, server).
 
 * **Roles** (`/admin/roles`): the defaults of the base roles User and Editor
@@ -1006,8 +876,8 @@ federation), **Appearance** (appearance, languages, BM mode) and **System**
   (owners and superusers only). **Uploads**: rules and daily quotas.
 * **Appearance**: default theme, the main colour of the dark and the light
   theme (a theme file sets the whole palette), favicon
-  (the mascot's banana in one of eight colours, or uploaded), theme export
-  and import, and the [mascot](#mascot)'s sunglasses for every account.
+  (the banana in one of eight colours, or uploaded), theme export
+  and import, and the [easter eggs](#easter-eggs).
 * **Languages**: the interface ships in English, Italian and German, all
   three switched on; upload further languages as JSON files (or one for a
   built-in language, which overrides its strings until removed), switch them

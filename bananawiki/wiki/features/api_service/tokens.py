@@ -106,8 +106,7 @@ def _bounded(value: Any, default: int, bounds: tuple[int, int]) -> int:
 def service_settings() -> dict[str, Any]:
     """The API's settings, clamped so a bad stored value cannot break the API.
 
-    ``enabled`` is the feature's one switch (Admin → Plugins); ``api_service_enabled``,
-    a second on/off switch before version 23, is retired.
+    ``enabled`` is the feature's switch under Admin → Plugins.
     """
     from ...registry import is_enabled
 

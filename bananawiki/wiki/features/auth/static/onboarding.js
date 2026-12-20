@@ -22,16 +22,8 @@
     list.disabled = !!recommended;
   }
 
-  var docs = form.querySelector("[data-docs-options]");
-  var spawn = form.querySelector("input[name='spawn_docs']");
-  function syncDocs() {
-    if (docs && spawn) docs.disabled = !spawn.checked;
-  }
-
   form.addEventListener("change", function (event) {
     if (event.target.name === "mode") syncFeatures();
-    if (event.target === spawn) syncDocs();
   });
   syncFeatures();
-  syncDocs();
 })();

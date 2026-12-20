@@ -474,31 +474,3 @@ def test_nw3_4_embed_picker_search_costs_one_pass_over_the_canvases(app, make_us
             f"EXPLAIN QUERY PLAN {access.LAYOUT_SELECT} WHERE (l.updated_at, l.id) < (?, ?){access._LIST_ORDER} "
             "LIMIT ?", ("2026-01-01 01:00:00", 1, 50)))
         assert "idx_canvas_layouts_updated" in plan and "TEMP B-TREE" not in plan, plan
-
-
-def test_nw3_4_upgrade_notes_say_1_7_3_cannot_open_the_migrated_database(tmp_path):
-    import pytest
-
-    from bananawiki.core.sqlite import Database, DatabaseUnavailable
-    from bananawiki.wiki import migrations
-
-    # A database migrated by this release is refused by 1.7.3 (schema 15).
-    path = tmp_path / "wiki.db"
-    Database(path, application_id=migrations.APPLICATION_ID, migrations=migrations.MIGRATIONS,
-             baseline=migrations.BASELINE, bootstrap=migrations.bootstrap).initialize()
-    released = Database(path, application_id=migrations.APPLICATION_ID, migrations=migrations.MIGRATIONS[:12],
-                        baseline=migrations.BASELINE, bootstrap=migrations.bootstrap)
-    assert migrations.BASELINE + 12 == 15 < migrations.LATEST
-    with pytest.raises(DatabaseUnavailable, match="newer than this release"):
-        released.initialize()
-
-    # So the upgrade notes say so and ask for a backup first, as every earlier migration's notes do.
-    root = Path(__file__).resolve().parents[2]
-    upgrading = (root / "UPGRADING.md").read_text(encoding="utf-8")
-    section = upgrading.split("\n## Upgrading from 1.7.3 to 1.7.6\n", 1)[1].split("\n## ", 1)[0]
-    shipped = 19  # the schema of 1.7.6 (and 1.8.0, which had no migration)
-    assert f"schema 15 to {shipped}" in section
-    assert "1.7.3 cannot open the database" in section and "`sudo bananawiki backup`" in section
-    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    released = changelog.split("## 1.7.6", 1)[1].split("\n## ", 1)[0]
-    assert f"schema {shipped}" in released and "1.7.3 cannot open" in released

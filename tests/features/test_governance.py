@@ -342,8 +342,6 @@ def test_admin_pages_render_and_act(client, login, people, page):
     assert response.status_code == 302
     with client.application.test_request_context(), connection_scope():
         assert reservations.duration_hours() == 5
-    # 1.4 unlock URL still answers
-    assert client.post(f"/admin/settings/page-protection/{page['id']}/request-unlock").status_code == 302
 
 
 def test_quota_page_for_editor(client, login, people):

@@ -77,7 +77,7 @@ def test_records_an_unfinished_creation_still_needs_are_kept(portal, ctx, make_a
 
     owner = make_account()
     pending = instances._insert(owner, "unfinished", "hosting", admin_username="admin", custom_credentials=False,
-                                easy_wiki=False, use_case="")
+                                use_case="")
     db.execute("INSERT INTO hosting_events (subject_type, subject_id, action, reason, created_at) "
                "VALUES ('instance', ?, ?, '', '2000-01-01 00:00:00')", (pending["id"], instances.PROVISIONING_STARTED))
     db.execute("INSERT INTO hosting_events (subject_type, subject_id, action, reason, created_at) "

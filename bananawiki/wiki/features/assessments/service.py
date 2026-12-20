@@ -206,11 +206,7 @@ def overview() -> list[dict[str, Any]]:
 
 
 def total_points(user_id: str) -> int:
-    """A user's points: the best attempt of each assessment, summed.
-
-    Other features (badges) may call this. Retaking an assessment does not
-    add up points again.
-    """
+    """A user's points: the best attempt of each assessment, summed (retakes don't add up)."""
     return int(db.scalar(
         "SELECT COALESCE(SUM(best), 0) FROM (SELECT MAX(total_points) AS best FROM assessment_attempts "
         "WHERE user_id = ? GROUP BY assessment_id)",

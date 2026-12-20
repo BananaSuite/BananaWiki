@@ -752,7 +752,7 @@ def rewrite_mentions(old_username: str, replacement: str) -> int:
 
 # Search
 
-# The tokenizer of ``pages_fts`` (migrations/v4_takeover.py). Search words are split by SQLite itself, not a
+# The tokenizer of ``pages_fts`` (migrations/search.py). Search words are split by SQLite itself, not a
 # regular expression: unicode61 knows Unicode 6.1, so some characters Python counts as letters are separators to it.
 FTS_TOKENIZE = "unicode61 remove_diacritics 2"
 _tokenizer_lock = threading.Lock()

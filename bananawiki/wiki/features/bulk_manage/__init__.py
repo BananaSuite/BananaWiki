@@ -10,7 +10,7 @@ FEATURE = Feature(
     description="bulk_manage.feature.description",
     toggle="always",
     blueprints=[bp],
-    nav=[NavItem("bulk_manage.nav", "bulk_manage.index", icon="trash", area="admin", bm_hide="admin.short_menu", order=85,
+    nav=[NavItem("bulk_manage.nav", "bulk_manage.index", icon="trash", area="admin", order=85,
                  visible=lambda user: bool(user) and auth.is_admin(user))],
     order=90,
 )

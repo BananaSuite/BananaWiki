@@ -27,7 +27,7 @@ def _edge(edge_id: str, start: str, end: str, **fields: Any) -> dict[str, Any]:
 
 def _first_note() -> dict[str, Any]:
     # One note to write in, the size and text size a new note gets in the editor (canvas-editor.js
-    # addNode), so the notes BM mode's connect arrow adds below it look the same; on the grid.
+    # addNode), so the notes the connect arrow adds below it look the same; on the grid.
     note = _node("first", -120, -72, 240, 120, shape="rounded", color=BLUE, text_size=13,
                  content=t("canvas.preset.first.idea"))
     return {"nodes": [note], "edges": []}

@@ -1,5 +1,4 @@
-"""Appearance views. The favicon URLs of 1.4 (``/admin/settings/favicon/...`` and
-``/global-settings/...``) keep working and answer JSON to scripts."""
+"""Appearance views: colours, themes and the site icon. Icon actions answer JSON to scripts."""
 
 from __future__ import annotations
 
@@ -77,7 +76,6 @@ def reset_colors():
 
 
 @bp.get("/admin/appearance/theme/export")
-@bp.get("/global-settings/theme/export", endpoint="theme_export_legacy")
 @auth.admin_required
 def theme_export():
     body = json.dumps(appearance.theme_payload(), ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
@@ -86,7 +84,6 @@ def theme_export():
 
 
 @bp.post("/admin/appearance/theme/import")
-@bp.post("/global-settings/theme/import", endpoint="theme_import_legacy")
 @auth.admin_required
 def theme_import():
     try:
@@ -101,13 +98,9 @@ def theme_import():
 # Site icon
 
 
-def _legacy(rule: str, name: str):
-    """Register a view under its own URL and both 1.4 URLs."""
-
+def _favicon_route(rule: str, name: str):
     def decorate(view):
         bp.add_url_rule(f"/admin/appearance/favicon/{rule}", name, view, methods=["POST"])
-        bp.add_url_rule(f"/admin/settings/favicon/{rule}", f"{name}_legacy", view, methods=["POST"])
-        bp.add_url_rule(f"/global-settings/favicon/{rule}", f"{name}_legacy2", view, methods=["POST"])
         return view
 
     return decorate
@@ -170,29 +163,9 @@ def favicon_reorder():
     return _answer(message="site_admin.favicon.reordered")
 
 
-_legacy("select", "favicon_select")(favicon_select)
-_legacy("upload", "favicon_upload")(favicon_upload)
-_legacy("delete", "favicon_delete")(favicon_delete)
-_legacy("reorder", "favicon_reorder")(favicon_reorder)
+_favicon_route("select", "favicon_select")(favicon_select)
+_favicon_route("upload", "favicon_upload")(favicon_upload)
+_favicon_route("delete", "favicon_delete")(favicon_delete)
+_favicon_route("reorder", "favicon_reorder")(favicon_reorder)
 
 
-@bp.post("/admin/appearance/favicon/enabled")
-@auth.admin_required
-def favicon_enabled():
-    """The old on/off switch (until version 22): off showed the default icon, so it now selects that one."""
-    if request.form.get("favicon_enabled") != "1":
-        appearance.select("yellow")
-        record("favicon.selected", target_type="favicon", target_id="yellow")
-    return _answer()
-
-
-@bp.post("/admin/settings/restore-favicon/<string:preset>")
-@bp.post("/global-settings/restore-favicon/<string:preset>", endpoint="restore_favicon_legacy")
-@auth.admin_required
-def restore_favicon(preset: str):
-    """Select a preset icon (the 1.4 "restore" action; presets are read-only)."""
-    if preset not in FAVICON_PRESETS:
-        return _answer(AppearanceError("site_admin.favicon.error.unknown"))
-    appearance.select(preset)
-    record("favicon.selected", target_type="favicon", target_id=preset)
-    return _answer(message="site_admin.favicon.selected")

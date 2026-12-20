@@ -51,39 +51,9 @@
   </section>
 
   <section class="card">
-    <h2>{{ t('auth.onboarding.users') }}</h2>
-    <p class="hint">{{ t('auth.onboarding.users_help') }}</p>
-    {% for index in rows %}
-    <fieldset class="form-grid onboarding-account">
-      <legend>{{ t('auth.onboarding.account_n', n=loop.index) }}</legend>
-      <div class="field"><label for="nu-{{ index }}">{{ t('auth.field.username') }}</label>
-        <input id="nu-{{ index }}" name="new_username" maxlength="50" autocomplete="off"></div>
-      <div class="field"><label for="np-{{ index }}">{{ t('auth.onboarding.temporary_password') }}</label>
-        <input id="np-{{ index }}" name="new_password" type="password" maxlength="1024" autocomplete="new-password"></div>
-      <div class="field"><label for="nr-{{ index }}">{{ t('auth.onboarding.role') }}</label>
-        <select id="nr-{{ index }}" name="new_role">
-          {% for role in roles %}<option value="{{ role }}">{{ t('auth.role.' ~ role) }}</option>{% endfor %}
-        </select></div>
-      {{ forms.checkbox('new_force_password_change', t('auth.onboarding.force_password_change'), true, value=index) }}
-    </fieldset>
-    {% endfor %}
-  </section>
-
-  <section class="card">
     <h2>{{ t('auth.onboarding.docs') }}</h2>
     <p class="hint">{{ t('auth.onboarding.docs_help') }}{% if docs_tracked %} {{ t('auth.onboarding.docs_replace') }}{% endif %}</p>
-    <div class="stack">
     {{ forms.checkbox('spawn_docs', t('auth.onboarding.spawn_docs'), form.get('spawn_docs')) }}
-    <fieldset class="form-grid onboarding-docs" data-docs-options>
-      <legend class="visually-hidden">{{ t('auth.onboarding.docs') }}</legend>
-    {{ forms.select('docs_variant', t('auth.onboarding.docs_variant'),
-                    [('full', t('auth.onboarding.docs_full')), ('simplified', t('auth.onboarding.docs_simplified'))],
-                    form.get('docs_variant') or 'full') }}
-    {{ forms.select('docs_language', t('auth.onboarding.docs_language'),
-                    docs_languages.items()|list,
-                    form.get('docs_language') or (lang if lang in docs_languages else 'en')) }}
-    </fieldset>
-    </div>
   </section>
 
   <div class="btn-row">

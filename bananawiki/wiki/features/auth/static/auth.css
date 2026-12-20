@@ -59,12 +59,8 @@
 .two-step-codes { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem 1.5rem; font-size: var(--font-size-lg);
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
 
-/* Onboarding wizard: one box per first account; the guide options follow their checkbox. */
-.onboarding-account legend { font-size: var(--font-size-ui); }
-/* A section's intro hint keeps the same gap from what follows as the other blocks of the wizard. */
+/* Onboarding wizard: a section's intro hint keeps the same gap from what follows as the other blocks of the wizard. */
 [data-onboarding] .card > h2 + p.hint { margin-bottom: 1.1rem; }
-.onboarding-docs { border: 0; padding: 0; margin: 0; min-width: 0; }
-.onboarding-docs:disabled { opacity: .6; }
 fieldset[data-feature-list]:disabled { opacity: .7; }
 /* "Recommended" ignores the feature list: it is shown only for "Choose the features". */
 form[data-onboarding]:has(input[name="mode"][value="easy"]:checked) [data-feature-list] { display: none; }

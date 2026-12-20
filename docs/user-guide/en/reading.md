@@ -20,8 +20,8 @@ short introduction. You can replay the tour later from Settings (**Guided tour**
   search the text as well.
 * **Home** is the wiki's front page. **All pages** (`/navigation`) shows the
   whole tree.
-* **Apps** at the bottom of the sidebar lists the tools your wiki has switched
-  on: kanban boards, canvases, messages, groups, people, the leaderboard.
+* The **top bar** lists the tools your wiki has switched on: kanban boards,
+  canvases, messages, groups, people.
 * The **theme** button switches between light and dark.
 
 ## Search
@@ -65,4 +65,4 @@ edited.
 ## People
 
 **People** (`/users`) lists the members. A profile shows what the person
-chose to publish: name, bio, custom fields, badges and contributions.
+chose to publish: name, bio, custom fields and contributions.

@@ -142,22 +142,6 @@ def test_ow2_1_slug_index_follows_every_write_of_a_canvas(app, db, make_user):
     assert db.scalar("SELECT COUNT(*) FROM canvas__page_slugs") == 0
 
 
-def test_ow2_1_upgrade_lists_the_slugs_of_existing_canvases(tmp_path):
-    import sqlite3
-
-    from bananawiki.wiki.migrations import v18_canvas_page_slugs
-
-    conn = sqlite3.connect(tmp_path / "v16.db")
-    conn.execute("CREATE TABLE canvas__layouts (id INTEGER PRIMARY KEY, data TEXT)")
-    conn.execute("INSERT INTO canvas__layouts (id, data) VALUES (1, ?), (2, ?), (3, 'garbage')", (
-        json.dumps(_document({"id": "o", "type": "page", "page_slug": "old-home"})),
-        json.dumps(_document({"id": "t", "type": "text", "content": "old-home"})),
-    ))
-    v18_canvas_page_slugs.upgrade(conn)
-    v18_canvas_page_slugs.upgrade(conn)
-    assert conn.execute("SELECT layout_id, slug FROM canvas__page_slugs").fetchall() == [(1, "old-home")]
-
-
 # OW3-4: canvas history entry pages are rate limited and render a smaller budget than the live canvas
 
 

@@ -384,7 +384,7 @@ def _unfinished(portal, query, owner, slug, *, started=False):
 
     with portal.test_request_context("/"), connection_scope(portal.extensions["bananawiki.hosting.database"]):
         pending = instances._insert(owner, slug, "hosting", admin_username="admin", custom_credentials=False,
-                                    easy_wiki=False, use_case="")
+                                    use_case="")
         if started:
             events.record("instance", pending["id"], instances.PROVISIONING_STARTED)
     query("UPDATE instances SET created_at = '2000-01-01 00:00:00' WHERE id = ?", (pending["id"],))

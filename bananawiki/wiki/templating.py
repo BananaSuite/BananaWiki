@@ -15,7 +15,7 @@ from .. import __version__
 from ..core import web
 from ..core.assets import asset_url
 from ..core.timeutil import in_zone, parse, utcnow
-from . import attention, auth, bm, i18n, registry, settings
+from . import attention, auth, i18n, registry, settings
 from .markdown import render as render_markdown
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -178,29 +178,15 @@ def theme_css() -> Markup:
     return Markup("".join(blocks))
 
 
-# BM mode's shorter sidebar (pages.simple_sidebar): the page tree, then only these apps (boards and canvases).
-SIMPLE_SIDEBAR_APPS = frozenset({"kanban", "canvas"})
-
-
-def _short_sidebar_app(feature: Any) -> bool:
-    """Whether an app stays in BM mode's shorter sidebar: boards and canvases, and any feature hidden in BM
-    mode by default that the administrators chose to show there (Chat has no other way in)."""
-    if feature.id in SIMPLE_SIDEBAR_APPS:
-        return True
-    return not feature.easy_wiki and bm.choices().get(f"feature:{feature.id}") is True
-
-
 def nav_items(area: str) -> list[dict[str, Any]]:
     user = auth.current_user()
     items = []
     reg = registry.registry()
-    # Leaves out every other app, third-party plugins' included, without them marking anything.
-    short_apps = area == "apps" and bm.simplified("pages.simple_sidebar")
     for feature in reg.ordered():
-        if not registry.shown(feature.id) or (short_apps and not _short_sidebar_app(feature)):
+        if not registry.is_enabled(feature.id):
             continue
         for item in feature.nav:
-            if item.area != area or (item.bm_hide and bm.simplified(item.bm_hide)):
+            if item.area != area:
                 continue
             try:
                 if item.visible is not None and not item.visible(user):
@@ -391,7 +377,7 @@ def install(app: Flask) -> None:
             "site": settings.load,
             "site_name": settings.site_name,
             "public_mode": settings.public_mode_active,
-            "feature_enabled": registry.shown,
+            "feature_enabled": registry.is_enabled,
             "nav_items": nav_items,
             "attention_items": attention.items,
             "slot": registry.render_slot,
@@ -405,10 +391,6 @@ def install(app: Flask) -> None:
             "request_id": g.get("request_id", ""),
             "escape": escape,
             "accessibility_prefs": accessibility_prefs,
-            "bm_css": bm.css,
-            "bm_simplified": bm.simplified,
-            "bm_applied": bm.applied,
-            "bm_active": bm.applies,
         }
 
 

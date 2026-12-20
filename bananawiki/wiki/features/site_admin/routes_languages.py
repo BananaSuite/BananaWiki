@@ -102,7 +102,6 @@ def download_language(code: str):
 
 
 @bp.post("/admin/interface-languages/<string:code>/delete-file")
-@bp.post("/admin/interface-languages/<string:code>/delete", endpoint="delete_language_legacy")
 @auth.admin_required
 def delete_language(code: str):
     try:

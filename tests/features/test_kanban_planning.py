@@ -10,7 +10,7 @@ import pytest
 
 from bananawiki.wiki import registry
 from bananawiki.wiki.db import connection_scope
-from bananawiki.wiki.features.kanban import fields, history, schema
+from bananawiki.wiki.features.kanban import fields, history
 
 from .access_support import members_see
 from .test_kanban import as_client, board_id_from, columns, new_ticket
@@ -262,7 +262,7 @@ def test_my_tickets_access(app, admin_client, board):
     assert admin_client.get("/api/kanban/my-tickets").status_code == 404
 
 
-# Pages and schema
+# Pages
 
 
 def test_board_page_has_filter_bar_and_checklist(admin_client, board):
@@ -273,9 +273,3 @@ def test_board_page_has_filter_bar_and_checklist(admin_client, board):
         page = admin_client.get(url).get_data(as_text=True)
         for tag in re.findall(r"<script\b[^>]*>", page):
             assert "src=" in tag or 'type="application/json"' in tag, (url, tag)
-
-
-def test_schema_upgrade_is_idempotent(db):
-    schema.upgrade_v4(db.conn)
-    schema.upgrade_v4(db.conn)
-    assert db.scalar("SELECT COUNT(*) FROM pragma_table_info('kanban_columns') WHERE name = 'wip_limit'") == 1

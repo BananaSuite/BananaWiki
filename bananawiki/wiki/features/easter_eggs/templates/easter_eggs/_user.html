@@ -1,0 +1,12 @@
+{% import "macros/forms.html" as forms with context %}
+<section class="card" id="mascot-finds" aria-labelledby="mascot-finds-heading">
+  <h2 id="mascot-finds-heading">{{ t('easter_eggs.eggs.user.title') }}</h2>
+  <p>{{ tn('easter_eggs.eggs.user.count', count) }}</p>
+  {% if not impersonating %}
+  <form class="inline" method="post" action="{{ url_for('easter_eggs.revoke_finds', user_id=target.id) }}"
+        data-confirm="{{ t('easter_eggs.eggs.user.confirm', username=target.username) }}">
+    {{ forms.csrf() }}
+    <button type="submit" class="btn btn--danger-quiet">{{ t('easter_eggs.eggs.user.revoke') }}</button>
+  </form>
+  {% endif %}
+</section>

@@ -86,7 +86,6 @@ def test_qw4_1_a_full_inbox_still_gets_recovery_and_credential_notices(portal): 
         assert email.refusal(settings, "victim@example.org", "reset", None) is None
 
 
-
 def test_qw4_1_hosting_docs_describe_the_per_recipient_budgets():
     """The 'Email budgets' table in docs/hosting.md matches the caps refusal() applies."""
     from pathlib import Path
@@ -103,21 +102,6 @@ def test_qw4_1_hosting_docs_describe_the_per_recipient_budgets():
 
 def _calls(fake, name: str, since: int) -> int:
     return [call for call, _ in fake.calls[since:]].count(name)
-
-
-def test_qw4_2_easy_wiki_switches_of_a_paused_wiki_are_counted(portal, runtime, make_account, make_wiki,  # noqa: F811
-                                                                login):  # noqa: F811
-    owner = make_account()
-    wiki = make_wiki(owner, "paused")
-    client = portal.test_client()
-    login(client, owner)
-    client.post(f"/instances/{wiki['id']}/stop", environ_base={"REMOTE_ADDR": "192.0.2.200"})
-    before = len(runtime.calls)
-    for number in range(12):  # each from its own network, so the per-network limit never applies
-        client.post(f"/instances/{wiki['id']}/toggle-easy-wiki", data={"enable": "1" if number % 2 == 0 else "0"},
-                    environ_base={"REMOTE_ADDR": f"10.{number}.0.1"})
-    # The stop used one of the wiki's 6 changes a minute.
-    assert _calls(runtime, "apply_limits", before) == 5
 
 
 def test_qw4_2_administrator_password_resets_have_a_per_wiki_budget(portal, runtime, make_account, make_wiki,  # noqa: F811

@@ -495,7 +495,6 @@ def policy(inst: dict[str, Any]) -> TenantPolicy:
                      timeout=int(settings.get("global_tts_gpu_timeout", 120) or 120))
     federation = config.federation_instances
     return TenantPolicy(
-        easy_wiki=bool(inst.get("easy_wiki")),
         forbid_public_mode=forbid_public,
         forbid_page_builder=forbid_builder,
         forbid_public_builder=forbid_public or forbid_builder,
@@ -800,7 +799,7 @@ def default_expiry() -> str | None:
 
 
 def _insert(account: dict[str, Any], slug: str, domain_mode: str, *, admin_username: str, custom_credentials: bool,
-            easy_wiki: bool, use_case: str) -> dict[str, Any]:
+            use_case: str) -> dict[str, Any]:
     if name_holder(slug, domain_mode):
         raise ServiceError("hosting.instances.name_taken")
     admin_owner = bool(account["is_admin"])
@@ -817,7 +816,7 @@ def _insert(account: dict[str, Any], slug: str, domain_mode: str, *, admin_usern
                 "port": _allocate_port(), "admin_username": admin_username, "admin_password_plain": None,
                 "storage_limit_mb": 0 if admin_owner else None, "created_at": now_sql(), "expires_at": expires,
                 "domain_mode": domain_mode, "custom_credentials": 1 if custom_credentials else 0,
-                "easy_wiki": 1 if easy_wiki else 0, "declared_use_case": use_case[:2000],
+                "declared_use_case": use_case[:2000],
                 "tos_compliance_declared_at": now_sql(),
             })
     except sqlite3.IntegrityError as error:
@@ -826,7 +825,7 @@ def _insert(account: dict[str, Any], slug: str, domain_mode: str, *, admin_usern
 
 
 def create(account: dict[str, Any], slug: str, *, domain_mode: str = "hosting", admin_username: str = "",
-           admin_password: str = "", easy_wiki: bool = False, use_case: str = "") -> tuple[dict[str, Any], str, str]:
+           admin_password: str = "", use_case: str = "") -> tuple[dict[str, Any], str, str]:
     """Provision a wiki. Returns ``(instance, admin_username, admin_password)``.
 
     The initial password is returned to be shown once; it is never stored.
@@ -845,7 +844,7 @@ def create(account: dict[str, Any], slug: str, *, domain_mode: str = "hosting", 
     with db.transaction():
         _check_capacity(account)
         inst = _insert(account, slug, domain_mode, admin_username=username, custom_credentials=custom,
-                       easy_wiki=easy_wiki, use_case=use_case)
+                       use_case=use_case)
     _provision(inst, lambda target: runtime().provision(target, admin_username=username, admin_password=password,
                                                        force_password_change=not custom))
     events.record("instance", inst["id"], "instance.created", account["id"], slug)
@@ -2050,20 +2049,6 @@ def set_upload_policy(inst: dict[str, Any], size_mb: int | None, blocked: str, *
     return apply_policy(inst, actor_id=actor_id) if apply else True
 
 
-def set_easy_wiki(inst: dict[str, Any], enable: bool, *, actor_id: str, charge: dict[str, Any] | None = None) -> None:
-    """Switch Easy Wiki mode. A running wiki restarts to pick it up and a paused one gets its policy in a one-shot
-    task, both under the runtime agent's lock, so *charge* is counted as for :func:`stop`."""
-    require_ready(inst)
-    if inst["status"] in ("terminated", "suspended"):
-        raise ServiceError("hosting.instances.cannot_modify")
-    if bool(inst.get("easy_wiki")) == enable:
-        raise ServiceError("hosting.instances.mode_unchanged")
-    count_state_change(inst, charge)
-    db.update("instances", {"easy_wiki": 1 if enable else 0}, "id = ?", (inst["id"],))
-    events.record("instance", inst["id"], "instance.easy_wiki." + ("on" if enable else "off"), actor_id)
-    if not apply_policy(inst, actor_id=actor_id):
-        raise ServiceError("hosting.instances.restart_failed")
-
 
 SIGNIN_MODES = ("", "local", "both", "platform")
 
@@ -2188,7 +2173,7 @@ def duplicate(inst: dict[str, Any], owner: dict[str, Any], slug: str, domain_mod
     _live(inst)
     slug = urls.validate_slug(slug, account_is_admin=bool(owner["is_admin"]), domain_mode=domain_mode)
     copy = _insert(owner, slug, domain_mode, admin_username=inst.get("admin_username") or "admin",
-                   custom_credentials=bool(inst.get("custom_credentials")), easy_wiki=bool(inst.get("easy_wiki")),
+                   custom_credentials=bool(inst.get("custom_credentials")),
                    use_case=inst.get("declared_use_case") or "")
     two_step_off: list[str] = []
     _provision(copy, lambda target: two_step_off.extend(
@@ -2206,8 +2191,7 @@ def import_archive(owner: dict[str, Any], slug: str, domain_mode: str, archive_p
                    actor_id: str) -> dict[str, Any]:
     """The new wiki's row, with ``two_step_off`` as for :func:`duplicate`."""
     slug = urls.validate_slug(slug, account_is_admin=bool(owner["is_admin"]), domain_mode=domain_mode)
-    inst = _insert(owner, slug, domain_mode, admin_username="admin", custom_credentials=True, easy_wiki=False,
-                   use_case="")
+    inst = _insert(owner, slug, domain_mode, admin_username="admin", custom_credentials=True, use_case="")
     two_step_off: list[str] = []
     _provision(inst, lambda target: two_step_off.extend(runtime().import_archive(target, archive_path) or ()))
     events.record("instance", inst["id"], "instance.imported", actor_id)

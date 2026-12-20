@@ -15,7 +15,6 @@ FEATURE = Feature(
     name="feature.assessments.name",
     description="feature.assessments.description",
     toggle="plugin",
-    easy_wiki=False,
     blueprints=[bp],
     nav=[
         NavItem("assessments.nav.points", "assessments.points", icon="award", area="user",

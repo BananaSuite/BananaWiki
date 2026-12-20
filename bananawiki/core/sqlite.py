@@ -259,8 +259,8 @@ def apply_migrations(
     elif version < baseline:
         raise DatabaseUnavailable(
             f"This database has schema version {version}; this release upgrades version {baseline} "
-            "or newer. Start the last 1.4 release once to finish its own upgrade, then this one. "
-            "See UPGRADING.md."
+            "(BananaWiki 1.8.0) or newer. Run 1.8.0 once first: see \"Starting from a release before "
+            "1.8.0\" in UPGRADING.md."
         )
     applied = 0
     for target in range(max(version, baseline), latest):

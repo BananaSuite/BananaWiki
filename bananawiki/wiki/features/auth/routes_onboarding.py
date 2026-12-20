@@ -10,7 +10,7 @@ from ... import accounts, auth, i18n, settings
 from ...db import db
 from ...i18n import t
 from ..pages import categories
-from . import docs, onboarding, signin, tour
+from . import onboarding, signin, tour
 from .blueprint import bp
 
 
@@ -58,8 +58,6 @@ def onboarding_wizard():
     return render_template(
         "auth/onboarding.html", first_run=first_run, error=error, form=request.form,
         features=onboarding.feature_options(), languages=i18n.enabled_languages(),
-        rows=range(onboarding.INITIAL_USER_ROWS), roles=onboarding.INITIAL_USER_ROLES,
-        docs_languages={code: i18n.BUILTIN_LANGUAGES.get(code, code) for code in docs.LANGUAGES},
         docs_tracked=bool(settings.get("docs_category_id")),
     ), 400 if error else 200
 

@@ -470,7 +470,6 @@ def test_profile_contributions_respect_page_visibility(app, client, make_user, l
 
 def test_contribution_chart_is_always_on_profiles(client, make_user, login, db):
     login(client, make_user("bob"))
-    db.execute("UPDATE site_settings SET profile_contribution_chart_enabled = 0")  # retired in version 24
     assert b"users-calendar-data" in client.get("/users/bob").data
 
 
@@ -522,8 +521,8 @@ def test_pages_render_for_admins(admin_client, make_user):
                 "/settings/privacy", "/settings/merge-request",
                 f"/settings/merge-request/from/{bob['username']}", "/settings/merge/pending", "/users", "/users/bob",
                 "/admin/merge-requests", "/admin/merge-requests?status=all", "/admin/users/merge",
-                "/admin/badges", "/admin/profile-fields", f"/admin/users/{bob['id']}/profile-fields",
-                "/settings/profile-fields", "/badges/notifications"):
+                "/admin/profile-fields", f"/admin/users/{bob['id']}/profile-fields",
+                "/settings/profile-fields"):
         assert admin_client.get(url).status_code == 200, url
 
 

@@ -95,9 +95,6 @@ def test_admin_approval_moves_data_and_deletes_source(app, make_user, login, db,
     db.execute("INSERT INTO user_profiles (user_id, real_name) VALUES (?, 'Old Bob')", (old["id"],))
     db.execute("INSERT INTO user_custom_tags (user_id, label) VALUES (?, 'veteran')", (old["id"],))
     db.execute("UPDATE users SET accessibility = ? WHERE id = ?", (json.dumps({"theme_mode": "light"}), old["id"]))
-    badge = db.insert("badge_types", {"name": "B"})
-    for user in (new, old):
-        db.execute("INSERT INTO user_badges (user_id, badge_type_id) VALUES (?, ?)", (user["id"], badge))
     boss = app.test_client()
     login(boss, admin)
     assert b"oldbob" in boss.get("/admin/merge-requests").data
@@ -106,10 +103,9 @@ def test_admin_approval_moves_data_and_deletes_source(app, make_user, login, db,
     assert db.scalar("SELECT edited_by FROM page_history WHERE page_id = ?", (page["id"],)) == new["id"]
     assert db.scalar("SELECT real_name FROM user_profiles WHERE user_id = ?", (new["id"],)) == "Old Bob"
     assert db.scalar("SELECT label FROM user_custom_tags WHERE user_id = ?", (new["id"],)) == "veteran"
-    assert db.scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = ?", (new["id"],)) == 1
     assert json.loads(db.scalar("SELECT accessibility FROM users WHERE id = ?", (new["id"],)))["theme_mode"] == "light"
     assert db.scalar("SELECT content FROM pages WHERE id = ?", (page["id"],)) == "Ask @newbob"
-    # The request and log reference the deleted account and go with it (ON DELETE CASCADE in 1.4's schema).
+    # The request and log reference the deleted account and go with it (ON DELETE CASCADE).
     assert db.scalar("SELECT COUNT(*) FROM account_merge_requests") == 0
 
 

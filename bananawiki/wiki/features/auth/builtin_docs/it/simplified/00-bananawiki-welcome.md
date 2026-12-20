@@ -13,7 +13,7 @@ BananaWiki tiene le pagine del tuo gruppo in un unico posto, sul tuo server. Gli
 - pagine Markdown con anteprima e cronologia
 - categorie e navigazione laterale
 - utenti, editor, amministratori e ruoli personalizzati
-- chat, bacheche Kanban, canvas, distintivi, allegati e un'API REST, quando sono attivi
+- chat, bacheche Kanban, canvas, allegati e un'API REST, quando sono attivi
 - export PDF, import Markdown, backup e ripristino
 
 ## Chi può fare cosa

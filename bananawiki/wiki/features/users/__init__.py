@@ -13,7 +13,7 @@ from __future__ import annotations
 from flask import render_template
 
 from ... import attention, auth
-from ...registry import AttentionSource, Feature, Job, NavItem, Simplification
+from ...registry import AttentionSource, Feature, Job, NavItem
 from . import merge, merge_routes, preferences, service  # noqa: F401 - merge_routes registers views
 from .routes import bp
 
@@ -68,8 +68,5 @@ FEATURE = Feature(
         "page.scripts": _display_css,
         "auth.account_status": _account_status,
     },
-    simplifications=[
-        Simplification("users.simple_settings", "users.bm.simple_settings", "users.bm.simple_settings_hint"),
-    ],
     order=10,
 )

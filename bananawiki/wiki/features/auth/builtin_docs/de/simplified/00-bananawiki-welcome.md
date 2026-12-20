@@ -13,7 +13,7 @@ BananaWiki hält die Seiten deiner Gruppe an einem Ort auf deinem eigenen Server
 - Markdown-Seiten mit Vorschau und Verlauf
 - Kategorien und Navigation in der Seitenleiste
 - Benutzer, Redakteure, Administratoren und eigene Rollen
-- Chat, Kanban-Boards, Canvas, Abzeichen, Anhänge und eine REST-API, wenn eingeschaltet
+- Chat, Kanban-Boards, Canvas, Anhänge und eine REST-API, wenn eingeschaltet
 - PDF-Export, Markdown-Import, Backup und Wiederherstellung
 
 ## Wer was darf

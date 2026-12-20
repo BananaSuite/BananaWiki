@@ -22,8 +22,6 @@ def server_page():
 
 
 @bp.post("/admin/server/restart")
-@bp.post("/admin/settings/restart-server", endpoint="restart_legacy")
-@bp.post("/global-settings/restart-server", endpoint="restart_legacy2")
 @auth.admin_required
 def restart():
     back = redirect(url_for("site_admin.server_page"))

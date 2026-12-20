@@ -54,36 +54,7 @@
   min-height: 2.25rem; border-radius: var(--radius-sm); background: none; color: var(--bw-text); font: inherit; cursor: pointer; }
 .canvas-page-results__item:hover, .canvas-page-results__item:focus-visible { background: var(--surface-2); }
 
-/* BM mode's bigger controls (canvas.big_controls): every tool shows its name under its icon, the
- * buttons grow, and each group is tinted by what its tools do (add, change, undo); deleting is red. */
-html[data-bm~="canvas.big_controls"] .canvas-toolbar { gap: .5rem .75rem; padding: .5rem; }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar__group { gap: .35rem; align-items: stretch; }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar [data-tools] { --cv-tool: var(--border-strong); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar [data-tools="add"] { --cv-tool: var(--info); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar [data-tools="change"] { --cv-tool: var(--success); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar [data-tools="history"] { --cv-tool: var(--warning); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar [data-action="delete"] { --cv-tool: var(--danger); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .btn { flex-direction: column; gap: .2rem; min-width: 4.5rem;
-  min-height: 3.25rem; padding: .35rem .5rem; border: 2px solid color-mix(in srgb, var(--cv-tool) 55%, var(--surface));
-  border-radius: var(--radius); background: color-mix(in srgb, var(--cv-tool) 14%, var(--surface)); color: var(--bw-text);
-  font-size: var(--font-size-sm); line-height: 1.15; }
-/* Hovered or open, a tool's tint deepens; the solid primary and pressed buttons keep their own look. */
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .btn:not(:disabled, .btn--primary, .canvas-toggle[aria-pressed="true"]):hover,
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .menu[open] > summary.btn {
-  background: color-mix(in srgb, var(--cv-tool) 28%, var(--surface)); }
-/* A tool that needs a selection first keeps its name readable and shows a dashed edge until then. */
-html[data-bm~="canvas.big_controls"] .canvas-toolbar :is(.btn:disabled, .canvas-menu.is-disabled > summary) {
-  opacity: .7; border-style: dashed; background: var(--surface); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar :is(.btn--primary, .canvas-toggle[aria-pressed="true"]) {
-  background: var(--bw-primary); border-color: var(--bw-primary); color: var(--on-primary); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .btn--primary:hover {
-  background: color-mix(in srgb, var(--bw-primary) 85%, white 15%); }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .canvas-tool__icon { width: 1.4rem; height: 1.4rem; }
-html[data-bm~="canvas.big_controls"] .canvas-toolbar .canvas-tool__label { display: block; }
-/* Only the editor's stage makes room for the taller toolbar: embeds and history previews keep their height. */
-html[data-bm~="canvas.big_controls"] .canvas-app > .canvas-frame { height: calc(100vh - var(--topbar-height) - 17rem); }
-
-/* Shapes and colours as pictures to pick, in the node dialog (canvas.big_controls). The radio button
+/* Shapes and colours as pictures to pick, in the node dialog. The radio button
  * stays in the page for the keyboard and screen readers; its picture shows the choice. */
 .cv-choices__list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
 .cv-choice { position: relative; display: block; cursor: pointer; }
@@ -135,7 +106,9 @@ html[data-bm~="canvas.big_controls"] .canvas-app > .canvas-frame { height: calc(
 .cv-node__body > :last-child { margin-bottom: 0; }
 .cv-node__resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, var(--border-strong) 50%); }
-/* BM mode's handles on the selected element (canvas-core.js placeHandles): a resize knob on its corner
+/* The selected element has the bigger knob below: its small corner goes. */
+.cv-node.has-handles .cv-node__resize { display: none; }
+/* The handles on the selected element (canvas-core.js placeHandles): a resize knob on its corner
  * and the connect arrow under it. They keep their size on screen down to zoom .65 and shrink with the
  * canvas below it, so the arrow never covers the note it added below (BELOW_GAP in canvas-editor.js). */
 .cv-handles { --cv-handle-zoom: max(var(--cv-zoom, 1), .65); position: absolute; z-index: 100001; pointer-events: none; }
@@ -150,7 +123,6 @@ html[data-bm~="canvas.big_controls"] .canvas-app > .canvas-frame { height: calc(
 .cv-handle--arrow { left: 50%; top: 100%; transform: translate(-50%, calc(10px / var(--cv-handle-zoom))); cursor: crosshair; }
 .cv-node.is-drop-target { outline: 3px dashed var(--bw-primary); outline-offset: 4px; }
 /* The knob replaces the small corner of the element it is on. */
-html[data-bm~="canvas.big_controls"] .cv-node.has-handles .cv-node__resize { display: none; }
 .cv-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-markdown { font-size: inherit; }
 .cv-markdown p { margin: 0 0 .5em; }
@@ -229,7 +201,6 @@ html[data-bm~="canvas.big_controls"] .cv-node.has-handles .cv-node__resize { dis
   /* The tool groups wrap onto their own rows: no leading dividers. */
   .canvas-toolbar__group + .canvas-toolbar__group { padding-left: 0; border-left: 0; }
   .canvas-frame { height: calc(100vh - var(--topbar-height) - 14rem); min-height: 300px; }
-  html[data-bm~="canvas.big_controls"] .canvas-app > .canvas-frame { height: calc(100vh - var(--topbar-height) - 22rem); }
   .canvas-status { width: 100%; margin-left: 0; }
   .canvas-menu__panel { position: fixed; left: .75rem; right: .75rem; top: auto; bottom: .75rem;
     max-height: 70vh; overflow-y: auto; z-index: 80; }

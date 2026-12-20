@@ -36,14 +36,12 @@
     <dt>{{ t('hosting.instance.created') }}</dt><dd>{{ inst.created_at|datetime_html }}</dd>
     {% if inst.status == 'terminated' %}
     {% if inst.grace_active %}<dt>{{ t('hosting.instance.retained_until') }}</dt><dd>{{ inst.data_retained_until|datetime_html }}{% if inst.grace_period_suspended %} ({{ t('hosting.instance.retention_paused') }}){% endif %}</dd>{% endif %}
-    <dt>{{ t('hosting.instance.mode') }}</dt><dd>{{ t('hosting.instance.easy_wiki') if inst.easy_wiki else t('hosting.instance.full_wiki') }}</dd>
     {% else %}
     <dt>{{ t('hosting.instance.expires') }}</dt><dd>{% if inst.seconds_left is never_expiring %}{{ t('hosting.instance.never') }}{% else %}{{ inst.expires_at|datetime_html }}{% if inst.expired %} <span class="badge badge--warning">{{ t('hosting.status.expired') }}</span>{% else %} <span class="nowrap{% if can_renew %} text-warning{% endif %}">({{ inst.seconds_left|duration }})</span>{% endif %}{% endif %}
       {% if can_renew %}{{ ui.post(url_for('dashboard.renew', instance_id=inst.id), t('hosting.instance.renew', days=duration_days)) }}{% endif %}</dd>
     {% set over = inst.storage_limit_effective_mb and inst.storage_mb > inst.storage_limit_effective_mb %}
     <dt>{{ t('hosting.instance.storage') }}</dt><dd><span{% if over %} class="text-danger"{% endif %}>{{ inst.storage_mb|mb }} MB{% if inst.storage_limit_effective_mb %} / {{ inst.storage_limit_effective_mb|mb }} MB{% endif %}</span>{% if over %} <span class="badge badge--danger">{{ t('hosting.instance.over_limit_badge') }}</span>{% endif %}
       {% if inst.storage_limit_effective_mb %}<div class="progress{% if over %} progress--danger{% endif %}"><span style="width: {{ inst.storage_pct }}%"></span></div>{% endif %}</dd>
-    <dt>{{ t('hosting.instance.mode') }}</dt><dd>{{ t('hosting.instance.easy_wiki') if inst.easy_wiki else t('hosting.instance.full_wiki') }}</dd>
     <dt>{{ t('hosting.instance.upload_limit') }}</dt><dd>{{ upload_policy.upload_max_size_mb|mb }} MB</dd>
     {% if inst.status == 'running' and not inst.expired %}<dt>{{ t('hosting.instance.health') }}</dt><dd>{{ t('hosting.health.' ~ inst.health, inst.health) }}</dd>{% endif %}
     {% endif %}
@@ -68,7 +66,7 @@
 {% if active_page == 'admin' %}
 <section class="card" id="wiki-maintenance"><p>{{ tm('hosting.instance.controls_in_admin', link=link(url_for('admin.instance', instance_id=inst.id), t('hosting.instance.admin_tools'))) }}</p></section>
 {% else %}
-{% if (inst.status == 'running' and 'start_stop' in permissions and not inst.expired) or 'reset_password' in permissions or 'toggle_mode' in permissions %}
+{% if (inst.status == 'running' and 'start_stop' in permissions and not inst.expired) or 'reset_password' in permissions %}
 <details class="card" id="wiki-maintenance">
   <summary>{{ t('hosting.instance.maintenance') }}</summary>
   <div class="btn-row">
@@ -79,9 +77,7 @@
       {% endif %}
     {% endif %}
     {% if 'reset_password' in permissions %}{{ ui.post(url_for('dashboard.reset_password', instance_id=inst.id), t('hosting.instance.reset_password'), confirm=t('hosting.instance.reset_password_confirm')) }}{% endif %}
-    {% if 'toggle_mode' in permissions %}{{ ui.post(url_for('dashboard.toggle_easy_wiki', instance_id=inst.id), t('hosting.instance.to_full') if inst.easy_wiki else t('hosting.instance.to_easy'), hidden={'enable': '0' if inst.easy_wiki else '1'}) }}{% endif %}
   </div>
-  {% if 'toggle_mode' in permissions %}<p class="small muted">{{ t('hosting.instance.mode_hint') }}</p>{% endif %}
 </details>
 {% endif %}
 {% endif %}

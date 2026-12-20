@@ -9,7 +9,7 @@ import pytest
 
 from bananawiki.core import crypto
 from bananawiki.core.timeutil import sql_in
-from bananawiki.wiki.features.api_service import audit, tokens
+from bananawiki.wiki.features.api_service import audit
 
 from .api_support import call, enable_api, issue
 from .pages_support import in_app, set_feature
@@ -79,7 +79,6 @@ def test_legacy_iso_expiry_still_works(api_app, client, db, admin):
 
 def test_the_plugin_switch_is_the_apis_one_switch(api_app, client, db, admin):
     token = issue(api_app, admin)
-    db.execute("UPDATE site_settings SET api_service_enabled = 0")  # retired: changes nothing
     assert call(client, "GET", "/pages", token).status_code == 200
     set_feature(api_app, "api_service", False)
     assert call(client, "GET", "/pages", token).status_code == 404
@@ -156,8 +155,8 @@ def test_rate_limit_per_account(api_app, client, db, make_user, monkeypatch):
     assert 59 - elapsed <= int(limited.headers["Retry-After"]) <= 60
 
 
-def test_bad_stored_rate_limit_does_not_break_the_api(api_app, client, db, admin):
-    db.execute("UPDATE site_settings SET api_service_admin_rate_limit = -5")
+def test_bad_rate_limit_from_the_environment_does_not_break_the_api(api_app, client, db, admin, monkeypatch):
+    monkeypatch.setenv("BW_API_ADMIN_RATE_LIMIT", "-5")
     assert call(client, "GET", "/pages", issue(api_app, admin)).status_code == 200
 
 
@@ -370,17 +369,6 @@ def test_admin_reset_and_suspension_while_the_feature_is_off_still_revoke(api_ap
     _while_api_is_off(api_app, act)
     assert call(client, "GET", "/pages", reset_token).status_code == 401
     assert call(client, "GET", "/pages", suspended_token).status_code == 401
-
-
-def test_tokens_issued_by_1x_are_stamped_with_the_current_password(api_app, db, make_user):
-    from bananawiki.wiki.features.api_service import schema
-
-    member = make_user("member", api_access_enabled=1)
-    issue(api_app, member)
-    db.execute("UPDATE api_service__tokens SET credential_stamp = NULL")
-    schema.upgrade_v4(db.conn)
-    stamp = db.scalar("SELECT credential_stamp FROM api_service__tokens")
-    assert stamp == tokens.credential_stamp(db.scalar("SELECT password FROM users WHERE id = ?", (member["id"],)))
 
 
 def test_listings_are_bounded_even_with_limit_zero(api_app, client, db, admin, monkeypatch):

@@ -86,7 +86,7 @@ def save_preferences():
 
 
 def _settings_back():
-    """Back to the settings page the form was on: Notifications, or Account in BM mode's short settings."""
+    """Back to the settings page the form was on."""
     return redirect(safe_next(url_for("users.notifications"), request.form.get("next")))
 
 

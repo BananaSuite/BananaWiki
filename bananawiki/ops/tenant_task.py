@@ -261,7 +261,7 @@ def _apply_policy(db: Any, request: dict[str, Any]) -> None:
                "AND COALESCE(upload_whitelist, '') = ''")
     # The shared GPU server reaches a hosted wiki only through its environment
     # (and only when the TTS policy allows it); never keep it in the database.
-    db.execute("UPDATE site_settings SET tts_gpu_enabled = 0, tts_gpu_url = '', tts_gpu_auth_token = '' "
+    db.execute("UPDATE site_settings SET tts_gpu_url = '', tts_gpu_auth_token = '' "
                "WHERE id = 1 AND (tts_gpu_url != '' OR tts_gpu_auth_token != '')")
 
 
@@ -298,9 +298,7 @@ def seed(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
 def migrate(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
     """Validate and upgrade a database the host placed here (import, copy, restore).
 
-    An import may bring only 1.4's ``site_export.json``; the host leaves it in
-    the exchange folder and it is turned into a database first. Imported
-    databases must carry BananaWiki's application id, pass an integrity check
+    Imported databases must carry BananaWiki's application id, pass an integrity check
     and hold a finished setup, an administrator and a home page. An import or
     a copy turns off the two-step set-ups sealed with another wiki's secret
     key and returns those accounts' names (``two_step_off``).
@@ -312,10 +310,8 @@ def migrate(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
     dump = Path(cfg.instance_dir) / EXCHANGE / "site_export.json"
     two_step_off: list[str] = []
     try:
-        if not path.exists() and dump.is_file() and not dump.is_symlink():
-            if dump.stat().st_size > migration.MAX_JSON_BYTES:
-                raise TaskError("too_large", "site_export.json is too large")
-            migration._database_from_json(dump.read_bytes(), path)
+        if not path.exists() and dump.is_file():
+            raise TaskError("archive_invalid", "site_export.json comes from BananaWiki 1.4: import it with 1.8 first")
         _require_database(cfg)
         conn = sqlite3.connect(str(path), isolation_level=None)
         conn.row_factory = dict_row

@@ -37,20 +37,8 @@ Apri **Amministrazione** dal menu dell'account.
 * **Impostazioni del sito**: nome, fuso orario, modalità pubblica, iscrizione
   e approvazione, modalità manutenzione, sessione unica, disconnessione
   giornaliera, protezione dai bot, caricamenti, bozze, esportazione in PDF.
-* **Modalità BM**: la modalità semplice. Attivala per tenere la wiki semplice:
-  le funzioni pensate per wiki più grandi si nascondono (attivane una in
-  **Plugin** per tenerla) e le schermate si semplificano (una barra
-  dell'editor più corta, meno azioni sulle pagine, pagine senza cronologia né
-  etichette di difficoltà, una barra laterale con solo pagine, Kanban e
-  canvas, impostazioni più brevi, un menu di amministrazione breve, Kanban e
-  canvas più semplici). Se è disattivata per la wiki, i
-  singoli account possono comunque usarla: decidi se le persone possono
-  cambiarla da sole e se i nuovi account partono in modalità BM, metti dentro
-  o fuori in una volta gli account dei ruoli che spunti (utenti, editor,
-  amministratori), oppure cambiala per un account (e se può cambiarla da sé)
-  dalla sua pagina in **Utenti**.
 * **Aspetto** e **Lingue**: colori, favicon, lingue dell'interfaccia e gli
-  easter egg della mascotte.
+  easter egg.
 * **Plugin**: attiva e disattiva le funzioni (anche il costruttore di pagine) e
   ordina il menu App. Disattivare una funzione la nasconde ma ne conserva dati
   e impostazioni.
@@ -63,8 +51,8 @@ Apri **Amministrazione** dal menu dell'account.
   quelli di tutti), e i ruoli personalizzati per i gruppi che hanno bisogno di
   altro.
 * **Eliminazione in blocco**, **Markdown in blocco**, **Registro di
-  controllo**, **Server** e le pagine delle singole funzioni (annunci,
-  distintivi, chat, lettura ad alta voce…).
+  controllo**, **Server** e le pagine delle singole funzioni (annunci, chat,
+  lettura ad alta voce…).
 
 ## Buone abitudini
 

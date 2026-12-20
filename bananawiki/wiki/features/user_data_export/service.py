@@ -15,7 +15,7 @@ What is never exported:
   on, since when and how many recovery codes are left);
 * what administrators keep about the account without showing it: hidden
   suspension reasons and end times, impersonation records, who changed a
-  role or awarded a badge, internal tags;
+  role, internal tags;
 * what the account did to others as an administrator (those rows describe
   the other accounts or the site);
 * content the account can no longer read: page, draft and proposal text,
@@ -140,11 +140,6 @@ EXPORTED: tuple[Rows, ...] = (
                                 "FROM api_service__tokens WHERE user_id = ? ORDER BY id"),
     Rows("api_service__audit_log", "SELECT id, endpoint, method, status_code, ip_address, duration_ms, created_at "
                                    "FROM api_service__audit_log WHERE user_id = ? ORDER BY id"),
-    Rows("user_badges", "SELECT id, badge_type_id, earned_at, revoked, revoked_at FROM user_badges "
-                        "WHERE user_id = ? ORDER BY id"),
-    Rows("badge_notifications", "SELECT id, badge_type_id, notified, created_at FROM badge_notifications "
-                                "WHERE user_id = ? ORDER BY id"),
-    Rows("badge_reading_time", "SELECT seconds, updated_at FROM badge_reading_time WHERE user_id = ?"),
     Rows("easter_egg_finds", "SELECT egg_id, found_at FROM easter_egg_finds WHERE user_id = ? ORDER BY found_at, egg_id"),
     Rows("profile_group_badges", "SELECT group_id, visible, updated_at FROM profile_group_badges WHERE user_id = ?"),
     Rows("announcement_audience_users", "SELECT announcement_id FROM announcement_audience_users WHERE user_id = ?"),
@@ -236,7 +231,6 @@ NOT_EXPORTED = {
     "api_service__webhooks": "site configuration",
     "announcements": "site content",
     "assessments": "site content",
-    "badge_types": "site configuration",
     "custom_pages": "site content",
     "custom_roles": "site configuration",
     "federation_shares": "site configuration",

@@ -10,12 +10,8 @@ exact shape BananaWiki 1.4 used, so saved choices survive the upgrade:
 * ``custom_*`` colours, ``background_image`` (``backgrounds/<hex>.jpg``);
 * ``semantic_*`` highlighting levels (0-2), ``sidebar_width`` and
   ``content_max_width`` in pixels;
-* ``mascot_shades`` (0/1), changed only by the mascot feature (see
-  :data:`OWNED_KEYS`). An old ``mascot_enabled`` key is ignored and dropped at
-  the next save.
-
-Whether an account is in BM mode is not a display preference: it is
-``users.bm_mode``, which administrators may control (:mod:`bananawiki.wiki.bm`).
+* ``mascot_shades`` (0/1), changed only by the easter eggs feature (see
+  :data:`OWNED_KEYS`).
 
 The page shell reads the coarse switches (``templating.accessibility_prefs``);
 :func:`custom_css` renders everything finer as CSS custom properties.

@@ -378,7 +378,7 @@ def test_an_abandoned_creation_that_expires_leaves_the_name_alone(ctx, make_acco
     _orphan(make_account, make_wiki, query, "alpha")
     orphaned = runtime.tenants["alpha"]
     pending = instances._insert(make_account(), "alpha", "hosting", admin_username="admin", custom_credentials=False,
-                                easy_wiki=False, use_case="")
+                                use_case="")
     query("UPDATE instances SET expires_at = '2000-01-01 00:00:00' WHERE id = ?", (pending["id"],))
     assert instances.terminate_expired() == 1
     _assert_left_alone(runtime, orphaned, pending["id"])

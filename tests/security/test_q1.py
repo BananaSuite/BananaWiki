@@ -19,7 +19,6 @@ def test_qw1_1_token_creations_are_capped_per_day(app, make_user, login, db, mon
     from bananawiki.wiki.features.api_service import tokens
 
     monkeypatch.setattr(tokens, "MAX_CREATED_PER_DAY", 6)
-    db.execute("UPDATE site_settings SET api_service_max_tokens_per_user = 3 WHERE id = 1")
     enable_api(app, db)
     user = make_user("looper", role="user", api_access_enabled=1)
     client = app.test_client()

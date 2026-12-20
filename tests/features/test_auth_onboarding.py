@@ -76,22 +76,6 @@ def test_onboarding_advanced_mode_switches_features(app, client, owner, login):
         assert not any(is_enabled(feature_id) for feature_id in switchable[1:])
 
 
-def test_onboarding_creates_first_users_atomically(client, owner, login, db):
-    login(client, owner)
-    response = _wizard(client, new_username=["alice", "bad name"], new_password=[PASSWORD, PASSWORD],
-                       new_role=["editor", "user"], new_user_intro_enabled="1")
-    assert response.status_code == 400
-    assert db.scalar("SELECT COUNT(*) FROM users WHERE username = 'alice'") == 0
-    response = _wizard(client, new_username=["alice", "bobby"], new_password=[PASSWORD, PASSWORD],
-                       new_role=["editor", "superadmin"])
-    assert response.status_code == 400
-    response = _wizard(client, new_username=["alice", ""], new_password=[PASSWORD, ""],
-                       new_role=["editor", "user"], new_force_password_change=["0"], new_user_intro_enabled="1")
-    assert response.status_code == 302
-    alice = db.one("SELECT role, force_password_change, intro_required FROM users WHERE username = 'alice'")
-    assert alice == {"role": "editor", "force_password_change": 1, "intro_required": 1}
-
-
 def test_onboarding_is_admin_only_and_can_be_replayed(client, make_user, login, db):
     user = make_user("bob", onboarding_required=1)
     login(client, user)
@@ -104,7 +88,6 @@ def test_onboarding_is_admin_only_and_can_be_replayed(client, make_user, login, 
     admin = make_user("chief", role="admin")
     login(client, admin)
     assert client.get("/onboarding").status_code == 200
-    db.execute("UPDATE site_settings SET onboarding_replay_disabled = 1")  # retired in version 24
     assert client.get("/onboarding").status_code == 200
 
 
@@ -132,14 +115,14 @@ def test_first_run_onboarding_comes_after_a_forced_password_change(client, make_
     assert db.scalar("SELECT onboarding_required FROM users WHERE id = ?", (owner["id"],)) == 1
 
 
-def test_onboarding_spawns_builtin_docs(client, owner, login, db):
+def test_onboarding_spawns_the_guide_in_the_wiki_language(client, owner, login, db):
     login(client, owner)
-    response = _wizard(client, spawn_docs="1", docs_variant="simplified", docs_language="it")
+    response = _wizard(client, spawn_docs="1", language="it")
     assert response.status_code == 302
     category_id = db.scalar("SELECT docs_category_id FROM site_settings")
     assert db.scalar("SELECT name FROM categories WHERE id = ?", (category_id,)) == "BananaWiki"
     count = db.scalar("SELECT COUNT(*) FROM pages WHERE category_id = ?", (category_id,))
-    assert count == 3 == len(docs.pages("simplified", "it"))
+    assert count == len(docs.pages("full", "it")) > 3
     # The file's "# Title" line became the page title (shown as the page's <h1>), not a second heading.
     assert db.scalar("SELECT title FROM pages WHERE category_id = ? AND slug = 'bananawiki-welcome'",
                      (category_id,)) == "Benvenuto in BananaWiki"
@@ -153,12 +136,9 @@ def test_onboarding_spawns_builtin_docs(client, owner, login, db):
         assert summary in history and "Built-in documentation" not in history
 
 
-def test_onboarding_offers_and_spawns_german_docs(client, owner, login, db):
+def test_onboarding_spawns_the_german_guide(client, owner, login, db):
     login(client, owner)
-    form = client.get("/onboarding").get_data(as_text=True)
-    choices = re.search(r'name="docs_language">(.*?)</select>', form, re.DOTALL).group(1)
-    assert re.findall(r'value="([a-z]+)"', choices) == list(docs.LANGUAGES) and ">Deutsch<" in choices
-    assert _wizard(client, spawn_docs="1", docs_variant="full", docs_language="de").status_code == 302
+    assert _wizard(client, spawn_docs="1", language="de").status_code == 302
     category_id = db.scalar("SELECT docs_category_id FROM site_settings")
     german = docs.pages("full", "de")
     assert german and db.scalar("SELECT COUNT(*) FROM pages WHERE category_id = ?", (category_id,)) == len(german)
@@ -216,7 +196,6 @@ def test_intro_skip_clears_flag(client, db, make_user, login):
 
 def test_the_intro_can_always_be_replayed(client, db, make_user, login):
     login(client, make_user("bob"))
-    db.execute("UPDATE site_settings SET onboarding_replay_disabled = 1")  # retired in version 24
     assert client.get("/intro").status_code == 200
 
 
@@ -254,7 +233,6 @@ def test_admin_perspective_is_illustration_only(client, db, make_user, login):
 
 
 def test_every_role_can_be_previewed_in_the_tour(client, db, make_user, login):
-    db.execute("UPDATE site_settings SET intro_role_switching_enabled = 0")  # retired in version 24
     login(client, make_user("bob", intro_required=1))
     response = client.post("/tour/start", data={"tour_role": "admin"})
     assert "role=admin" in response.headers["Location"]

@@ -160,7 +160,6 @@ class TenantPolicy:
     container limits. Field to variable mapping:
 
     ==========================  ================================================
-    ``easy_wiki``               ``BW_EASY_WIKI`` (1/0)
     ``forbid_public_mode``      ``BW_FORBID_PUBLIC_MODE``
     ``forbid_page_builder``     ``BW_FORBID_PAGE_BUILDER``
     ``forbid_public_builder``   ``BW_FORBID_PUBLIC_BUILDER_PAGES``
@@ -191,7 +190,6 @@ class TenantPolicy:
     Piper voices are not downloaded, the operator puts them in the wiki.
     """
 
-    easy_wiki: bool = False
     forbid_public_mode: bool = True
     forbid_page_builder: bool = True
     forbid_public_builder: bool = True

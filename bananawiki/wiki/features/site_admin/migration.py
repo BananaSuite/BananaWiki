@@ -2,18 +2,16 @@
 
 Archive format
 --------------
-The unified BananaWiki archive of 1.4, which the hosting portal also reads::
+The BananaWiki archive, which the hosting portal also reads::
 
     manifest.json        {"format_version": 1, "source": "standalone", ...}
     bananawiki.db        consistent online copy of the database
     uploads/ attachments/ chat_attachments/ kanban_attachments/ custom_page_files/
     favicons/            only ``custom_*`` icons
-    translations/        uploaded interface languages (not in 1.4 archives)
+    translations/        uploaded interface languages
 
-Imports also accept the two older 1.4 shapes: everything nested under one
-``<slug>/`` folder (hosting), and ``site_export.json`` with ``assets/<kind>/``
-folders and no database file (early standalone exports; the JSON dump is
-turned into a 1.4 database and upgraded like any other).
+Imports also accept everything nested under one ``<slug>/`` folder (older
+hosting exports).
 
 Safety
 ------
@@ -51,10 +49,8 @@ import sqlite3
 import stat
 import tempfile
 import time
-import uuid
 import zipfile
 import zlib
-from base64 import b64decode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -70,9 +66,7 @@ from ....core.json import loads as safe_json_loads
 from ....core.sqlite import (
     DatabaseUnavailable,
     apply_migrations,
-    column_names,
     dict_row,
-    execute_script,
     quote_identifier,
     schema_version,
     table_exists,
@@ -80,7 +74,7 @@ from ....core.sqlite import (
 from ....core.zipcheck import readable_member
 from ... import migrations, settings, storage
 from ...i18n import catalog
-from ...migrations import v4_takeover
+from ...migrations import search
 from . import languages
 
 log = logging.getLogger("bananawiki.site_admin.migration")
@@ -92,7 +86,6 @@ JSON_DUMP = "site_export.json"
 ASSET_FOLDERS = ("uploads", "attachments", "chat_attachments", "kanban_attachments", "custom_page_files", "favicons")
 LANGUAGE_FOLDER = "translations"
 MAX_MEMBERS = 50_000
-MAX_JSON_BYTES = 256 * 1024 * 1024
 MAX_RATIO = 200
 EXPORT_PREFIX = "bw-site-export-"
 IMPORT_PREFIX = "bw-site-import-"
@@ -340,7 +333,7 @@ def _unpack(archive: zipfile.ZipFile, workdir: Path, size: int) -> Staged:
         if len(path.parts) == 1 and top == RAW_DB:
             _extract(archive, info, staged.database)
         elif len(path.parts) == 1 and top == JSON_DUMP:
-            json_member = info
+            json_member = info  # an early 1.4 export: refused below
         elif top in ASSET_FOLDERS and len(path.parts) > 1:
             if top == "favicons" and (len(path.parts) != 2 or not path.name.startswith("custom_")):
                 staged.skipped_members += 1
@@ -353,11 +346,7 @@ def _unpack(archive: zipfile.ZipFile, workdir: Path, size: int) -> Staged:
         else:
             staged.skipped_members += 1  # code, secrets, logs, plugins: never imported
     if not staged.database.exists():
-        if json_member is None:
-            raise MigrationError("site_admin.migration.error.no_database")
-        if json_member.file_size > MAX_JSON_BYTES:
-            raise MigrationError("site_admin.migration.error.too_large_unpacked")
-        _database_from_json(archive.read(json_member), staged.database)
+        raise MigrationError("site_admin.migration.error.too_old" if json_member else "site_admin.migration.error.no_database")
     return staged
 
 
@@ -377,55 +366,6 @@ def _stage_language(archive: zipfile.ZipFile, info: zipfile.ZipInfo, path: PureP
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
     staged.languages.append(target)
 
-
-def _decode(value: Any) -> Any:
-    if isinstance(value, dict) and set(value) == {"__b64__"}:
-        return b64decode(value["__b64__"])
-    return value
-
-
-def _database_from_json(raw: bytes, target: Path) -> None:
-    """Turn a 1.4 ``site_export.json`` dump into a 1.4 (version 3) database."""
-    try:
-        data = safe_json_loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
-        raise MigrationError("site_admin.migration.error.json") from None
-    if not isinstance(data, dict):
-        raise MigrationError("site_admin.migration.error.json")
-    conn = sqlite3.connect(str(target), isolation_level=None)
-    try:
-        execute_script(conn, (Path(migrations.__file__).with_name("baseline_v3.sql")).read_text(encoding="utf-8"))
-        conn.execute("PRAGMA foreign_keys=OFF")
-        conn.execute("BEGIN")
-        for table, rows in data.items():
-            if table.startswith("_") or table in VOLATILE_TABLES or not isinstance(rows, list):
-                continue
-            try:
-                quoted = quote_identifier(table)
-            except ValueError:
-                continue
-            if not table_exists(conn, table):
-                continue
-            columns = column_names(conn, table)
-            for row in rows:
-                if not isinstance(row, dict):
-                    continue
-                values = {key: _decode(value) for key, value in row.items() if key in columns}
-                if values:
-                    names = ", ".join(quote_identifier(key) for key in values)
-                    marks = ", ".join("?" for _ in values)
-                    conn.execute(f"INSERT OR REPLACE INTO {quoted} ({names}) VALUES ({marks})", tuple(values.values()))
-        conn.execute("INSERT OR IGNORE INTO site_settings (id) VALUES (1)")
-        conn.execute("INSERT OR IGNORE INTO cleanup_lease (id) VALUES (1)")
-        conn.execute("INSERT OR IGNORE INTO federation_identity (id, wiki_id) VALUES (1, ?)", (str(uuid.uuid4()),))
-        conn.execute(f"PRAGMA application_id={int(migrations.APPLICATION_ID)}")
-        conn.execute(f"PRAGMA user_version={int(migrations.BASELINE)}")
-        conn.execute("COMMIT")
-    except (sqlite3.Error, ValueError, TypeError, OverflowError):
-        # Besides SQLite: bad base64 in _decode, or numbers SQLite cannot store.
-        raise MigrationError("site_admin.migration.error.json") from None
-    finally:
-        conn.close()
 
 
 # Import: checking and preparing the database
@@ -453,7 +393,7 @@ def _prepare_database(path: Path) -> list[str]:
             apply_migrations(conn, migrations.APPLICATION_ID, migrations.MIGRATIONS, baseline=migrations.BASELINE)
             # A wiki upgraded where SQLite lacked FTS5 has no search index; the
             # triggers put back below would write into it.
-            v4_takeover.add_page_search(conn)
+            search.add_page_search(conn)
         except (DatabaseUnavailable, sqlite3.Error) as error:
             log.warning("Site import: the archive's database could not be upgraded: %s", error)
             raise MigrationError("site_admin.migration.error.upgrade") from None

@@ -54,24 +54,22 @@ Gunicorn behind an HTTPS proxy; see [deployment](deployment.md).
 1. Open `http://127.0.0.1:5001`. Until the first account exists every page
    leads to **/setup**.
 2. The setup page asks for the **setup token**. It proves you are the person
-   who installed the wiki. Print it in a second terminal (same folder, same
-   virtual environment):
-
-   ```sh
-   bananawiki setup-token
-   ```
-
-   Keep it private until setup is done; afterwards it is no longer accepted.
+   who installed the wiki. `bananawiki serve` prints it when it starts; on a
+   server, print it with `bananawiki setup-token` (same folder, same virtual
+   environment). Keep it private until setup is done; afterwards it is no
+   longer accepted.
    Paste it into the form (it is never accepted in the address bar).
 3. Create your account: user name (3–50 letters, digits, `_` or `-`; names
-   such as `admin`, `root` or `system` are reserved) and a password (8 to 1024
+   such as `root` or `system` are reserved; this first account may be called
+   `admin`) and a password (8 to 1024
    characters). This first account is an **owner** and a
    **superuser**: nobody else can change it.
 4. The **first-run wizard** follows. Choose the wiki's name, language and
    theme, the default set of features or your own selection (you can change
    every feature later under **Admin → Plugins**), whether new members see an introduction,
-   optionally the first few accounts, and whether to add the built-in
-   documentation as a category of pages.
+   and whether to add the built-in user guide (in the wiki's language) as a
+   category of pages. Create further accounts afterwards under
+   **Admin → Users**.
 
 You land on the home page. The sidebar lists the pages and categories; the
 **Apps** menu holds the tools (kanban, canvases, chats …) that are switched on;

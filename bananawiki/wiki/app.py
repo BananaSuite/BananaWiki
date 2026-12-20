@@ -315,9 +315,9 @@ def create_app(config: Config | None = None, **overrides: Any) -> Flask:
         app.wsgi_app = _MaintenanceGate(app.wsgi_app, cfg.maintenance_file)  # type: ignore[method-assign]
 
     # Storage and schema
-    from . import takeover
+    from . import upgrade
 
-    database = takeover.prepare_storage(cfg)
+    database = upgrade.prepare_storage(cfg)
     app.extensions["bananawiki.database"] = database
     # Test clients do not close responses, which would keep their places (see core.downloads).
     app.extensions["bananawiki.downloads"] = None if cfg.testing else downloads.Places(cfg.download_threads)

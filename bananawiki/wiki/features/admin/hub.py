@@ -12,11 +12,11 @@ from .blueprint import bp
 
 OVERVIEW = "admin:admin.dashboard"
 # Each group by feature; a feature whose pages belong to different groups names them one by one.
-PEOPLE = {"admin", "access_requests", "users", "user_profiles", "badges", "temporary_accounts"}
+PEOPLE = {"admin", "access_requests", "users", "user_profiles", "temporary_accounts"}
 CONTENT = {"announcements", "bulk_manage", "custom_pages", "contributions", "deletion_slowdown", "page_export",
            "page_governance"}
 FEATURES = {"plugin_manager", "chat", "assessments", "tts", "api_service", "federation"}
-APPEARANCE = {"bm_mode"}
+APPEARANCE = {"easter_eggs"}
 SYSTEM = {"attention", "audit"}
 ITEMS = {
     "site_admin:site_admin.general": "system",

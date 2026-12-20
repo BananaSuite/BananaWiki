@@ -198,58 +198,6 @@ def test_rw3_4_backslash_and_entity_links_name_their_host(app, db, make_user, lo
     assert created["details"]["link_hosts"] == "evil.example, other.example, third.example"
 
 
-def _badge_form(name: str, **extra: str) -> dict:
-    return {"name": name, "description": "", "icon": "*", "color": "#ffd700", "enabled": "1", **extra}
-
-
-def test_rw3_4_badge_administration_is_audited(app, db, make_user, login):
-    db.execute("UPDATE plugins SET enabled = 1 WHERE id IN ('badges', 'audit')")
-    admin = make_user("plainada", role="admin")
-    member = make_user("someone")
-    client = app.test_client()
-    login(client, admin)
-    start = _last_audit_id(db)
-    assert client.post("/admin/badges/create", data=_badge_form("Trusted")).status_code == 302
-    badge = db.scalar("SELECT id FROM badge_types WHERE name = 'Trusted'")
-    assert client.post(f"/admin/badges/{badge}/edit", data=_badge_form("Moderator")).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/award", data={"username": "someone"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/revoke", data={"username": "someone"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/award", data={"username": "someone"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/revoke-all", data={"permanent": "1"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/award", data={"username": "someone"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/edit", data={"action": "delete"}).status_code == 302
-    assert db.scalar("SELECT COUNT(*) FROM badge_types WHERE id = ?", (badge,)) == 0
-
-    rows = _audit_rows(db, start)
-    assert [row["action"] for row in rows] == [
-        "badge.type_created", "badge.type_updated", "badge.awarded", "badge.revoked", "badge.awarded",
-        "badge.revoked_all", "badge.awarded", "badge.type_deleted"]
-    assert {(row["actor_id"], row["target_type"], row["target_id"]) for row in rows} == \
-        {(str(admin["id"]), "badge", str(badge))}
-    created, updated, awarded, revoked, _, revoked_all, _, deleted = (row["details"] for row in rows)
-    assert created["name"] == "Trusted" and created["enabled"] == 1
-    assert updated["name"] == "Moderator" and updated["previous_name"] == "Trusted" and updated["changed"] == "name"
-    assert awarded["user"] == "someone" and awarded["user_id"] == member["id"]
-    assert revoked["permanent"] is False and revoked["user"] == "someone"
-    assert revoked_all == {"name": "Moderator", "permanent": True, "count": 1}
-    assert deleted == {"name": "Moderator", "holders": 1}
-
-
-def test_rw3_4_a_badge_action_that_changes_nothing_records_nothing(app, db, make_user, login):
-    db.execute("UPDATE plugins SET enabled = 1 WHERE id IN ('badges', 'audit')")
-    client = app.test_client()
-    login(client, make_user("plainada", role="admin"))
-    make_user("someone")
-    assert client.post("/admin/badges/create", data=_badge_form("Trusted")).status_code == 302
-    badge = db.scalar("SELECT id FROM badge_types WHERE name = 'Trusted'")
-    start = _last_audit_id(db)
-    assert client.post("/admin/badges/create", data=_badge_form("")).status_code == 400
-    assert client.post(f"/admin/badges/{badge}/edit", data=_badge_form("Trusted")).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/revoke", data={"username": "someone"}).status_code == 302
-    assert client.post(f"/admin/badges/{badge}/revoke-all").status_code == 302
-    assert client.post(f"/admin/badges/{badge}/award", data={"username": "nobody"}).status_code == 302
-    assert _audit_rows(db, start) == []
-
 
 def test_rw3_4_profile_field_definitions_are_audited(app, db, make_user, login):
     db.execute("UPDATE plugins SET enabled = 1 WHERE id IN ('user_profiles', 'audit')")

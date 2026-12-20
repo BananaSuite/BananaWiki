@@ -118,13 +118,6 @@ manage quizzes and see everyone's results.
 Banners at the top of the wiki with news from the administrators. You can
 close a banner; it comes back if it is changed.
 
-## Badges and the leaderboard
-
-Badges on your profile recognise contributions and milestones; some are
-earned automatically (first edit, number of edits, time spent reading, days
-of membership), others are awarded by administrators. You are notified when
-you get one. The **Leaderboard** ranks contributors over a period.
-
 ## Federated pages
 
 If your wiki is paired with other BananaWiki installations, **Federated

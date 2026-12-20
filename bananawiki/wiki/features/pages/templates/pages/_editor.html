@@ -16,7 +16,7 @@
           ('quote', 'pages.editor.quote'), ('strike', 'pages.editor.strike'), ('code', 'pages.editor.code'),
           ('codeblock', 'pages.editor.codeblock'), ('hr', 'pages.editor.rule'),
           ('outdent', 'pages.editor.outdent'), ('indent', 'pages.editor.indent')] %}
-        <button type="button" data-md="{{ action }}"{% if action != 'ol' %} data-bm-hide="pages.simple_editor"{% endif %}>{{ t(label) }}</button>
+        <button type="button" data-md="{{ action }}"{% if action != 'ol' %}{% endif %}>{{ t(label) }}</button>
         {% endfor %}
         <hr>
         <button type="button" data-editor-fullscreen aria-pressed="false">{{ t('pages.editor.fullscreen') }}</button>
@@ -28,7 +28,7 @@
     <button type="button" class="btn btn--ghost btn--small" data-md="image" title="{{ t('pages.editor.image_title' if can_upload else 'pages.editor.image_title_edit') }}">{{ t('pages.editor.image') }}</button>
     {#- Shown by the attachments script when the page can hold files: picks files for its list. -#}
     <button type="button" class="btn btn--ghost btn--small" data-editor-attach hidden title="{{ t('pages.editor.file_title') }}">{{ t('pages.editor.file') }}</button>
-    <details class="menu" data-bm-hide="pages.simple_editor">
+    <details class="menu">
       <summary class="btn btn--ghost btn--small menu__toggle">{{ t('pages.editor.insert') }}</summary>
       <div class="menu__panel">
         <button type="button" data-dialog-open="dlg-table" data-md-dialog="table">{{ t('pages.editor.table') }}</button>

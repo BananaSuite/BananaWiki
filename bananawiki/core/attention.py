@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 
@@ -102,22 +101,6 @@ def _checked(table: str) -> str:
     if not _TABLE.match(table):
         raise ValueError(f"Invalid table name {table!r}")
     return table
-
-
-def create_tables(conn: sqlite3.Connection, events_table: str, recipients_table: str) -> None:
-    """Create the two state tables (idempotent)."""
-    events, recipients = _checked(events_table), _checked(recipients_table)
-    conn.execute(
-        f"CREATE TABLE IF NOT EXISTS {events} ("
-        "id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL, object_id TEXT NOT NULL DEFAULT '', "
-        "created_at TEXT NOT NULL)"
-    )
-    conn.execute(f"CREATE INDEX IF NOT EXISTS ix_{events}_created ON {events}(created_at)")
-    conn.execute(
-        f"CREATE TABLE IF NOT EXISTS {recipients} ("
-        "recipient TEXT PRIMARY KEY, last_event_id INTEGER NOT NULL DEFAULT 0, counts TEXT NOT NULL DEFAULT '{}', "
-        "last_sent_at TEXT, last_daily_on TEXT, last_failed_at TEXT)"
-    )
 
 
 class Store:

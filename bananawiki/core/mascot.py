@@ -1,9 +1,8 @@
 """The mascot's pixel art, drawn as inline SVG for the wiki and the hosting portal.
 
 The banana is a 16x16 grid. Each layer is a set of pixels; the SVG merges
-horizontal runs of one colour into a single ``<rect>``. The face, the sunglasses
-and the eyes are separate groups so CSS can blink the eyes and drop the glasses
-on without redrawing anything.
+horizontal runs of one colour into a single ``<rect>``. The sunglasses are a
+separate group so CSS can drop them on without redrawing anything.
 """
 
 from __future__ import annotations

@@ -15,7 +15,7 @@ wiki. Se manca qualcosa di quanto descritto qui, chiedi a un amministratore.
    rinominare, nascondere ed eliminare, protezione e prenotazioni, proposte
    di modifica.
 4. [Lavorare insieme](collaborazione.md): chat e gruppi, bacheche kanban,
-   canvas, quiz, annunci, distintivi.
+   canvas, quiz, annunci.
 5. [Il tuo account](account.md): profilo, visualizzazione, password, sessioni,
    esportazione dei dati, token API.
 6. [Amministrare la wiki](amministrazione.md): un breve giro dell'area di

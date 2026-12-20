@@ -434,7 +434,6 @@ legend { font-weight: 650; padding: 0 .35rem; }
 :is(.field, .check, fieldset) + :is(.field, .check, fieldset) { margin-top: .9rem; }
 :is(.form, .form-grid, .stack, .grid, .cluster, .btn-row, .input-group, .admin-filters, .perm-groups) > :is(.field, .check, fieldset) + :is(.field, .check, fieldset) { margin-top: 0; }
 .field > .check + .check, fieldset > .check + .check { margin-top: .35rem; }
-/* Many checkboxes (events, languages) in columns; every row lines up. */
 /* An option that applies only with the one above it: indented under that box, with a rule showing what it belongs to. */
 .sub-option { margin-inline-start: .5rem; padding-inline-start: 1.05rem; border-inline-start: 2px solid var(--border); }
 :is(.field, .check, fieldset, .sub-option) + .sub-option { margin-top: .5rem; }
@@ -560,14 +559,6 @@ html:has(.page-header--save) { scroll-padding-top: calc(var(--topbar-height) + 5
 .grid--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
 .grid--3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .grid--top { align-items: start; }
-/* Leaderboard: six small stats in one row on desktop, two per row on phones; compact filters. */
-.leaderboard-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
-@media (max-width: 600px) { .leaderboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.leaderboard-filter > .field { flex: 0 1 14rem; }
-.leaderboard-latest { min-width: 11rem; }
-/* One line per row: a long page title is shortened (the full title is in the tooltip). */
-.leaderboard-latest__title { display: inline-block; max-width: 16rem; vertical-align: bottom;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Code samples outside rendered content (the API guide). */
 pre.code-sample { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
   padding: .6rem .75rem; margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -108,16 +108,11 @@ def test_an_owner_terminating_their_own_wiki_is_not_told_about_it(make_account, 
     assert outbox == []
 
 
-def test_admin_tools_restart_and_switch_the_mode(make_account, make_wiki, login, admin, portal, query):
+def test_admin_tools_restart(make_account, make_wiki, login, admin, portal, query):
     wiki = make_wiki(make_account())
     client = _client(portal, login, admin)
     page = client.get(f"/admin/instances/{wiki['id']}").get_data(as_text=True)
     assert "Force restart" not in page and ">Restart</button>" in page
-    assert "Switch to easy mode (BM mode)" in page and "Administration → BM mode" in page
-    response = client.post(f"/admin/instances/{wiki['id']}/toggle-easy-wiki", data={"enable": "1"})
-    assert response.status_code == 302
-    assert query("SELECT easy_wiki FROM instances WHERE id = ?", (wiki["id"],), one=True)["easy_wiki"] == 1
-    assert "Switch to full mode" in client.get(f"/admin/instances/{wiki['id']}").get_data(as_text=True)
 
 
 def test_never_expiring_reads_never_on_the_admin_page(make_account, make_wiki, login, admin, portal):
@@ -168,33 +163,9 @@ def test_collaborators_who_may_start_a_wiki_see_start_in_their_list(make_account
     assert start not in _client(portal, login, viewer).get("/dashboard").get_data(as_text=True)
 
 
-# Easy mode is the wiki's BM mode
-
-
-def test_easy_mode_is_named_after_bm_mode(make_account, make_wiki, login, portal):
-    owner = make_account()
-    client = _client(portal, login, owner)
-    create = client.get("/instances/create").get_data(as_text=True)
-    assert "Easy mode (BM mode)" in create and "Administration → BM mode" in create
-    wiki = make_wiki(owner)
-    page = client.get(f"/instances/{wiki['id']}").get_data(as_text=True)
-    assert "Starting mode" in page and "Switch to easy mode (BM mode)" in page
 
 
 # What "BM" stands for is never written, here included: only the SHA-256 of the lower-case word is.
-LONG_NAME_SHA256 = "65f25fb53caae60144b24e4072f0e7719e175e8ab8fc04f85bb60b129874f774"
-
-
-def test_the_long_name_of_bm_mode_never_appears():
-    import hashlib
-    import re
-
-    pieces = set()  # every run of 11 letters, also inside longer words
-    for path in HOSTING.parent.rglob("*"):
-        if path.is_file() and path.suffix in (".json", ".html", ".py", ".js", ".md", ".css"):
-            for word in re.findall(r"[a-z]{11,}", path.read_text(encoding="utf-8", errors="replace").lower()):
-                pieces.update(word[start:start + 11] for start in range(len(word) - 10))
-    assert LONG_NAME_SHA256 not in {hashlib.sha256(piece.encode()).hexdigest() for piece in pieces}
 
 
 # Needs your attention: one list, on the Overview

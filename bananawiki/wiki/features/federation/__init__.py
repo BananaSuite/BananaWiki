@@ -14,7 +14,6 @@ FEATURE = Feature(
     name="feature.federation.name",
     description="feature.federation.description",
     toggle="always",
-    easy_wiki=False,
     blueprints=[bp],
     nav=[
         NavItem("federation.nav.received", "federation.index", icon="globe", area="apps", order=90,

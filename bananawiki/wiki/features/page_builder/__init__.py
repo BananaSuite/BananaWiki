@@ -17,7 +17,6 @@ FEATURE = Feature(
     toggle="setting",
     setting="page_builder_enabled",
     default_enabled=False,
-    easy_wiki=False,
     blueprints=[bp],
     interceptors={"page.render": render_page},
     slots={"page.header_actions": header_action},

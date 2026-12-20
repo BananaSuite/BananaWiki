@@ -63,7 +63,7 @@ PLUGIN_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 RETIRED_IDS = frozenset({
     "banana_ai", "feedback", "meetings", "beta_testers", "git_override", "oauth_login",
     "bw_oauth_provider", "file_manager", "banana_cad", "ea_mode", "lab_camera", "easter_egg",
-    "chat_cleanup", "groups",
+    "chat_cleanup", "groups", "badges",
 })
 
 # Ids of the 1.4 built-in plugins. Whether or not a current feature carries the

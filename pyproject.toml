@@ -122,6 +122,6 @@ ignore = [
 # written in the code, "?" placeholder lists or WHERE fragments made of such
 # names; values always go through "?" parameters (ARCHITECTURE.md, Database).
 # B704 (markupsafe.Markup): all uses traced to constants, escaped values or
-# sanitised Markdown in the security audit (AUDIT.md, Static analysis).
+# sanitised Markdown.
 # Other intentional hits are marked inline with "# nosec <id> - <reason>".
 skips = ["B608", "B704"]

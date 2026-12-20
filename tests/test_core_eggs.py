@@ -35,11 +35,6 @@ def test_strict_errors(case):
         assert case["strict_errors"] == [] and cleaned == case["clean"]
 
 
-@pytest.mark.parametrize("case", VECTORS["legacy"], ids=lambda case: case["name"])
-def test_legacy(case):
-    assert eggs.from_legacy(case["value"], case["columns"]) == case["result"]
-
-
 def test_the_default_is_the_konami_code_and_cleans_to_itself():
     config = eggs.default_config()
     assert config["eggs"][0]["keys"] == eggs.KONAMI

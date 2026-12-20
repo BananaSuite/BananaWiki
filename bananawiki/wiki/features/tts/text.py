@@ -1,12 +1,11 @@
 """Page text for speech: normalisation, cache hashes, languages and speeds.
 
-The normalisation and the hash are byte-for-byte those of BananaWiki 1.4, so
-audio generated before the upgrade stays valid (``tts_generations.content_hash``
-is ``sha256(spoken_text + "\\0" + language)``).
+The cache hash is ``sha256(spoken_text + "\\0" + language)``
+(``tts_generations.content_hash``): changing the normalisation would make all
+stored audio stale.
 
 Language detection uses ``langdetect`` when it is installed and falls back to
-an English/Italian stop-word heuristic. The result is always one of the
-languages the administrator enabled (``site_settings.tts_enabled_languages``).
+an English/Italian stop-word heuristic.
 """
 
 from __future__ import annotations

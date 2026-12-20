@@ -1,16 +1,12 @@
-{#- Tabs of the settings pages. Expects `tab`. BM mode's short settings (`short_settings`) keep Account, Appearance
-    and Profile; the other tabs are left out unless they are the page being shown. "All settings" (?all=1) shows
-    every tab, and the tabs keep it. -#}
-{% set bm_short = 'data-bm-hide="users.simple_settings"'|safe if short_settings else '' %}
-{% set keep = {'all': 1} if request.args.get('all') == '1' else {} %}
-{% macro tab_link(name, endpoint, label, short=false) -%}
-<a href="{{ url_for(endpoint, **keep) }}"{% if tab == name %} aria-current="page"{% elif short %} {{ bm_short }}{% endif %}>{{ label }}</a>
+{#- Tabs of the settings pages. Expects `tab`. -#}
+{% macro tab_link(name, endpoint, label) -%}
+<a href="{{ url_for(endpoint) }}"{% if tab == name %} aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
 <nav class="tabs" aria-label="{{ t('users.settings.sections') }}">
   {{ tab_link('account', 'users.settings', t('users.tab.account')) }}
-  {{ tab_link('security', 'users.security', t('users.tab.security'), short=true) }}
-  {% if feature_enabled('attention') %}{{ tab_link('notifications', 'users.notifications', t('users.tab.notifications'), short=true) }}{% endif %}
+  {{ tab_link('security', 'users.security', t('users.tab.security')) }}
+  {% if feature_enabled('attention') %}{{ tab_link('notifications', 'users.notifications', t('users.tab.notifications')) }}{% endif %}
   {{ tab_link('display', 'users.display', t('users.tab.display')) }}
   {% if has_permission('profile.edit_own') %}{{ tab_link('profile', 'users.edit_profile', t('users.tab.profile')) }}{% endif %}
-  {{ tab_link('privacy', 'users.privacy', t('users.tab.privacy'), short=true) }}
+  {{ tab_link('privacy', 'users.privacy', t('users.tab.privacy')) }}
 </nav>

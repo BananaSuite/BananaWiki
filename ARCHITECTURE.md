@@ -34,8 +34,8 @@ bananawiki/
     markdown.py    Markdown -> sanitised HTML
     templating.py  template globals and filters
     i18n.py        request language and t()
-    migrations/    schema versions (baseline_v3.sql + numbered Python upgrades)
-    takeover.py    first start on a 1.4 installation
+    migrations/    schema versions (schema.sql for new wikis + numbered Python upgrades)
+    upgrade.py     the backup taken before a start that migrates the database
     templates/     base layout, macros, error page
     static/        wiki content CSS, core JS, bundled favicons (scripts/make_icons.py)
     translations/  core strings (en, it, de)
@@ -112,16 +112,17 @@ zone). Convert `datetime-local` form input with `templating.from_local_input`.
 
 ### Schema changes
 
-The schema is versioned (`PRAGMA user_version`). BananaWiki 1.4 databases are
-at version 3 and version 4 is the takeover migration from 1.4; every later
-version is a numbered module in `wiki/migrations/`, listed in the docstring of
-`migrations/__init__.py`. A schema change needs a new numbered migration
-registered in `migrations/__init__.py` so existing installations receive it;
-never edit a released migration. Feature schema helpers must be idempotent
-(use `CREATE TABLE IF NOT EXISTS` and `core.sqlite.add_columns`). The takeover
-still calls `upgrade_v4(conn)`; later migrations call the relevant feature
-helper. Never change `baseline_v3.sql`; it is the 1.4 schema. Existing tables
-and columns keep their names and meaning so an upgrade needs no data rewrite.
+The schema is versioned (`PRAGMA user_version`). A new wiki is created from
+`wiki/migrations/schema.sql`; an existing one runs the numbered modules in
+`wiki/migrations/` it lacks, from version 19 (BananaWiki 1.8.0) on, listed in
+the docstring of `migrations/__init__.py`. A schema change needs both: a new
+numbered migration registered in `migrations/__init__.py`, so existing wikis
+receive it, and the same change in `schema.sql` with `SCHEMA_VERSION` raised,
+so new ones start with it. `tests/test_core_migrations.py` checks that a 1.8.0
+database upgraded through every migration matches a new one. Never edit a
+released migration; write them idempotent (`CREATE TABLE IF NOT EXISTS`,
+`core.sqlite.add_columns`) and keep each one's DDL frozen inside it, since
+later code may change.
 
 ## Features
 
@@ -138,7 +139,6 @@ FEATURE = Feature(
     description="feature.kanban.description",
     toggle="plugin",                 # "always" | "plugin" | "setting" (+ setting="column")
     default_enabled=True,
-    easy_wiki=False,                 # hidden when BW_EASY_WIKI=1
     blueprints=[bp],
     nav=[NavItem("kanban.nav", "kanban.index", icon="columns", area="apps",
                  visible=lambda user: ...)],

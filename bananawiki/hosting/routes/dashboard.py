@@ -107,7 +107,7 @@ def create_instance():
             raise ServiceError("hosting.create.credentials_unticked", label=t("hosting.create.set_credentials"))
         inst, username, password = instances.create(
             current, request.form.get("subdomain") or "", domain_mode=mode, admin_username=username,
-            admin_password=password, easy_wiki=request.form.get("easy_wiki") == "1", use_case=use_case,
+            admin_password=password, use_case=use_case,
         )
     except ServiceError as error:
         flash_error(error)
@@ -262,15 +262,6 @@ def delete_retained(instance_id: str):
         return redirect(detail_url(instance_id))
     flash(t("hosting.instances.retained_data_deleted", slug=urls.original_slug(inst["subdomain"]) or ""), "success")
     return redirect(url_for("dashboard.dashboard"))
-
-
-@bp.post("/instances/<instance_id>/toggle-easy-wiki")
-@rate_limit(5)
-def toggle_easy_wiki(instance_id: str):
-    enable = request.form.get("enable") == "1"
-    return _act(instance_id, "toggle_mode",
-                lambda i: instances.set_easy_wiki(i, enable, actor_id=account()["id"], charge=account()),
-                "hosting.instances.mode_changed")
 
 
 @bp.post("/instances/<instance_id>/reset-password")

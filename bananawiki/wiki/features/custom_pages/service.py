@@ -79,8 +79,8 @@ TYPE_FIELDS: dict[str, frozenset[str]] = {
 # First path segments that belong to BananaWiki (the 1.4 list plus later routes).
 # Every first segment of a registered route is reserved too, see reserved_segments().
 RESERVED_SEGMENTS = frozenset({
-    "_cpf", "_cpd", "admin", "announcements", "api", "api-docs", "badges", "canvas", "chats", "create",
-    "federation", "global-settings", "groups", "health", "healthz", "kanban", "leaderboard", "lockdown",
+    "_cpf", "_cpd", "admin", "announcements", "api", "api-docs", "canvas", "chats", "create",
+    "federation", "groups", "health", "healthz", "kanban", "lockdown",
     "login", "logout", "maintenance", "onboarding", "page", "reservations", "robots.txt", "search",
     "session-conflict", "settings", "setup", "signup", "source", "static", "users", "wiki", "favicon.ico",
 })

@@ -11,8 +11,8 @@ slots and jobs. Whether a feature is switched on is decided in one place,
   plugins"), so existing on/off choices survive the upgrade;
 * ``toggle="setting"`` - a boolean ``site_settings`` column.
 
-The operator can additionally hide features with ``BW_EASY_WIKI`` or the
-managed-hosting deny list. Disabling a feature never deletes its data or
+The operator can additionally hide features with the managed-hosting deny
+list. Disabling a feature never deletes its data or
 rewrites its settings. Pages and commands that switch features (the plugin
 manager, the onboarding wizard) go through :func:`set_enabled`, which the
 ``feature.switch`` interceptors may refuse and which runs the
@@ -54,23 +54,6 @@ class NavItem:
     # Other endpoints (without URL arguments) whose pages, and the pages below them, also mark
     # the link as the current page, e.g. a section that spans two URL prefixes.
     active_endpoints: tuple[str, ...] = ()
-    # A BM mode simplification (see :mod:`bananawiki.wiki.bm`) that leaves the link out while it applies.
-    bm_hide: str = ""
-
-
-@dataclass(frozen=True)
-class Simplification:
-    """Something BM mode makes simpler (see :mod:`bananawiki.wiki.bm`), on by default while it applies.
-
-    Templates and scripts mark what it hides with ``data-bm-hide="<id>"``
-    (several ids separated by spaces); :func:`bananawiki.wiki.bm.css` hides
-    them. ``id`` is ``<feature>.<name>`` in lower case.
-    """
-
-    id: str
-    label: str  # translation key
-    description: str = ""  # translation key
-    default: bool = True
 
 
 @dataclass(frozen=True)
@@ -112,9 +95,6 @@ class Feature:
     toggle: Literal["always", "plugin", "setting"] = "plugin"
     setting: str | None = None  # site_settings column when toggle == "setting"
     default_enabled: bool = True
-    # Shown in BM mode unless an administrator hides it there (False: hidden until one shows it).
-    # Named after the easy wiki mode that BM mode replaced.
-    easy_wiki: bool = True
     blueprints: list[Blueprint] = field(default_factory=list)
     nav: list[NavItem] = field(default_factory=list)
     jobs: list[Job] = field(default_factory=list)
@@ -122,10 +102,6 @@ class Feature:
     slots: dict[str, Callable[..., str]] = field(default_factory=dict)
     interceptors: dict[str, Callable[..., Any]] = field(default_factory=dict)
     attention: list[AttentionSource] = field(default_factory=list)
-    simplifications: list[Simplification] = field(default_factory=list)
-    # Endpoints that serve the wiki's content to every reader (a custom page's document and files):
-    # one person's own BM mode never hides them, as the page that embeds them stays visible.
-    content_endpoints: tuple[str, ...] = ()
     init_app: Callable[[Any], None] | None = None
     version: str = __version__  # built-in features ship with the application
     order: int = 100
@@ -184,10 +160,6 @@ def is_enabled(feature_id: str) -> bool:
     if feature is None:
         return False
     cfg = current_app.config["BW"]
-    from . import bm
-
-    if not bm.feature_shown(feature):
-        return False
     if feature_id in cfg.managed_plugin_denylist:
         return False
     if feature.toggle == "always":
@@ -198,20 +170,6 @@ def is_enabled(feature_id: str) -> bool:
         return bool(settings.get(feature.setting or f"{feature_id}_enabled", feature.default_enabled))
     return _plugin_states().get(feature_id, feature.default_enabled)
 
-
-def shown(feature_id: str) -> bool:
-    """:func:`is_enabled`, and not hidden from the person looking by their own BM mode.
-
-    For what a person sees and opens: menus, feature pages and template
-    slots. Events, interceptors, permissions and jobs keep using
-    :func:`is_enabled`, so a feature hidden from one person still does its
-    work for the wiki (and still checks that person's actions).
-    """
-    if not is_enabled(feature_id):
-        return False
-    from . import bm
-
-    return not bm.hidden_for_viewer(registry().features.get(feature_id))
 
 
 class SwitchRefused(ValueError):
@@ -296,8 +254,6 @@ def require_feature(feature_id: str) -> Callable[[], Any]:
 
                 return jsonify({"error": i18n.t("error.feature_disabled")}), 404
             abort(404)
-        if not shown(feature_id) and request.endpoint not in registry().features[feature_id].content_endpoints:
-            abort(404)  # hidden from this person by their own BM mode (never for the REST API)
         return None
 
     return check
@@ -378,14 +334,13 @@ def prepare(point: str, **context: Any) -> None:
 def slot_parts(slot: str, **context: Any) -> list[tuple[str, Any]]:
     """What each enabled feature contributes to a template slot, as ``(feature id, HTML)`` pairs.
 
-    For pages that treat the contributions differently, such as the settings
-    page, which keeps some of them in BM mode's short version.
+    For pages that place the contributions themselves, such as the settings tabs.
     """
     from markupsafe import Markup
 
     parts = []
     for feature_id, render in registry()._slots.get(slot, []):
-        if not shown(feature_id):
+        if not is_enabled(feature_id):
             continue
         try:
             html = render(**context)

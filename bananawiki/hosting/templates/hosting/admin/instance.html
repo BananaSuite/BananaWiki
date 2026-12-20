@@ -50,9 +50,7 @@
   {% if inst.status == 'suspended' %}{{ ui.post(url_for('admin.unsuspend_instance', instance_id=inst.id), t('hosting.admin.unsuspend'), 'btn btn--small') }}{% endif %}
   {{ ui.post(url_for('admin.reset_instance_password', instance_id=inst.id), t('hosting.instance.reset_password'), confirm=t('hosting.instance.reset_password_confirm')) }}
   {{ ui.post(url_for('admin.rotate_oauth', instance_id=inst.id), t('hosting.admin.rotate_oauth'), confirm=t('hosting.common.are_you_sure')) }}
-  {% if inst.status != 'suspended' %}{{ ui.post(url_for('admin.toggle_easy_wiki', instance_id=inst.id), t('hosting.instance.to_full') if inst.easy_wiki else t('hosting.instance.to_easy'), hidden={'enable': '0' if inst.easy_wiki else '1'}) }}{% endif %}
 </div>
-<p class="small muted">{{ t('hosting.instance.mode') }}: {{ t('hosting.instance.easy_wiki') if inst.easy_wiki else t('hosting.instance.full_wiki') }} · {{ t('hosting.instance.mode_hint') }}</p>
 <div class="btn-row">
   <a class="btn btn--small" href="{{ url_for('admin.instance_logs', instance_id=inst.id) }}">{{ t('hosting.admin.logs') }}</a>
   {{ ui.post(url_for('admin.download_instance', instance_id=inst.id), t('hosting.instance.download')) }}

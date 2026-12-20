@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from .chat_support import JSON, chat_folder, create_group, send, set_settings, switch, upload
+from .chat_support import JSON, chat_folder, create_group, send, switch, upload
 
 
 @pytest.fixture
@@ -52,7 +52,6 @@ def test_create_validation(client, login, people, db):
 
 @pytest.mark.parametrize("target", ["/\\evil.example/path", "//evil.example/path", "https://evil.example/path"])
 def test_group_badge_redirect_refuses_external_targets(client, group, db, target):
-    set_settings(db, profile_group_badges_enabled=1)
     response = client.post("/settings/group-badges", data={"group_id": group, "visible": "1", "next": target})
     assert response.status_code == 302
     assert response.headers["Location"] == "/groups"
@@ -60,7 +59,6 @@ def test_group_badge_redirect_refuses_external_targets(client, group, db, target
 
 
 def test_group_badge_redirect_keeps_local_target(client, group, db):
-    set_settings(db, profile_group_badges_enabled=1)
     response = client.post("/settings/group-badges", data={"group_id": group, "visible": "1",
                                                           "next": "/settings#groups"})
     assert response.headers["Location"] == "/settings#groups"
@@ -294,7 +292,6 @@ def test_group_page_renders_for_roles(client, login, group, people):
 
 
 def test_profile_badges(app, client, login, group, people, db):
-    set_settings(db, profile_group_badges_enabled=1)
     other = create_group(client, "Hidden")
     assert client.post("/settings/group-badges", data={"group_id": group, "visible": "1"}).status_code == 302
     from bananawiki.wiki.features.chat import badges

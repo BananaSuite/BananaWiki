@@ -17,7 +17,7 @@ import pytest
 
 from bananawiki.hosting import email, notifications
 from bananawiki.hosting.db import connection_scope
-from bananawiki.hosting.migrations import bootstrap_for, v9_email_policy, v14_signup_approval
+from bananawiki.hosting.migrations import bootstrap_for
 
 from .hosting_support import PASSWORD
 
@@ -132,7 +132,6 @@ def test_an_account_that_has_an_address_keeps_one_when_sign_up_requires_it(porta
     _signed_in(portal, login, loose).post("/account", data={"username": "renamed", "email": "",
                                                             "current_password": PASSWORD})
     assert query("SELECT username FROM accounts WHERE id = ?", (loose["id"],), one=True)["username"] == "renamed"
-
 
 
 # Administrators removing an address
@@ -398,19 +397,6 @@ def test_the_old_approval_mode_still_means_open_with_approval(portal, query, log
         "signup_mode": "open", "hosting_activation_required": 1}
 
 
-@pytest.mark.parametrize(("stored", "expected"), [
-    (("approval", 0), ("open", 1)), (("approval", 1), ("open", 1)),
-    (("invite", 1), ("invite", 1)), (("open", 0), ("open", 0)), (("closed", 0), ("closed", 0)),
-])
-def test_upgrading_turns_the_approval_mode_into_open_with_approval(stored, expected):
-    conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, signup_mode TEXT, "
-                 "hosting_activation_required INTEGER)")
-    conn.execute("INSERT INTO hosting_settings VALUES (1, ?, ?)", stored)
-    v14_signup_approval.upgrade(conn)
-    assert conn.execute("SELECT signup_mode, hosting_activation_required FROM hosting_settings").fetchone() == expected
-
-
 @pytest.mark.parametrize(("env", "expected"), [("approval", ("open", 1)), ("invite", ("invite", 0)),
                                                ("bogus", ("open", 0))])
 def test_a_new_platform_reads_the_old_approval_default(env, expected):
@@ -492,21 +478,6 @@ def _old_database(**flags):
     return conn
 
 
-@pytest.mark.parametrize(("flags", "expected"), [
-    ({"new": 0, "existing": 0, "required": 0}, ("off", "off")),
-    ({"new": 1, "existing": 0, "required": 0}, ("optional", "off")),
-    ({"new": 1, "existing": 1, "required": 1}, ("required", "required")),
-    ({"new": 1, "existing": 1, "required": 0}, ("optional", "optional")),
-])
-def test_upgrading_keeps_the_email_choices_and_lets_addresses_be_shared(flags, expected):
-    conn = _old_database(**flags)
-    v9_email_policy.upgrade(conn)
-    row = conn.execute("SELECT signup_email, existing_email, email_shared, easter_konami FROM hosting_settings").fetchone()
-    assert row == (*expected, 0, 1)
-    indexes = {name: unique for _seq, name, unique, *_rest in conn.execute("PRAGMA index_list('accounts')")}
-    assert indexes == {"ix_accounts_email": 0}
-
-
 def test_operators_can_pause_email_from_the_command_line(portal, query, capsys):
     from bananawiki.hosting import admin as cli
 
@@ -527,3 +498,18 @@ def test_a_new_portal_does_not_ask_for_an_address_at_sign_up(portal, query, web)
         hosting_settings.load()["signup_email"] = "unknown"
         assert hosting_settings.signup_email() == "off"
     assert 'name="email"' not in web.get("/signup").get_data(as_text=True)
+
+
+@pytest.mark.parametrize(("stored", "expected"), [
+    (("approval", 0), ("open", 1)), (("approval", 1), ("open", 1)),
+    (("invite", 1), ("invite", 1)), (("open", 0), ("open", 0)), (("closed", 0), ("closed", 0)),
+])
+def test_upgrading_turns_the_approval_mode_into_open_with_approval(stored, expected):
+    from bananawiki.hosting.migrations import v14_signup_approval
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, signup_mode TEXT, "
+                 "hosting_activation_required INTEGER)")
+    conn.execute("INSERT INTO hosting_settings VALUES (1, ?, ?)", stored)
+    v14_signup_approval.upgrade(conn)
+    assert conn.execute("SELECT signup_mode, hosting_activation_required FROM hosting_settings").fetchone() == expected

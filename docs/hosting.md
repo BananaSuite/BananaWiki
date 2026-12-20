@@ -432,7 +432,7 @@ once after the account changes and on every maintenance pass) and does not
 start them again. Their status stays *running*: once the account may be
 served again (suspension lifted, deletion cancelled), the next maintenance
 pass starts them. Meanwhile nothing brings their containers up, not even for
-a moment: a restart is refused, a policy change (an Easy Wiki switch) and a
+a moment: a restart is refused, a policy change and a
 content reset are applied without starting the wiki, and resuming a paused
 wiki only marks it running.
 
@@ -710,9 +710,6 @@ Owners create wikis on the dashboard (`/instances/create`) up to
   for [platform sign-in](#platform-sign-in): it is the way back in for an
   owner who lost the authenticator app and the recovery codes, who has no
   shell to run `bananawiki reset-two-step` in the tenant;
-* choose **Easy mode (BM mode)**, the mode the wiki starts in; its
-  administrators then adjust it under **Administration → BM mode**, and a
-  later switch on the portal restarts the wiki in the chosen mode;
 * invite collaborators with full access or chosen permissions (collaborators
   who may start and stop the wiki also see **Start** in their wiki list), and
   transfer
@@ -1153,8 +1150,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   extend, set storage limits and upload policy, move between owners,
   duplicate, restart, bulk actions, import an archive (chunked upload),
   quarantine a wiki's plugins and restore plugin snapshots, connect its accounts
-  to hosting accounts ([Account links](#account-links)), switch Easy mode
-  (BM mode) in the **Lifecycle** card. **Name and owner → Move now** moves a
+  to hosting accounts ([Account links](#account-links)). **Name and owner → Move now** moves a
   wiki at once, without the recipient accepting; owners offer transfers from
   **Collaborators** instead. **Allow** on a feature someone requested
   approves that request. An administrator who opens a customer's wiki page
@@ -1185,10 +1181,10 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   limits, the shared GPU speech server, MFA requirements, the REST API
   switch, Google Drive backups, **other apps** (the https addresses of the
   platform's BananaChat and BananaGit for the **Go to** menu, empty by
-  default) and **easter eggs** (the mascot's sunglasses, the key-sequence eggs
+  default) and **easter eggs** (the banana's sunglasses, the key-sequence eggs
   and its peek into "page not found", each on by default, and the editor of
-  the key-sequence eggs as in the wiki, without badges: see
-  [Mascot](features.md#key-sequence-easter-eggs)). Signed-in accounts' finds
+  the key-sequence eggs as in the wiki: see
+  [Easter eggs](features.md#key-sequence-easter-eggs)). Signed-in accounts' finds
   are kept (`account_egg_finds`) and listed on `/easter-egg`; visitors' finds
   stay in their browser and the page lists them from there;
 * **main wikis**: see [Main wikis](#main-wikis);

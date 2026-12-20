@@ -175,7 +175,6 @@ def tenant_environment(spec: TenantSpec, cfg: HostingConfig, *, quarantined: boo
         "BW_SOURCE_URL": cfg.source_url,
         "BW_SESSION_COOKIE_NAME": f"bw_session_{cookie}",
         "BW_PREFERRED_URL_SCHEME": "https" if spec.url.startswith("https://") else "http",
-        "BW_EASY_WIKI": _flag(policy.easy_wiki),
         "BW_FORBID_PUBLIC_MODE": _flag(policy.forbid_public_mode),
         "BW_FORBID_PAGE_BUILDER": _flag(policy.forbid_page_builder),
         "BW_FORBID_PUBLIC_BUILDER_PAGES": _flag(policy.forbid_public_builder),

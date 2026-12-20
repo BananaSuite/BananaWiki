@@ -190,7 +190,6 @@ RULES: dict[str, Rule] = {
     "suspended_account_deletion_enabled": FLAG,
     "auto_logout_enabled": FLAG,
     "pdf_export_enabled": FLAG,
-    "contributor_leaderboard_enabled": FLAG,
     "sidebar_apps_order": Rule(_text(500)),
     "new_user_intro_enabled": FLAG,
     "public_mode": Rule(_flag, policy=_forbidden_by("forbid_public_mode", "platform_forbids")),
@@ -230,7 +229,7 @@ RULES: dict[str, Rule] = {
 # Why readable keys without a rule are refused (anything else: "not_writable").
 READ_ONLY_REASONS = {
     "setup_done": "internal", "last_server_restart_at": "internal", "last_chat_cleanup_at": "internal",
-    "list_order_version": "internal", "chat_cleanup_split_configured": "internal",
+    "list_order_version": "internal",
     "docs_category_id": "internal", "last_backup_sent_at": "internal",
     "platform_upload_blacklist": "platform",
     "tts_gpu_url": "remote_gpu",
@@ -239,7 +238,8 @@ READ_ONLY_REASONS = {
 
 
 def is_retired(key: str) -> bool:
-    return key in settings.RETIRED_COLUMNS or key in settings.FIXED or key.startswith(settings.RETIRED_COLUMN_PREFIXES)
+    """A setting that is no longer offered: its value is fixed for every wiki."""
+    return key in settings.FIXED
 
 
 def readable(current: dict[str, Any]) -> dict[str, Any]:

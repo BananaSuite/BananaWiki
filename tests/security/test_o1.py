@@ -63,7 +63,6 @@ def _wiki_login(client, user):
     assert response.status_code == 302, response.data[:500]
 
 
-
 def _audit_since(db, mark: int) -> list[tuple[str, dict]]:
     import json
 
@@ -182,25 +181,6 @@ def test_ow2_2_a_page_with_a_forged_installer_history_waits(app, client, db, mak
     assert after is not None and after["pending_deletion"] == 1
     client.post(f"/page/{builtin['slug']}/delete")  # the guide's own pages still go at once
     assert get_page(app, builtin["id"]) is None
-
-
-def test_ow2_2_migration_lists_the_installed_guide_only(tmp_path):
-    import sqlite3
-
-    from bananawiki.wiki.migrations import v17_builtin_doc_pages
-
-    conn = sqlite3.connect(tmp_path / "w.db")
-    conn.executescript(
-        "CREATE TABLE site_settings (id INTEGER PRIMARY KEY, docs_category_id INTEGER);"
-        "INSERT INTO site_settings VALUES (1, 7);"
-        "CREATE TABLE pages (id INTEGER PRIMARY KEY, category_id INTEGER);"
-        "INSERT INTO pages VALUES (1, 7), (2, 7), (3, NULL);"
-        "CREATE TABLE page_history (id INTEGER PRIMARY KEY, page_id INTEGER, edited_by TEXT, edit_message TEXT);"
-        "INSERT INTO page_history VALUES (1, 1, NULL, 'Built-in documentation'), (2, 2, 'u', 'Created'),"
-        " (3, 3, NULL, 'Built-in documentation');"
-    )
-    v17_builtin_doc_pages.upgrade(conn)
-    assert conn.execute("SELECT page_id FROM builtin_doc_pages").fetchall() == [(1,)]
 
 
 # OW3-2: the settings pages of the collaboration features, and chat retention runs

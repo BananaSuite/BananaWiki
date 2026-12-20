@@ -696,15 +696,6 @@ def force_restart(instance_id: str):
     return _instance_action(instance_id, lambda i: instances.restart(i, actor_id=_actor()), "hosting.instances.started")
 
 
-@bp.post("/admin/instances/<instance_id>/toggle-easy-wiki")
-@auth.admin_required
-@rate_limit(10)
-def toggle_easy_wiki(instance_id: str):
-    enable = request.form.get("enable") == "1"
-    return _instance_action(instance_id, lambda i: instances.set_easy_wiki(i, enable, actor_id=_actor()),
-                            "hosting.instances.mode_changed")
-
-
 @bp.post("/admin/instances/<instance_id>/main")
 @auth.admin_required
 @rate_limit(10)

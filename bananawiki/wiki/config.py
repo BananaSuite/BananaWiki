@@ -100,7 +100,6 @@ class Config:
     integrity_check_interval: int
     # Platform / managed hosting
     managed_hosting: bool
-    easy_wiki: bool
     easy_deployment: bool
     instance_expires_at: str | None
     platform_instance_id: str
@@ -344,7 +343,6 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
         download_threads=env.int("BW_DOWNLOAD_THREADS", 8, minimum=1, maximum=32),
         integrity_check_interval=env.int("BW_DB_INTEGRITY_CHECK_INTERVAL_SECONDS", 3600, minimum=0),
         managed_hosting=managed,
-        easy_wiki=env.bool("BW_EASY_WIKI", False),
         easy_deployment=env.bool("BW_EASY_DEPLOYMENT", False),
         instance_expires_at=env.str("BW_INSTANCE_EXPIRES_AT") or None,
         platform_instance_id=env.str("BW_PLATFORM_INSTANCE_ID"),

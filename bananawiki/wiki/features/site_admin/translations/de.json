@@ -160,7 +160,6 @@
   "site_admin.migration.error.failed": "Import fehlgeschlagen. Die vorherige Website wurde wiederhergestellt. Details stehen im Serverprotokoll.",
   "site_admin.migration.error.impersonating": "Kehre zu deinem Konto zurück, bevor du das ganze Wiki exportierst oder importierst.",
   "site_admin.migration.error.incomplete": "Das Wiki im Archiv ist nicht nutzbar. Es braucht eine abgeschlossene Einrichtung, einen Administrator und eine Startseite.",
-  "site_admin.migration.error.json": "Die Datendatei im Archiv konnte nicht gelesen werden.",
   "site_admin.migration.error.manifest": "Die Datei manifest.json im Archiv ist ungültig.",
   "site_admin.migration.error.newer_format": "Das Archiv stammt aus einer neueren BananaWiki-Version. Aktualisiere zuerst dieses Wiki.",
   "site_admin.migration.error.no_database": "Das Archiv enthält keine BananaWiki-Datenbank.",

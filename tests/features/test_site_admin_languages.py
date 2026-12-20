@@ -93,7 +93,7 @@ def test_toggle_default_and_delete(app, admin_client, db):
     assert db.scalar("SELECT interface_language FROM site_settings") == "fr"  # "it" is disabled
     admin_client.post("/admin/interface-languages/default",
                       data={"interface_language": "en", "interface_language_fallback": "en"})
-    admin_client.post("/admin/interface-languages/fr/delete")
+    admin_client.post("/admin/interface-languages/fr/delete-file")
     assert "fr" not in switches(db)
     assert not (Path(app.config["BW"].instance_dir) / "translations" / "fr.json").exists()
 

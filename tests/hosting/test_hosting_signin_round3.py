@@ -314,18 +314,6 @@ def test_defaults(query):
     assert row == {"admin_act_minutes": 30, "admin_act_notify": 0, "admin_app_signin": 1}
 
 
-def test_version_17_turns_app_sign_in_on_once():
-    import sqlite3
-
-    from bananawiki.hosting.migrations import v17_acting_app_signin
-
-    conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, admin_app_signin INTEGER NOT NULL DEFAULT 0)")
-    conn.execute("INSERT INTO hosting_settings (id) VALUES (1)")
-    v17_acting_app_signin.upgrade(conn)
-    assert conn.execute("SELECT admin_app_signin FROM hosting_settings").fetchone() == (1,)
-
-
 # A3: account lookup
 
 
@@ -408,7 +396,19 @@ def test_lookup_stops_when_the_account_is_no_longer_an_administrator(portal, loo
                                     headers=_bearer(lookup)).status_code == 403
 
 
-def test_version_15_adds_its_columns_to_an_older_portal():
+def test_version_17_turns_app_sign_in_on_once():
+    import sqlite3
+
+    from bananawiki.hosting.migrations import v17_acting_app_signin
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE hosting_settings (id INTEGER PRIMARY KEY, admin_app_signin INTEGER NOT NULL DEFAULT 0)")
+    conn.execute("INSERT INTO hosting_settings (id) VALUES (1)")
+    v17_acting_app_signin.upgrade(conn)
+    assert conn.execute("SELECT admin_app_signin FROM hosting_settings").fetchone() == (1,)
+
+
+def test_version_15_adds_its_columns_to_a_1_8_0_portal():
     import sqlite3
 
     from bananawiki.hosting.migrations import v15_signin_round3

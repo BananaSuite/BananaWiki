@@ -239,12 +239,6 @@ def admin():
     )
 
 
-@bp.get("/admin/tts-status")
-@auth.admin_required
-def admin_legacy():
-    return redirect(url_for("tts.admin"), 301)
-
-
 def _back():
     return redirect(url_for("tts.admin", status=request.args.get("status") or None))
 
@@ -375,8 +369,9 @@ def render_panel(page: dict[str, Any] | None = None, **_: Any) -> str:
     if full is None or not pages.can_view(full):
         return ""
     state = status_payload(full)
-    if user is None and not (state["usable"] or state["in_flight"]):
-        return ""
+    if not (state["usable"] or state["in_flight"]) and (user is None or backends.current().problem()
+                                                         or options.host_disabled()):
+        return ""  # nothing to play, and nothing here could make it (Admin → Read aloud says why)
     return render_template(
         "tts/panel.html",
         page=full,

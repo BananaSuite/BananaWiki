@@ -160,7 +160,6 @@
   "site_admin.migration.error.failed": "Importazione non riuscita. Il sito precedente è stato ripristinato. Dettagli nel log del server.",
   "site_admin.migration.error.impersonating": "Torna al tuo account prima di esportare o importare l'intera wiki.",
   "site_admin.migration.error.incomplete": "La wiki dell'archivio non è utilizzabile. Servono una configurazione completata, un amministratore e una pagina iniziale.",
-  "site_admin.migration.error.json": "Impossibile leggere il file di dati nell'archivio.",
   "site_admin.migration.error.manifest": "Il file manifest.json dell'archivio non è valido.",
   "site_admin.migration.error.newer_format": "L'archivio è stato creato da una versione più recente di BananaWiki. Aggiorna prima questa wiki.",
   "site_admin.migration.error.no_database": "L'archivio non contiene un database BananaWiki.",

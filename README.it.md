@@ -33,8 +33,7 @@ wiki.
   pagina eliminata sparisca, eliminazioni programmate, ruoli temporanei.
 * **Collaborazione**: messaggi diretti e chat di gruppo con regole di
   conservazione, bacheche kanban, canvas visuali, quiz collegati alle pagine,
-  annunci, distintivi, una classifica dei contributori e profili con campi
-  personalizzati.
+  annunci e profili con campi personalizzati.
 * **Lettura ad alta voce** delle pagine con voci neurali locali (Piper) o un
   server GPU.
 * **Integrazione**: API REST con token e ambiti, federazione tra wiki, pagine
@@ -71,9 +70,8 @@ python -m pip install -e .
 bananawiki serve
 ```
 
-Poi apri <http://127.0.0.1:5001>. Per creare il primo account, esegui
-`bananawiki setup-token` in un secondo terminale, nella stessa cartella e
-nello stesso ambiente virtuale, e inserisci il codice che stampa.
+Poi apri <http://127.0.0.1:5001> e, per creare il primo account, inserisci il
+codice di configurazione che `bananawiki serve` ha stampato all'avvio.
 
 ### Docker Compose
 

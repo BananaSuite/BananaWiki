@@ -93,7 +93,7 @@ def on_starting(server: Any) -> None:
     the workers to inherit.
     """
     from bananawiki.wiki.config import load_config
-    from bananawiki.wiki.takeover import prepare_storage
+    from bananawiki.wiki.upgrade import prepare_storage
 
     server.log.info("Preparing the database before starting the workers.")
     prepare_storage(load_config())

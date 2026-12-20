@@ -25,27 +25,7 @@ INTERNAL_COLUMNS = frozenset({
     "last_backup_sent_at", "platform_upload_blacklist",
 })
 
-# Columns of features that no longer exist, or of options merged into others. Kept in the table, never
-# written. favicon_enabled: the chosen icon is always used (version 22). The Kanban, canvas, page
-# builder and chat access settings: permissions and each item's visibility decide; api_service_enabled:
-# the API's plugin switch is its one switch (version 23).
-RETIRED_COLUMN_PREFIXES = ("telegram_sync_", "feedback_", "beta_")
-RETIRED_COLUMNS = frozenset({
-    "banana_mode", "devtools_enabled", "favicon_enabled",
-    "kanban_access", "kanban_write_access", "kanban_open_access", "kanban_public_access_enabled",
-    "canvas_access", "canvas_write_access", "canvas_open_access", "canvas_public_access_enabled",
-    "page_builder_access", "chat_dm_enabled", "chat_group_enabled", "chat_allow_dm_creation",
-    "chat_allow_group_creation", "chat_attachments_enabled", "api_service_enabled",
-    # Version 24: settings few administrators ever changed, now fixed (see FIXED) or folded into another.
-    "public_mode_show_message", "tts_enabled_languages", "tts_performance_mode",
-    "tts_gpu_enabled", "tts_gpu_timeout", "chat_max_message_length", "chat_cleanup_enabled",
-    "chat_cleanup_frequency_days", "chat_cleanup_hour", "chat_dm_auto_clear_messages",
-    "chat_dm_auto_clear_attachments", "chat_group_auto_clear_messages", "chat_group_auto_clear_attachments",
-    "chat_cleanup_split_configured", "profile_group_badges_enabled",
-})
-
-# Version 24: the value every wiki uses for a setting that is no longer offered (stored values are ignored).
-# A pair is an environment variable that overrides the default, for operators who need another value.
+# Settings with one value for every wiki. A pair is an environment variable that overrides the default.
 FIXED: dict[str, Any] = {
     "approval_pending_timeout_hours": 0,  # unreviewed sign-ups wait until someone decides
     "approval_denied_timeout_hours": 24,
@@ -120,8 +100,7 @@ def writable_columns() -> frozenset[str]:
         columns = column_names(db.conn, "site_settings")
         cache = frozenset(
             c for c in columns
-            if c not in INTERNAL_COLUMNS and c not in RETIRED_COLUMNS and c not in FIXED
-            and not c.startswith(RETIRED_COLUMN_PREFIXES)
+            if c not in INTERNAL_COLUMNS and c not in FIXED
         )
         current_app.extensions["bananawiki.settings_columns"] = cache
     return cache

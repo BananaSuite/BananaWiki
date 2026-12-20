@@ -5,7 +5,6 @@ from __future__ import annotations
 import errno
 import logging
 import os
-import sqlite3
 import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +14,6 @@ import pytest
 from bananawiki.hosting import accounts, instances, maintenance, settings
 from bananawiki.hosting.db import connection_scope, db
 from bananawiki.hosting.errors import ServiceError
-from bananawiki.hosting.migrations import v4_provisioning
 from bananawiki.hosting.runtime import RuntimeFailure
 
 
@@ -165,7 +163,6 @@ def test_a_runtime_that_names_no_accounts_still_creates_the_wiki(portal, runtime
     lambda i, o: instances.move_to_owner(i, o, actor_id=o["id"]),
     lambda i, o: instances.set_storage_limit(i, 50, actor_id=o["id"]),
     lambda i, o: instances.set_upload_policy(i, 5, "exe", actor_id=o["id"]),
-    lambda i, o: instances.set_easy_wiki(i, True, actor_id=o["id"]),
     lambda i, o: instances.reset_content(i, actor_id=o["id"]),
     lambda i, o: instances.suspend(i, actor_id=o["id"]),
     lambda i, o: instances.set_expiry(i, None, actor_id=o["id"]),
@@ -173,7 +170,7 @@ def test_a_runtime_that_names_no_accounts_still_creates_the_wiki(portal, runtime
 def test_pending_policy_and_lifecycle_changes_fail_before_runtime(ctx, runtime, make_account, mutator):
     owner = make_account()
     pending = instances._insert(owner, "pending-change", "hosting", admin_username="admin", custom_credentials=False,
-                                easy_wiki=False, use_case="")
+                                use_case="")
     before = list(runtime.calls)
     with pytest.raises(ServiceError, match="provisioning_incomplete"):
         mutator(pending, owner)
@@ -322,7 +319,7 @@ def test_storage_quota_sweep_leaves_unfinished_creations_to_their_cancellation(c
                                                                               make_wiki, monkeypatch, caplog):
     owner = make_account()
     pending = instances._insert(owner, "aaa-pending", "hosting", admin_username="admin", custom_credentials=False,
-                                easy_wiki=False, use_case="")
+                                use_case="")
     db.execute("UPDATE instances SET created_at = '2000-01-01 00:00:00', storage_limit_mb = 1 WHERE id = ?",
                (pending["id"],))
     ready = make_wiki(owner, "zzz-ready")
@@ -333,15 +330,3 @@ def test_storage_quota_sweep_leaves_unfinished_creations_to_their_cancellation(c
     assert instances.get(ready["id"])["status"] == "suspended"
     assert instances.get(pending["id"])["status"] == "stopped"
     assert not [record for record in caplog.records if "not enforced" in record.getMessage()]
-
-
-def test_v4_migration_preserves_legacy_status_and_marks_existing_rows_ready():
-    conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE instances (id TEXT, status TEXT CHECK(status IN ('running','stopped','suspended','terminated')))")
-    conn.execute("INSERT INTO instances VALUES ('old', 'running')")
-    v4_provisioning.upgrade(conn)
-    v4_provisioning.upgrade(conn)
-    assert conn.execute("SELECT status, provisioning_state FROM instances").fetchone() == ("running", "ready")
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("UPDATE instances SET provisioning_state='unknown'")
-    conn.close()

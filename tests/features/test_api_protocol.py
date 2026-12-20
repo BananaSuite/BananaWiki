@@ -345,16 +345,6 @@ def test_idempotent_delete_preserves_attachment_files_until_commit(api_app, clie
     assert not path.exists()
 
 
-def test_idempotency_rows_without_a_token_are_dropped_by_the_upgrade(api_app, db, people):
-    from bananawiki.wiki.features.api_service import schema
-
-    db.execute("INSERT INTO api_service__idempotency (user_id, idempotency_key, request_hash, status_code, "
-               "response_body, created_at) VALUES (?, 'legacy', 'x', 201, '{\"token\": \"raw\"}', datetime('now'))",
-               (people["admin"]["id"],))
-    schema.upgrade_v4(db.conn)
-    assert db.scalar("SELECT COUNT(*) FROM api_service__idempotency") == 0
-
-
 def test_idempotency_prune(api_app, db, people):
     db.execute("INSERT INTO api_service__idempotency (user_id, idempotency_key, request_hash, status_code, "
                "response_body, created_at) VALUES (?, 'old', 'x', 200, '{}', datetime('now', '-2 days'))",

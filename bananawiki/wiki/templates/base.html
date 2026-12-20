@@ -1,13 +1,10 @@
 {#- Page shell. Slots in <head>: page.head (before any page content). Blocks: title, head, body_class, topbar_actions, sidebar, sidebar_label, main_class, content, scripts. -#}
 {%- set prefs = accessibility_prefs() -%}
-{#- BM mode's simplifications applying to this person, for scripts and stylesheets (data-bm). -#}
-{%- set bm_ids = bm_applied() -%}
 <!doctype html>
 <html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}" data-theme="{{ prefs.theme }}"
       data-font-scale="{{ prefs.font_scale }}" data-contrast="{{ prefs.contrast }}"
       data-reduce-motion="{{ 'true' if prefs.reduce_motion else 'false' }}"
-      data-dyslexic="{{ 'true' if prefs.dyslexic else 'false' }}" data-line-height="{{ prefs.line_height }}"
-      {%- if bm_ids %} data-bm="{{ bm_ids|join(' ') }}"{% endif %}>
+      data-dyslexic="{{ 'true' if prefs.dyslexic else 'false' }}" data-line-height="{{ prefs.line_height }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,7 +17,7 @@
   <link rel="stylesheet" href="{{ asset_url('css/bananawiki.css') }}">
   <link rel="stylesheet" href="{{ asset_url('css/content.css') }}">
   <link rel="stylesheet" href="{{ asset_url('css/pygments.css') }}">
-  <style nonce="{{ csp_nonce() }}">{{ theme_css() }}{{ bm_css() }}</style>
+  <style nonce="{{ csp_nonce() }}">{{ theme_css() }}</style>
   {{ slot('page.head') }}
   {% block head %}{% endblock %}
 </head>

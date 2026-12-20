@@ -35,7 +35,7 @@
     parallelogram: [[0.15, 0], [1, 0], [0.85, 1], [0, 1]],
     hexagon: [[0.12, 0], [0.88, 0], [1, 0.5], [0.88, 1], [0.12, 1], [0, 0.5]]
   };
-  /* The pictures on BM mode's handles: a diagonal two-way arrow (resize) and an arrow pointing down. */
+  /* The pictures on the handles: a diagonal two-way arrow (resize) and an arrow pointing down. */
   var HANDLE_ICONS = { resize: "M5 5h6M5 5v6M5 5l14 14M19 19h-6M19 19v-6", arrow: "M12 4v16M6 14l6 6 6-6" };
   var sceneCounter = 0;
 
@@ -133,7 +133,7 @@
     this.world.appendChild(this.nodeLayer);
     var handles = this.options.handles;
     if (handles && (handles.resize || handles.arrow)) {
-      /* BM mode's handles on the one selected element (canvas-editor.js): a bigger resize knob and the
+      /* The handles on the one selected element (canvas-editor.js): a bigger resize knob and the
        * connect arrow. They sit above the nodes, so a node's rounded clipping never hides them. */
       this.handles = el("div", "cv-handles");
       this.handles.hidden = true;

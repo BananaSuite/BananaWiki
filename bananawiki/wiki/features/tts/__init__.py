@@ -46,7 +46,6 @@ FEATURE = Feature(
     description="feature.tts.description",
     toggle="plugin",
     default_enabled=True,
-    easy_wiki=False,
     blueprints=[bp],
     nav=[NavItem("tts.admin.nav", "tts.admin", icon="volume", area="admin", order=70, visible=_visible)],
     jobs=[Job("tts.sweep", 6 * 3600, service.sweep, initial_delay=300)],

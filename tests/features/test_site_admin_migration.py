@@ -283,11 +283,8 @@ def _json_dump(source: bytes, tmp_path, **settings_row) -> bytes:
      "corrupt"),
     (lambda source, _tmp: zip_bytes({"bananawiki.db": raw_db(source), "uploads/a/b": b"y", "uploads/a": b"x"}),
      "corrupt"),
-    (lambda source, tmp: _json_dump(source, tmp, site_name={"__b64__": "abc"}), "json"),
-    (lambda source, tmp: _json_dump(source, tmp, site_name={"__b64__": 5}), "json"),
-    (lambda source, tmp: _json_dump(source, tmp, site_name=2 ** 70), "json"),
-], ids=["bad-deflate-data", "bad-crc", "file-then-folder", "folder-then-file", "bad-base64", "base64-not-text",
-        "huge-number"])
+    (lambda source, tmp: _json_dump(source, tmp, site_name="Old"), "too_old"),
+], ids=["bad-deflate-data", "bad-crc", "file-then-folder", "folder-then-file", "json-dump-from-1-4"])
 def test_damaged_archives_are_refused_with_a_message(source, target, tmp_path, build, reason):
     other, client = target
     response = do_import(client, build(source, tmp_path))
@@ -307,24 +304,6 @@ def test_legacy_hosting_layout(source, target):
     do_import(client, archive)
     assert query(other, "SELECT id FROM pages WHERE title = 'Exported page'")
     assert (Path(other.config["BW"].folders.uploads) / "old.png").exists()
-
-
-def test_legacy_json_dump(source, target, tmp_path):
-    other, client = target
-    path = tmp_path / "legacy.db"
-    path.write_bytes(raw_db(source))
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    dump = {"_meta": {"version": 1}}
-    for table in ("users", "site_settings", "pages", "categories"):
-        dump[table] = [dict(row) for row in conn.execute(f"SELECT * FROM {table}")]
-    conn.close()
-    archive = zip_bytes({"site_export.json": json.dumps(dump, default=str).encode(),
-                         "assets/uploads/legacy.png": b"legacy"})
-    response = do_import(client, archive)
-    assert response.status_code == 302
-    assert query(other, "SELECT id FROM pages WHERE title = 'Exported page'")
-    assert (Path(other.config["BW"].folders.uploads) / "legacy.png").exists()
 
 
 # Who moves a site, and what an archive may bring along
