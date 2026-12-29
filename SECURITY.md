@@ -23,10 +23,10 @@ credited.
 
 | Version | Supported |
 |---|---|
-| 1.8.x | Yes |
-| 1.7 and earlier | No. See [UPGRADING.md](UPGRADING.md) to upgrade to 1.8. |
+| 1.9.x | Yes |
+| 1.8 and earlier | No. See [UPGRADING.md](UPGRADING.md) to upgrade to 1.9. |
 
-Security fixes are released as new 1.8 versions with signed tags (`vX.Y.Z`).
+Security fixes are released as new 1.9 versions with signed tags (`vX.Y.Z`).
 Managed servers follow release tags by default. We also recommend keeping the
 operating system, Python dependencies and Caddy or Docker up to date, and
 testing your backups before you upgrade.

@@ -4,7 +4,7 @@ Updates keep the database, files, secret key and addresses. This page lists
 what needs a decision or an action; the [changelog](CHANGELOG.md) lists every
 change.
 
-## Upgrading from 1.8.0 to unreleased
+## Upgrading from 1.8.0 to 1.9.7
 
 **Start from 1.8.0** (or 1.7.6, which has the same database schema). Started
 on an older database this release stops with a message saying so, and
