@@ -22,6 +22,7 @@ appended, never edited.
 19     A scheduled deletion remembers what happens to the account's accounts
        in the wikis and apps.
 20     Wikis no longer have an easy mode (:mod:`.v20_no_easy_mode`).
+21     Confirming an email address is optional: platforms that required it stop.
 =====  =====================================================================
 
 Each module's docstring has the details.
@@ -44,6 +45,7 @@ from . import (
     v18_keep_signed_in,
     v19_linked_account_deletion,
     v20_no_easy_mode,
+    v21_optional_email_confirmation,
 )
 
 APPLICATION_ID = 0x42574850  # "BWHP"
@@ -58,6 +60,7 @@ MIGRATIONS = (
     v18_keep_signed_in.upgrade,  # 17 -> 18
     v19_linked_account_deletion.upgrade,  # 18 -> 19
     v20_no_easy_mode.upgrade,  # 19 -> 20
+    v21_optional_email_confirmation.upgrade,  # 20 -> 21
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SCHEMA_VERSION = 21  # the version schema.sql describes

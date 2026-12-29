@@ -145,8 +145,8 @@ def test_an_address_confirmed_in_the_same_browser_continues_the_request(web, wik
     _settings(query, signup_email="required", email_verification_required=1)
     with email.capture_outbox() as outbox:
         response, target = _sign_up(web, _to_signup(web, wiki), email="newbie@example.org")
-    assert response.headers["Location"].endswith("/account/verify-email")
-    page = web.get("/account/verify-email").get_data(as_text=True)
+        assert response.headers["Location"].endswith("/account/verify-email")
+        page = web.get("/account/verify-email").get_data(as_text=True)
     assert f'go back to <a href="{wiki["signin"]}">garden</a>' in page
     link = outbox[-1].action_url
     confirmed = web.get(link[link.index("/verify-email"):])

@@ -12,7 +12,7 @@ changes nothing. See [Starting from a release before
 1.8.0](#starting-from-a-release-before-180).
 
 The first start migrates the wiki database from schema 19 to 29 and the
-hosting portal's from 11 to 20 (the steps are listed in
+hosting portal's from 11 to 21 (the steps are listed in
 `bananawiki/wiki/migrations/__init__.py` and
 `bananawiki/hosting/migrations/__init__.py`). Afterwards 1.8.0 cannot open
 them, so back up first (`sudo bananawiki backup` on a managed server) if you
@@ -45,6 +45,12 @@ may want to go back.
 
 Behaviour that changes:
 
+* **Hosting portal, schema 20 to 21** (portal operators). Confirming an email
+  address becomes optional: the first start switches **Admin → Settings →
+  Email → Require email verification** off, and accounts waiting at **Confirm
+  your email** can go on. Members confirm from their account page when they
+  like. If your platform relies on confirmed addresses, switch it on again
+  after the upgrade.
 * **Sign-in modes.** Nothing changes until an administrator (or the hosting
   provider, with `BW_PLATFORM_SIGNIN_MODE`) picks another mode under
   **Admin → Site settings → Sign-in**. With hosting accounts only, password

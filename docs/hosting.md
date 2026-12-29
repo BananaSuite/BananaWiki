@@ -538,7 +538,7 @@ addresses, the limits per address are best effort everywhere (same section).
   accounts are waiting asks first whether to keep them waiting or approve
   them all; **Administration → Accounts** shows the current mode beside the invite codes. The first account is the
   administrator and needs `HOSTING_BOOTSTRAP_TOKEN`.
-* Email verification, password and user-name recovery, and notices by email
+* Email verification (optional), password and user-name recovery, and notices by email
   through Brevo, Resend or SMTP (`HOSTING_EMAIL_*`), with daily limits (see
   [Abuse and capacity](#abuse-and-capacity)) and the choices under
   [Email](#email).
@@ -601,9 +601,16 @@ addresses, the limits per address are best effort everywhere (same section).
   them); only new and changed addresses are checked. A user-name reminder to
   a shared address lists every confirmed account on it, and an unknown address
   gets the same answer as a known one.
-* **Email verification**: on or off, with the wait between two links and
-  *Do not accept a flagged address again*. Off, nobody waits at **Confirm your
-  email**.
+* **Require email verification**: off by default, and switched off once by the
+  upgrade to portal schema 21. Off, confirming an address is optional: nothing
+  is sent or asked at sign-up, and **Account → Details → Send confirmation
+  link** mails a link whenever the member wants one. The account works the same
+  meanwhile. The link can be opened later, until it expires
+  (`HOSTING_EMAIL_TOKEN_TTL_SECONDS`, a day by default); after that the page
+  offers a new one. Only a confirmed address gets password reset links and
+  user-name reminders and is passed on to apps. On, an account waits at
+  **Confirm your email** until its address is confirmed. The wait between two
+  links and *Do not accept a flagged address again* are under **Advanced**.
 * **Pause all email**: sends nothing to anyone and keeps nothing for later;
   the page counts the messages held back since the pause began. While it is
   on, every administration page says so, the test button reports it,
@@ -665,7 +672,9 @@ and *Invite code*).
   verification is required, an unconfirmed address is released to another
   account after the verification link expires (at most twice
   `HOSTING_EMAIL_TOKEN_TTL_SECONDS`). A confirmed address is never taken
-  away.
+  away. While verification is optional, an unconfirmed address stays with the
+  account that entered it; an administrator can remove it (**Admin → Accounts
+  → the account → Remove email address**).
 
 #### Email budgets
 
@@ -687,7 +696,7 @@ everyone and administrators see **Account recovery emails are paused** in
 names and their verified addresses, and has a few networks, can use up the
 recovery share for a day: raise `HOSTING_EMAIL_DAILY_LIMIT` if that happens.
 
-Email verification stays required when the budget is spent (it is skipped
+Where email verification is required, it stays so when the budget is spent (it is skipped
 only when it is switched off, when no email provider is configured or while
 all email is paused), so new sign-ups and address changes wait at **Confirm
 your email** until the next day. Keep the daily

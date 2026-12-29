@@ -71,6 +71,8 @@ def _render_account(**extra):
         nonce = session.get(TOKEN_NONCE_KEY) or secrets.token_urlsafe(24)
         session[TOKEN_NONCE_KEY] = nonce
     current_id = auth.current_session_id()
+    confirmation = accounts.confirmation_state(current)
+    can_confirm = notifications.configured() and not settings.email_paused()
     return render_template(
         "hosting/account/account.html",
         sessions=[] if impersonated else auth.active_sessions(current["id"]),
@@ -79,7 +81,9 @@ def _render_account(**extra):
         show_tokens=approved and (api_enabled or bool(tokens)), token_nonce=nonce,
         token_scopes=api_tokens.scopes_for(current), token_limit=api_tokens.MAX_ACTIVE,
         email_required=accounts.address_required(current), cooldown=accounts.cooldown_remaining(current),
-        email_configured=notifications.configured(), merges=merges.for_account(current["id"]),
+        email_confirmation=confirmation, email_required_first=notifications.verification_required(),
+        can_confirm_email=can_confirm and confirmation in ("unsent", "sent", "expired"),
+        merges=merges.for_account(current["id"]),
         show_wiki_signins=sso.enabled(), show_developer_apps=sso.enabled() and (
             sso_apps.enabled() or bool(sso_apps.for_owner(current["id"]))), **extra,
     )
@@ -442,24 +446,31 @@ def contact_email():
 @bp.get("/account/verify-email")
 @auth.exempt("verification", "approval", "contact_email")
 def verify_email_pending():
+    """Where an account waits while the platform requires a confirmed address. Otherwise confirming is optional
+    and belongs to the account page."""
     current = account()
     if current.get("email_verified_at") or not current.get("email"):
         return redirect(url_for("dashboard.dashboard"))
+    if not notifications.verification_required():
+        return redirect(url_for("account.account"))
     return render_template("hosting/account/verify_email.html", cooldown=accounts.cooldown_remaining(current),
                            email_configured=notifications.configured())
 
 
 @bp.post("/account/resend-verification")
-@auth.exempt("verification", "approval", "contact_email")
+@auth.exempt(*ACCOUNT_PAGE_GATES)
 @rate_limit(5, 300)
 def resend_verification():
+    """Mail a confirmation link (the first or another one). Nothing waits for it unless the platform requires a
+    confirmed address: the link can be opened later, or left to expire and asked for again."""
     current = account()
     if current.get("email_verified_at"):
         flash(t("hosting.verify.already"), "info")
         return redirect(url_for("account.account"))
     ok, key = notifications.send_verification(current)
     flash(t(key, seconds=accounts.cooldown_remaining(current)), "success" if ok else "error")
-    return redirect(url_for("account.verify_email_pending"))
+    return redirect(url_for("account.verify_email_pending") if notifications.verification_required()
+                    else url_for("account.account"))
 
 
 @bp.route("/account/email-flagged", methods=["GET", "POST"])

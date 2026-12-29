@@ -36,10 +36,20 @@
   <h2>{{ t('hosting.account.details') }}</h2>
   <form method="post" action="{{ url_for('account.account') }}" class="form" id="profile-form">{{ ui.csrf() }}
     {{ ui.field('username', t('hosting.field.username'), current_account.username, required=true, attrs={'maxlength': 30}) }}
-    {{ ui.field('email', t('hosting.field.email'), current_account.email, type='email', required=email_required, attrs={'maxlength': 254},
-        hint=(t('hosting.account.email_verified') if current_account.email_verified_at else t('hosting.account.email_unverified')) if current_account.email else '') }}
+    {%- if email_confirmation == 'none' %}{% set email_hint = '' %}
+    {%- elif email_confirmation == 'confirmed' %}{% set email_hint = t('hosting.account.email_verified') %}
+    {%- elif email_required_first or not can_confirm_email %}{% set email_hint = t('hosting.account.email_unverified') %}
+    {%- elif email_confirmation == 'sent' %}{% set email_hint = t('hosting.account.email_link_sent', email=current_account.email, when=current_account.email_verification_expires_at|datetime_long) %}
+    {%- elif email_confirmation == 'expired' %}{% set email_hint = t('hosting.account.email_link_expired') %}
+    {%- else %}{% set email_hint = t('hosting.account.email_unverified_optional') %}{% endif %}
+    {{ ui.field('email', t('hosting.field.email'), current_account.email, type='email', required=email_required, attrs={'maxlength': 254}, hint=email_hint) }}
+    {#- The button belongs to a form of its own (below): it confirms the saved address, not what is being typed. -#}
+    {% if can_confirm_email %}<div class="btn-row" id="confirm-email">
+      <button class="btn btn--small" type="submit" form="confirm-email-form"{% if cooldown %} disabled{% endif %}>{{ t('hosting.verify.resend') if email_confirmation == 'sent' else t('hosting.account.email_send_link') }}</button>
+      {% if cooldown %}<span class="small muted">{{ t('hosting.verify.wait', seconds=cooldown) }}</span>{% endif %}</div>{% endif %}
     {{ ui.field('current_password', t('hosting.field.current_password'), type='password', hint=t('hosting.account.password_for_identity'), attrs={'autocomplete': 'current-password'}, id='profile-password') }}
   </form>
+  {% if can_confirm_email %}<form method="post" action="{{ url_for('account.resend_verification') }}" id="confirm-email-form">{{ ui.csrf() }}</form>{% endif %}
 </section>
 
 <details class="card" id="password" data-remember>

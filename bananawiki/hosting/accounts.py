@@ -212,8 +212,8 @@ def email_claim(account: dict[str, Any] | None, *, by_admin: bool = False) -> di
 def release_stale_claim(account: dict[str, Any]) -> bool:
     """Take a stale, unverified address away from *account*; True when it was released.
 
-    Only while verification is enforced: otherwise no address is ever
-    verified and every one would be up for grabs.
+    Only while verification is enforced: where confirming is optional, an
+    account may leave its address unconfirmed for good, and keeps it.
     """
     from . import notifications
 
@@ -481,6 +481,19 @@ def cooldown_remaining(account: dict[str, Any]) -> int:
     if sent is None:
         return 0
     return max(0, int(settings.verification_cooldown() - (utcnow() - sent).total_seconds()))
+
+
+def confirmation_state(account: dict[str, Any]) -> str:
+    """Where the account is with confirming its address: ``none`` (it has no address), ``confirmed``, ``sent`` (a
+    link that still works is on its way), ``expired`` (the last link ran out unused) or ``unsent``."""
+    if not account.get("email"):
+        return "none"
+    if account.get("email_verified_at"):
+        return "confirmed"
+    if not account.get("email_verification_token_hash"):
+        return "unsent"
+    expires = parse(account.get("email_verification_expires_at"))
+    return "sent" if expires is not None and expires >= utcnow() else "expired"
 
 
 def issue_verification(account: dict[str, Any]) -> str:

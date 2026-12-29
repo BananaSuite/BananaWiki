@@ -177,7 +177,11 @@ def email_changed(account: dict[str, Any], old_address: str, *, by_account: bool
 
 
 def verification_required() -> bool:
-    """Email verification is enforced whenever it is on and the portal can send email.
+    """Whether accounts are held until their address is confirmed: off unless an administrator requires it.
+
+    Otherwise confirming is optional: members ask for a link on the account
+    page, whenever they like. The requirement is enforced whenever it is on
+    and the portal can send email.
 
     It fails closed: a spent daily email budget does not switch it off
     (an account could spend the budget on purpose to skip verification);

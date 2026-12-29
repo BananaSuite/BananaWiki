@@ -4,7 +4,7 @@
 
 ### Upgrading
 
-* **Start from 1.8.0** (or 1.7.6, which has the same schemas). This release upgrades wikis and portals running 1.8.0 or later. Wiki databases move from schema 19 to 29 and the hosting portal's from 11 to 20; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md) first.
+* **Start from 1.8.0** (or 1.7.6, which has the same schemas). This release upgrades wikis and portals running 1.8.0 or later. Wiki databases move from schema 19 to 29 and the hosting portal's from 11 to 21; 1.8.0 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md) first.
 * New databases start from one schema file (`migrations/schema.sql`) instead of replaying every migration since 1.4.
 * An update checks the databases before it stops anything (`banana preflight`): a server older than 1.8.0 is told to run 1.8.0 first, and on a hosting platform the wikis that stayed stopped while it ran 1.8.0 are named. Hosted wikis' databases are read from their file header, never opened.
 * `sudo bananawiki update --release vX.Y.Z` deploys one named release instead of the newest, never an older one than runs now. A server older than 1.8.0 runs 1.8.0 this way (see [UPGRADING.md](UPGRADING.md#starting-from-a-release-before-180)).
@@ -25,6 +25,12 @@
 * The read-aloud bar shows its speed choice only once there is audio, and does not show at all on a page without audio while nothing could make it (Piper not installed, no GPU server); **Admin → Read aloud** says why.
 * `bananawiki serve` runs the read-aloud queue in the same process, so a wiki started that way with Piper installed (`pip install -e '.[tts]'`) reads pages aloud.
 * The portal's "page not found" keeps the navigation of the account signed in.
+
+### Confirming an email address is optional
+
+* On the hosting portal nobody has to confirm an email address any more. **Account → Details** says whether the address is confirmed and has **Send confirmation link**: open the link now, later, or let it expire and ask for another one. The account works the same meanwhile.
+* **Fixed: with "Require email verification" off, members had no way to confirm their address**, so password reset links could never reach them.
+* The upgrade switches **Settings → Email → Require email verification** off once (portal schema 21). An administrator can switch it on again.
 
 ### OAuth is now called SSO
 
