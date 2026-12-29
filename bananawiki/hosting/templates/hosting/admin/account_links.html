@@ -9,7 +9,7 @@
 <nav class="breadcrumbs" aria-label="{{ t('hosting.breadcrumbs') }}"><a href="{{ url_for('admin.wiki_list') }}">{{ t('hosting.admin.instances') }}</a> / <a href="{{ url_for('admin.instance', instance_id=inst.id) }}">{{ slug }}</a></nav>
 <header class="page-header"><h1>{{ t('hosting.links.title') }}</h1></header>
 <p class="page-intro">{{ t('hosting.links.intro', wiki=slug) }}</p>
-{% if not oauth_ready %}<div class="alert alert--warning" role="status"><div class="alert__body">{{ t('hosting.links.oauth_off') }}</div></div>{% endif %}
+{% if not sso_ready %}<div class="alert alert--warning" role="status"><div class="alert__body">{{ t('hosting.links.sso_off') }}</div></div>{% endif %}
 {% if failure %}<div class="alert alert--error" role="alert"><div class="alert__body">{{ failure }}</div></div>{% endif %}
 
 {% if rows is not none %}

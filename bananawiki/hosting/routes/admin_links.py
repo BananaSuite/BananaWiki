@@ -8,7 +8,7 @@ from typing import Any
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from .. import auth, instances, oauth, urls, wiki_links
+from .. import auth, instances, sso, urls, wiki_links
 from ..errors import ServiceError
 from ..i18n import t, tn
 from ..limits import rate_limit
@@ -39,7 +39,7 @@ def _page(inst: dict[str, Any], *, status: int = 200, rows=None, token: str = ""
         "hosting/admin/account_links.html", instance=instances.describe(inst), items=items, counts=counts,
         failure=failure, rows=rows, token=token, request_fields=(link_request or wiki_links.LinkRequest()).fields(),
         row_counts=wiki_links.counts(rows) if rows is not None else {}, stale=stale,
-        oauth_ready=oauth.enabled() and bool(inst.get("oauth_client_id")),
+        sso_ready=sso.enabled() and bool(inst.get("oauth_client_id")),
         hosting_only=(inst.get("platform_signin_mode") or "") == "platform", slug=urls.original_slug(inst["subdomain"])
         or inst["subdomain"],
     ), status

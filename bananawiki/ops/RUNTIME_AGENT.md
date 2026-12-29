@@ -2,7 +2,7 @@
 
 The runtime agent, `<service>-agent.service`, is the only part of a hosting
 platform that talks to Docker. The portal faces the internet and handles
-uploads, ZIP imports and OAuth, so it runs without Docker access (which would
+uploads, ZIP imports and SSO, so it runs without Docker access (which would
 amount to root) and asks the agent to run tenant containers over a local UNIX
 socket. This file is the contract between `bananawiki/ops` (which installs and
 runs the agent) and `bananawiki/hosting` (which calls it).
@@ -118,7 +118,7 @@ at 3 × 10 MB, `--restart no`, and these variables: `BW_HOST=0.0.0.0`,
 `BW_MAINTENANCE_FILE=/data/.banana-maintenance`,
 `BW_EXTERNAL_PLUGINS_DIR=/data/external_plugins`. Variables are passed with a
 0600 `--env-file` in the agent's private runtime directory, never on argv, so
-secrets such as the OAuth client secret and the GPU token never show in `ps`.
+secrets such as the SSO client secret and the GPU token never show in `ps`.
 
 Container names, labels and networks follow the 1.4 scheme
 (`bananawiki-<slug>-<sha256(realpath)[:12]>`, network `<name>-net`, labels

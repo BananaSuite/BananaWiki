@@ -1,4 +1,4 @@
-"""Outbound HTTP for features that call other servers (federation, OAuth, remote services).
+"""Outbound HTTP for features that call other servers (federation, SSO, remote services).
 
 Every request made on behalf of configuration an administrator typed in, or
 of data a remote party controls, goes through :func:`request`, which guards

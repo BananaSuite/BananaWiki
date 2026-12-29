@@ -46,9 +46,9 @@ from .. import (
     invites,
     merges,
     notifications,
-    oauth,
-    oauth_apps,
     settings,
+    sso,
+    sso_apps,
     urls,
 )
 from ..db import db
@@ -1256,15 +1256,15 @@ def signin_mode_override(instance_id: str):
     return admin_back(instance_id)
 
 
-@bp.post("/admin/instances/<instance_id>/rotate-oauth-credentials")
+@bp.post("/admin/instances/<instance_id>/rotate-sso-credentials")
 @auth.admin_required
 @rate_limit(10)
-def rotate_oauth(instance_id: str):
+def rotate_sso(instance_id: str):
     inst = _instance_or_404(instance_id)
-    oauth.rotate_credentials(instance_id)
+    sso.rotate_credentials(instance_id)
     events.record("instance", instance_id, "oauth.rotated", _actor())
     instances.apply_policy(inst, actor_id=_actor())
-    _done("hosting.admin.oauth_rotated")
+    _done("hosting.admin.sso_rotated")
     return admin_back(instance_id)
 
 
@@ -1491,7 +1491,7 @@ def merge_accounts():
 
 
 def _app_or_404(app_id: str) -> dict[str, Any]:
-    app = oauth_apps.get(app_id)
+    app = sso_apps.get(app_id)
     if app is None:
         abort(404)
     return app
@@ -1501,8 +1501,8 @@ def _app_or_404(app_id: str) -> dict[str, Any]:
 @auth.admin_required
 def apps_page():
     status = request.args.get("status") or ""
-    return render_template("hosting/admin/apps.html", apps=oauth_apps.list_all(status or None),
-                           status=status if status in oauth_apps.STATUSES else "")
+    return render_template("hosting/admin/apps.html", apps=sso_apps.list_all(status or None),
+                           status=status if status in sso_apps.STATUSES else "")
 
 
 @bp.get("/admin/apps/<app_id>")
@@ -1520,11 +1520,11 @@ def review_app(app_id: str):
     app = _app_or_404(app_id)
     decision = request.form.get("decision") or ""
     try:
-        oauth_apps.review(app, decision, actor_id=_actor(), note=request.form.get("note") or "")
+        sso_apps.review(app, decision, actor_id=_actor(), note=request.form.get("note") or "")
     except ServiceError as error:
         flash_error(error)
         return redirect(url_for("admin.app_page", app_id=app_id))
-    _done(f"hosting.admin.apps.{oauth_apps.DECISIONS[decision]}", app=app["name"])
+    _done(f"hosting.admin.apps.{sso_apps.DECISIONS[decision]}", app=app["name"])
     return redirect(url_for("admin.app_page", app_id=app_id))
 
 
@@ -1533,7 +1533,7 @@ def review_app(app_id: str):
 @rate_limit(20)
 def delete_app(app_id: str):
     app = _app_or_404(app_id)
-    oauth_apps.delete(app, actor_id=_actor())
+    sso_apps.delete(app, actor_id=_actor())
     _done("hosting.admin.apps.deleted", app=app["name"])
     return redirect(url_for("admin.apps_page"))
 
@@ -1605,7 +1605,7 @@ SETTINGS_SECTIONS = (
     "save_bot_protection",
     "save_limits", "save_lifetime", "save_expired_wiki_permissions", "save_instance_url_suffix",
     "save_custom_domains", "save_wiki_features", "save_wiki_upload_policy", "save_tour", "save_tts_policy",
-    "save_tts_gpu", "save_oauth", "save_api", "save_apps", "gdrive_save", "save_easter_eggs",
+    "save_tts_gpu", "save_sso", "save_api", "save_apps", "gdrive_save", "save_easter_eggs",
 )
 
 
@@ -1716,7 +1716,7 @@ def _save_settings(action: str) -> str:
             instances.sync_routes()
     elif action == "save_tour":
         settings.update(global_tour_enabled=_checked("global_tour_enabled"))
-    elif action == "save_oauth":
+    elif action == "save_sso":
         settings.update(platform_oauth_enabled=_checked("platform_oauth_enabled"),
                         oauth_apps_enabled=_checked("oauth_apps_enabled"),
                         oauth_apps_per_account=int_field("oauth_apps_per_account", 5, minimum=0, maximum=100))

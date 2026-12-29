@@ -169,12 +169,12 @@ should configure. To report a vulnerability see [SECURITY.md](../SECURITY.md).
 
 ### Sign-in modes
 
-A wiki with sign-in through the hosting portal (`BW_PLATFORM_OAUTH_*`)
+A wiki with sign-in through the hosting portal (`BW_PLATFORM_SSO_*`)
 chooses how members sign in, under **Admin → Site settings → Sign-in**:
 
 | Mode | Sign-in page | Notes |
 |---|---|---|
-| Wiki accounts only (`local`) | password form | Every `/platform-oauth/*` page and the account link in the settings answer 404. Links made earlier stay in the database, unused. |
+| Wiki accounts only (`local`) | password form | Every `/platform-sso/*` page and the account link in the settings answer 404. Links made earlier stay in the database, unused. |
 | Wiki and hosting accounts (`both`) | password form and the portal's button | The default. |
 | Hosting accounts only (`platform`) | the portal's button | See below. |
 
@@ -354,7 +354,7 @@ a form submission. Two pages answer their form with a redirect to another
 site, so their own response adds that origin (never a path) to `form-action`:
 the wiki's **Settings → Security** (Connect) and every page offering
 **Confirm with E-PEEL** add the portal's (from
-`BW_PLATFORM_OAUTH_AUTHORIZE_URL`), and the portal's OAuth consent page adds
+`BW_PLATFORM_SSO_AUTHORIZE_URL`), and the portal's SSO consent page adds
 the wiki's, taken from a redirect URI already checked against the wiki's
 address and verified domain. Every other page keeps `form-action 'self'`.
 

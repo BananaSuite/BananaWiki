@@ -190,7 +190,7 @@ def tenant_environment(spec: TenantSpec, cfg: HostingConfig, *, quarantined: boo
         # wiki's worker has.
         "BW_DOWNLOAD_THREADS": str(TENANT_DOWNLOAD_THREADS),
         "BW_ALLOW_EXTERNAL_PLUGINS": _flag(cfg.allow_tenant_plugins and not quarantined),
-        "BW_PLATFORM_OAUTH_ENABLED": "0",
+        "BW_PLATFORM_SSO_ENABLED": "0",
     }
     if policy.expires_at:
         env["BW_INSTANCE_EXPIRES_AT"] = policy.expires_at
@@ -205,18 +205,18 @@ def tenant_environment(spec: TenantSpec, cfg: HostingConfig, *, quarantined: boo
                    BW_TTS_REMOTE_GPU_TIMEOUT=str(policy.tts_gpu.timeout))
     if policy.plugin_denylist:
         env["BW_MANAGED_PLUGIN_DENYLIST"] = ",".join(policy.plugin_denylist)
-    if policy.oauth is not None:
-        urls = policy.oauth.urls()
+    if policy.sso is not None:
+        urls = policy.sso.urls()
         env.update({
-            "BW_PLATFORM_OAUTH_ENABLED": "1", "BW_PLATFORM_OAUTH_CLIENT_ID": policy.oauth.client_id,
-            "BW_PLATFORM_OAUTH_CLIENT_SECRET": policy.oauth.client_secret,
-            "BW_PLATFORM_OAUTH_PORTAL_BASE": policy.oauth.portal_base.rstrip("/"),
+            "BW_PLATFORM_SSO_ENABLED": "1", "BW_PLATFORM_SSO_CLIENT_ID": policy.sso.client_id,
+            "BW_PLATFORM_SSO_CLIENT_SECRET": policy.sso.client_secret,
+            "BW_PLATFORM_SSO_PORTAL_BASE": policy.sso.portal_base.rstrip("/"),
             "BW_PLATFORM_SERVICE_NAME": cfg.service_name,
-            "BW_PLATFORM_INSTANCE_ID": policy.oauth.instance_id,
-            **{f"BW_PLATFORM_OAUTH_{name.upper()}_URL": url for name, url in urls.items()},
+            "BW_PLATFORM_INSTANCE_ID": policy.sso.instance_id,
+            **{f"BW_PLATFORM_SSO_{name.upper()}_URL": url for name, url in urls.items()},
         })
-        if policy.oauth.signin_mode:
-            env["BW_PLATFORM_SIGNIN_MODE"] = policy.oauth.signin_mode
+        if policy.sso.signin_mode:
+            env["BW_PLATFORM_SIGNIN_MODE"] = policy.sso.signin_mode
     return env
 
 

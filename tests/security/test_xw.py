@@ -1,16 +1,16 @@
 """Re-audit pass 17 (XW1-x, XW2-x) regressions."""
 import pytest
 
-from bananawiki.wiki.features.auth import platform_oauth
-from tests.features.test_auth_oauth import OAUTH_ENV, FakePortal, _callback, _start
+from bananawiki.wiki.features.auth import platform_sso
+from tests.features.test_auth_sso import SSO_ENV, FakePortal, _callback, _start
 
 
 @pytest.fixture
 def mallory_portal(monkeypatch):
     fake = FakePortal()
     fake.profile = {"sub": "acct-mallory", "username": "mallory"}
-    monkeypatch.setattr(platform_oauth.http, "request", fake.request)
-    monkeypatch.setattr(platform_oauth, "portal_is_private", lambda url: False)
+    monkeypatch.setattr(platform_sso.http, "request", fake.request)
+    monkeypatch.setattr(platform_sso, "portal_is_private", lambda url: False)
     return fake
 
 
@@ -19,7 +19,7 @@ def test_xw1_1_invite_codes_tried_through_platform_sign_up_share_the_signup_budg
     from bananawiki.wiki import accounts
     from bananawiki.wiki.db import connection_scope
 
-    app = app_factory(environ=OAUTH_ENV)
+    app = app_factory(environ=SSO_ENV)
     db = Session(app.extensions["bananawiki.database"].connect())
     db.execute("UPDATE site_settings SET open_signup = 0")
     with app.test_request_context(), connection_scope():
@@ -28,10 +28,10 @@ def test_xw1_1_invite_codes_tried_through_platform_sign_up_share_the_signup_budg
                "VALUES ('STAFF2026', ?, '2026-01-01 00:00:00', 0, 'admin')", (admin["id"],))
     browser = app.test_client()
     _callback(browser, _start(browser))
-    statuses = [browser.post("/platform-oauth/signup", data={"username": "mallory", "invite_code": f"STAFF{year}"})
+    statuses = [browser.post("/platform-sso/signup", data={"username": "mallory", "invite_code": f"STAFF{year}"})
                 .status_code for year in range(2000, 2010)]
     assert statuses == [400] * 10
-    assert browser.post("/platform-oauth/signup",
+    assert browser.post("/platform-sso/signup",
                         data={"username": "mallory", "invite_code": "STAFF2026"}).status_code == 429
     assert db.scalar("SELECT COUNT(*) FROM users WHERE username = 'mallory'") == 0
     assert app.test_client().post("/signup", data={"username": "g", "password": "x", "confirm_password": "x",

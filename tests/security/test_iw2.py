@@ -61,27 +61,27 @@ def test_iw2_1_the_controller_and_the_portal_logs_escape_whatever_a_call_left_ra
     assert "\x1b" not in logformat.formatter("text").format(record)
 
 
-# IW2-2: malformed and unauthenticated server-to-server OAuth requests are bounded per network
+# IW2-2: malformed and unauthenticated server-to-server SSO requests are bounded per network
 
 def _basic(client_id: str, secret: str) -> dict:
     return {"Authorization": "Basic " + base64.b64encode(f"{client_id}:{secret}".encode()).decode()}
 
 
 def _credentials(platform) -> tuple[str, str]:  # noqa: F811
-    from bananawiki.hosting import oauth
+    from bananawiki.hosting import sso
     from bananawiki.hosting.db import connection_scope, db
 
     with platform["portal"].test_request_context("/"), connection_scope():
-        client = oauth.client_for(db.one("SELECT * FROM instances WHERE id = ?", (platform["inst"]["id"],)))
+        client = sso.client_for(db.one("SELECT * FROM instances WHERE id = ?", (platform["inst"]["id"],)))
     return client.client_id, client.client_secret
 
 
 def _code(platform, account: dict, client_id: str) -> str:  # noqa: F811
-    from bananawiki.hosting import oauth
+    from bananawiki.hosting import sso
     from bananawiki.hosting.db import connection_scope
 
     with platform["portal"].test_request_context("/"), connection_scope():
-        return oauth.issue_code(client_id, account["id"], "https://team.example/cb", "", "")
+        return sso.issue_code(client_id, account["id"], "https://team.example/cb", "", "")
 
 
 def _client(platform, addr: str):  # noqa: F811
@@ -110,28 +110,28 @@ def test_iw2_2_malformed_token_requests_are_counted_and_then_refused_unread(plat
     monkeypatch.setattr(limits, "BAD_CLIENT_PER_MINUTE", 3)
     parses = _form_parses(monkeypatch)
     attacker = _client(platform, "203.0.113.9")
-    codes = [attacker.post("/oauth/token", data={"grant_type": "x", "f": (io.BytesIO(b"A" * 32_000), "a.bin")},
+    codes = [attacker.post("/sso/token", data={"grant_type": "x", "f": (io.BytesIO(b"A" * 32_000), "a.bin")},
                            content_type="multipart/form-data").status_code for _ in range(6)]
     assert codes == [400, 400, 400, 429, 429, 429]
     assert len(parses) == 3, "a network over its budget is refused before its body is read"
     for form in ({"grant_type": "authorization_code", "code": "x"}, {}):  # no credentials, no grant type
-        assert _client(platform, "203.0.113.10").post("/oauth/token", data=form).status_code == 400
-    assert attacker.post("/oauth/link", json={"client_secret": "x"}).status_code == 429
-    assert attacker.get("/oauth/signouts").status_code == 429
+        assert _client(platform, "203.0.113.10").post("/sso/token", data=form).status_code == 400
+    assert attacker.post("/sso/link", json={"client_secret": "x"}).status_code == 429
+    assert attacker.get("/sso/signouts").status_code == 429
     # The bearer endpoints still serve a valid token, and the wiki's own address is not affected.
     client_id, secret = _credentials(platform)
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
             "redirect_uri": "https://team.example/cb"}
-    answer = _client(platform, "10.0.0.5").post("/oauth/token", data=form, headers=_basic(client_id, secret))
+    answer = _client(platform, "10.0.0.5").post("/sso/token", data=form, headers=_basic(client_id, secret))
     assert answer.status_code == 200
     token = answer.get_json()["access_token"]
-    assert attacker.get("/oauth/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert attacker.get("/sso/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 
 def test_iw2_2_server_to_server_bodies_are_small(platform):  # noqa: F811
     client_id, secret = _credentials(platform)
     form = {"grant_type": "authorization_code", "code": "x" * 70_000}
-    assert _client(platform, "10.0.0.5").post("/oauth/token", data=form,
+    assert _client(platform, "10.0.0.5").post("/sso/token", data=form,
                                               headers=_basic(client_id, secret)).status_code == 413
 
 
@@ -144,7 +144,7 @@ def test_iw2_2_bogus_bearers_over_the_limit_cost_a_read_only(platform, monkeypat
     wiki = _client(platform, "10.0.0.5")
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
             "redirect_uri": "https://team.example/cb"}
-    token = wiki.post("/oauth/token", data=form, headers=_basic(client_id, secret)).get_json()["access_token"]
+    token = wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).get_json()["access_token"]
     writes = {"transactions": 0, "inserts": 0}
     transaction, execute = core_sqlite.Session.transaction, core_sqlite.Session.execute
 
@@ -158,10 +158,10 @@ def test_iw2_2_bogus_bearers_over_the_limit_cost_a_read_only(platform, monkeypat
 
     monkeypatch.setattr(core_sqlite.Session, "transaction", counting_transaction)
     monkeypatch.setattr(core_sqlite.Session, "execute", counting_execute)
-    codes = [wiki.get("/oauth/userinfo", headers={"Authorization": "Bearer nope"}).status_code for _ in range(20)]
+    codes = [wiki.get("/sso/userinfo", headers={"Authorization": "Bearer nope"}).status_code for _ in range(20)]
     assert codes == [401] * 3 + [429] * 17
     assert writes == {"transactions": 0, "inserts": 3}
-    assert wiki.get("/oauth/verify", headers={"Authorization": f"Bearer {token}"}).status_code == 200, \
+    assert wiki.get("/sso/verify", headers={"Authorization": f"Bearer {token}"}).status_code == 200, \
         "a valid token is never refused for the failures of its network"
 
 
@@ -173,11 +173,11 @@ def test_iw2_2_codes_a_wiki_is_made_to_send_without_a_code_count_per_wiki(platfo
     client_id, secret = _credentials(platform)
     wiki = _client(platform, "10.0.0.5")
     empty = {"grant_type": "authorization_code", "code": ""}
-    codes = [wiki.post("/oauth/token", data=empty, headers=_basic(client_id, secret)).status_code for _ in range(5)]
+    codes = [wiki.post("/sso/token", data=empty, headers=_basic(client_id, secret)).status_code for _ in range(5)]
     assert codes == [400, 400, 400, 429, 429]
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
             "redirect_uri": "https://team.example/cb"}
-    assert wiki.post("/oauth/token", data=form, headers=_basic(client_id, secret)).status_code == 200, \
+    assert wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).status_code == 200, \
         "the wiki's address is not refused, and a valid code is still exchanged"
 
 

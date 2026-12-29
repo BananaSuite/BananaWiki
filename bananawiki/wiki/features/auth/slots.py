@@ -17,24 +17,24 @@ def login_below_form(next_url: str = "") -> str:
     mode = signin_modes.current()
     if mode == signin_modes.LOCAL:
         return ""
-    return render_template("auth/_oauth_button.html", next_url=next_url, primary=mode == signin_modes.PLATFORM)
+    return render_template("auth/_sso_button.html", next_url=next_url, primary=mode == signin_modes.PLATFORM)
 
 
 def account_settings_sections() -> str:
     """``account.settings_sections`` (Settings → Security): the one "Sign-in methods" section (E-PEEL,
     the password, two-step codes, the email address)."""
     from ...registry import is_enabled
-    from . import platform_oauth, reauth
-    from .routes_oauth import disconnect_refusal
+    from . import platform_sso, reauth
+    from .routes_sso import disconnect_refusal
 
     user = auth.current_user()
     if user is None:
         return ""
     hosting_offered = signin_modes.platform_allowed()
-    link = platform_oauth.link_of(user["id"]) if hosting_offered else None
+    link = platform_sso.link_of(user["id"]) if hosting_offered else None
     if hosting_offered and link is None and not auth.on_behalf():
         # The Connect form is answered with a redirect to the portal.
-        allow_form_action(platform_oauth.config()["authorize_url"])  # type: ignore[index]
+        allow_form_action(platform_sso.config()["authorize_url"])  # type: ignore[index]
     return render_template(
         "auth/_settings_section.html", user=user, hosting_offered=hosting_offered, link=link,
         disconnect_problem=disconnect_refusal(user) if link else None, has_password=reauth.has_password(user),

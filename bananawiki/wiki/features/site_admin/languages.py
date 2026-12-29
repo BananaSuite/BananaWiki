@@ -19,7 +19,7 @@ from typing import Any
 from flask import current_app
 from werkzeug.datastructures import FileStorage
 
-from ....core.i18n import FALLBACK, META_KEY, valid_code
+from ....core.i18n import FALLBACK, META_KEY, renamed, valid_code
 from ....core.json import loads as safe_json_loads
 from ... import settings
 from ...i18n import BUILTIN_LANGUAGES, catalog, language_switches
@@ -132,7 +132,7 @@ def validate_pack(payload: Any) -> tuple[str, dict[str, Any], int]:
     }}
     ignored = 0
     mismatched = []
-    for key, value in payload.items():
+    for key, value in renamed(payload).items():
         if key == META_KEY:
             continue
         if not isinstance(key, str) or not isinstance(value, str):

@@ -25,10 +25,10 @@ def wiki(portal, make_account, make_wiki, query):
     query("UPDATE hosting_settings SET platform_oauth_enabled = 1 WHERE id = 1")
     inst = make_wiki(make_account(), "roundthree")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth, urls
+        from bananawiki.hosting import sso, urls
 
-        client_id, secret = oauth.rotate_credentials(inst["id"])
-        redirect_uri = urls.instance_url(inst) + "/platform-oauth/callback"
+        client_id, secret = sso.rotate_credentials(inst["id"])
+        redirect_uri = urls.instance_url(inst) + "/platform-sso/callback"
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
     return {"id": client_id, "redirect_uri": redirect_uri, "inst": inst, "auth": {"Authorization": f"Basic {basic}"}}
 
@@ -39,7 +39,7 @@ def _params(wiki, **extra):
 
 
 def _url(wiki, **extra) -> str:
-    return "/oauth/authorize?" + urlencode(_params(wiki, **extra))
+    return "/sso/authorize?" + urlencode(_params(wiki, **extra))
 
 
 def _code(client, url: str) -> str:
@@ -51,13 +51,13 @@ def _code(client, url: str) -> str:
 
 
 def _token(client, wiki, code):
-    return client.post("/oauth/token", headers=wiki["auth"], data={
+    return client.post("/sso/token", headers=wiki["auth"], data={
         "grant_type": "authorization_code", "code": code, "redirect_uri": wiki["redirect_uri"],
         "code_verifier": VERIFIER})
 
 
 def _userinfo(client, token):
-    return client.get("/oauth/userinfo", headers={"Authorization": f"Bearer {token}"})
+    return client.get("/sso/userinfo", headers={"Authorization": f"Bearer {token}"})
 
 
 def _enable_two_step(portal, account) -> str:
@@ -158,9 +158,9 @@ def test_apps_get_auth_time_and_amr_too(web, make_account, login, make_app):
     login(web, owner)
     params = {"response_type": "code", "client_id": app["client_id"], "redirect_uri": REDIRECT, "state": "s",
               "code_challenge": CHALLENGE, "code_challenge_method": "S256", "scope": "profile"}
-    code = _code(web, "/oauth/authorize?" + urlencode(params))
+    code = _code(web, "/sso/authorize?" + urlencode(params))
     basic = base64.b64encode(f"{app['client_id']}:{app['secret']}".encode()).decode()
-    token = web.post("/oauth/token", headers={"Authorization": f"Basic {basic}"}, data={
+    token = web.post("/sso/token", headers={"Authorization": f"Basic {basic}"}, data={
         "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT,
         "code_verifier": VERIFIER}).get_json()
     assert isinstance(token["auth_time"], int) and token["amr"] == ["pwd"]
@@ -290,10 +290,10 @@ def test_no_fresh_sign_in_and_no_link_while_acting(web, make_account, login, wik
     refused = web.get(_url(wiki, prompt="login"))
     assert parse_qs(urlparse(refused.headers["Location"]).query)["error"] == ["login_required"]
     token = _token(web, wiki, _code(web, _url(wiki))).get_json()["access_token"]
-    linked = web.post("/oauth/link", headers=wiki["auth"], json={"access_token": token, "wiki_user_id": "u1",
+    linked = web.post("/sso/link", headers=wiki["auth"], json={"access_token": token, "wiki_user_id": "u1",
                                                                  "wiki_username": "member"})
     assert linked.status_code == 403
-    by_id = web.post("/oauth/link", headers=wiki["auth"], json={"account_id": user["id"], "wiki_user_id": "u1",
+    by_id = web.post("/sso/link", headers=wiki["auth"], json={"account_id": user["id"], "wiki_user_id": "u1",
                                                                 "wiki_username": "member"})
     assert by_id.status_code == 403, "an acting token never counts as the person's own sign-in"
     assert query("SELECT COUNT(*) AS n FROM hosting_oauth_account_links", one=True)["n"] == 0

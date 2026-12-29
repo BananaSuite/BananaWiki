@@ -14,11 +14,11 @@ the same events in ``hosting_oauth_app_signouts``, one row per app the account
 allowed or holds a token for, and fetch them from the same endpoint with their
 own client credentials (without ``wiki_user_id``: an app keeps its own link to
 the portal account). Signing out of any wiki or app asks the portal to sign the
-account out of all of them (``POST /oauth/signout``), and signing out of the
+account out of all of them (``POST /sso/signout``), and signing out of the
 portal does too: one sign-out ends the account's sessions across the suite.
 
 Wikis fetch their rows with their client credentials
-(``GET /oauth/signouts?after=<id>``, see :mod:`.routes.oauth`) every minute
+(``GET /sso/signouts?after=<id>``, see :mod:`.routes.sso`) every minute
 and end the sessions that the linked wiki account started through platform
 sign-in *before* the row was written. Fetching a row twice, or every row
 again after the portal was restored from a backup, therefore never ends a

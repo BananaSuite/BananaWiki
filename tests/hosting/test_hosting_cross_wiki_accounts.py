@@ -27,10 +27,10 @@ def wiki(portal, owner, make_wiki, query):
     query("UPDATE hosting_settings SET platform_oauth_enabled = 1 WHERE id = 1")
     inst = make_wiki(owner, "shared")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth, urls
+        from bananawiki.hosting import sso, urls
 
-        client_id, secret = oauth.rotate_credentials(inst["id"])
-        redirect_uri = urls.instance_url(inst) + "/platform-oauth/callback"
+        client_id, secret = sso.rotate_credentials(inst["id"])
+        redirect_uri = urls.instance_url(inst) + "/platform-sso/callback"
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
     return {"id": client_id, "secret": secret, "redirect_uri": redirect_uri, "inst": inst,
             "auth": {"Authorization": f"Basic {basic}"}}
@@ -42,17 +42,17 @@ def _params(wiki, **extra):
 
 
 def _authorize_get(client, wiki, **extra):
-    return client.get("/oauth/authorize?" + urlencode(_params(wiki, **extra)))
+    return client.get("/sso/authorize?" + urlencode(_params(wiki, **extra)))
 
 
 def _allow(client, wiki):
-    response = client.post("/oauth/authorize?" + urlencode(_params(wiki)), data={"action": "allow"})
+    response = client.post("/sso/authorize?" + urlencode(_params(wiki)), data={"action": "allow"})
     assert response.status_code == 302
     return parse_qs(urlparse(response.headers["Location"]).query)["code"][0]
 
 
 def _token(client, wiki, code):
-    return client.post("/oauth/token", headers=wiki["auth"], data={
+    return client.post("/sso/token", headers=wiki["auth"], data={
         "grant_type": "authorization_code", "code": code, "redirect_uri": wiki["redirect_uri"],
         "code_verifier": VERIFIER})
 
@@ -69,7 +69,7 @@ def _asks_to_continue(response):
 
 
 def _signouts(client, wiki, after=0):
-    return client.get(f"/oauth/signouts?after={after}", headers=wiki["auth"])
+    return client.get(f"/sso/signouts?after={after}", headers=wiki["auth"])
 
 
 # Consent, then a confirmed sign-in every time
@@ -87,7 +87,7 @@ def test_consent_is_asked_once_then_each_sign_in_is_confirmed(portal, web, make_
     again = _authorize_get(web, wiki)
     assert _asks_to_continue(again), "later sign-ins: one click on the portal, never straight back to the wiki"
     assert member["username"] in again.get_data(as_text=True)
-    allowed = web.post("/oauth/authorize?" + urlencode(_params(wiki)), data={"action": "allow"})
+    allowed = web.post("/sso/authorize?" + urlencode(_params(wiki)), data={"action": "allow"})
     assert parse_qs(urlparse(allowed.headers["Location"]).query)["state"] == ["s1"]
     assert _token(web, wiki, _code_in(allowed)).status_code == 200
     asked = _authorize_get(web, wiki, prompt="consent")
@@ -97,7 +97,7 @@ def test_consent_is_asked_once_then_each_sign_in_is_confirmed(portal, web, make_
 def test_the_owner_only_confirms_on_their_own_wiki(web, owner, login, wiki, query):
     login(web, owner)
     assert _asks_to_continue(_authorize_get(web, wiki)), "no consent page, but still a click"
-    assert _code_in(web.post("/oauth/authorize?" + urlencode(_params(wiki)), data={"action": "allow"}))
+    assert _code_in(web.post("/sso/authorize?" + urlencode(_params(wiki)), data={"action": "allow"}))
     assert query("SELECT account_id FROM hosting_oauth_grants") == [{"account_id": owner["id"]}]
 
 
@@ -114,7 +114,7 @@ def test_a_collaborator_is_asked_like_anyone_else(portal, web, owner, make_accou
 
 def test_denying_remembers_nothing(web, make_account, login, wiki, query):
     login(web, make_account())
-    denied = web.post("/oauth/authorize?" + urlencode(_params(wiki)), data={"action": "deny"})
+    denied = web.post("/sso/authorize?" + urlencode(_params(wiki)), data={"action": "deny"})
     assert parse_qs(urlparse(denied.headers["Location"]).query)["error"] == ["access_denied"]
     assert query("SELECT * FROM hosting_oauth_grants") == []
     assert _authorize_get(web, wiki).status_code == 200
@@ -132,11 +132,11 @@ def test_use_another_account_signs_out_of_the_portal_and_comes_back(web, make_ac
     first, second = make_account(), make_account()
     login(web, first)
     _allow(web, wiki)
-    url = "/oauth/authorize?" + urlencode(_params(wiki))
+    url = "/sso/authorize?" + urlencode(_params(wiki))
     switched = web.post(url, data={"action": "switch"})
     location = urlparse(switched.headers["Location"])
     assert switched.status_code == 302 and location.path == "/login"
-    assert parse_qs(location.query)["next"][0].startswith("/oauth/authorize?")
+    assert parse_qs(location.query)["next"][0].startswith("/sso/authorize?")
     assert "code=" not in switched.headers["Location"]
     assert urlparse(web.get(url).headers["Location"]).path == "/login", "signed out of the portal"
     login(web, second)
@@ -163,8 +163,8 @@ def test_impersonation_gets_no_code_once_app_sign_in_is_switched_off(portal, web
 def test_a_redirect_uri_with_control_characters_is_refused(web, make_account, login, wiki, query, uri):
     login(web, make_account())
     params = _params(wiki, redirect_uri=uri)
-    assert web.get("/oauth/authorize?" + urlencode(params)).status_code == 400
-    allowed = web.post("/oauth/authorize?" + urlencode(params), data={"action": "allow"})
+    assert web.get("/sso/authorize?" + urlencode(params)).status_code == 400
+    allowed = web.post("/sso/authorize?" + urlencode(params), data={"action": "allow"})
     assert allowed.status_code in (302, 400) and "code=" not in allowed.headers.get("Location", "")
     assert query("SELECT * FROM hosting_oauth_authorization_codes") == []
 
@@ -177,7 +177,7 @@ def test_the_wiki_sign_ins_page_lists_and_signs_out(web, make_account, login, wi
     login(web, member)
     _token(web, wiki, _allow(web, wiki))
     page = web.get("/account/wikis").get_data(as_text=True)
-    assert "shared" in page and "/platform-oauth/login" in page
+    assert "shared" in page and "/platform-sso/login" in page
     response = web.post(f"/account/wikis/{wiki['inst']['id']}/sign-out")
     assert response.headers["Location"].endswith("/account/wikis")
     events = _signouts(web, wiki).get_json()["events"]
@@ -209,7 +209,7 @@ def test_sign_out_of_every_wiki(portal, web, owner, make_account, make_wiki, log
     member = make_account()
     login(web, member)
     _token(web, wiki, _allow(web, wiki))
-    response = web.post("/oauth/revoke", data={"next": "/account/wikis"})
+    response = web.post("/sso/revoke", data={"next": "/account/wikis"})
     assert response.headers["Location"].endswith("/account/wikis")
     assert [event["reason"] for event in _signouts(web, wiki).get_json()["events"]] == ["signed_out"]
 
@@ -226,7 +226,7 @@ def test_an_impersonating_administrator_cannot_sign_someone_out(portal, web, mak
     web.post(f"/admin/accounts/{member['id']}/impersonate", data={"current_password": PASSWORD})
     assert web.get("/account/wikis").status_code == 200
     assert web.post(f"/account/wikis/{wiki['inst']['id']}/sign-out").status_code == 403
-    assert web.post("/oauth/revoke").status_code == 403
+    assert web.post("/sso/revoke").status_code == 403
 
 
 def test_open_wiki_signs_in_through_the_portal(web, owner, login, wiki):
@@ -240,7 +240,7 @@ def test_open_wiki_is_the_plain_address_without_credentials(web, owner, make_wik
     make_wiki(owner, "fresh")
     query("UPDATE instances SET oauth_client_id = NULL")
     login(web, owner)
-    assert "/platform-oauth/login" not in web.get("/dashboard").get_data(as_text=True)
+    assert "/platform-sso/login" not in web.get("/dashboard").get_data(as_text=True)
 
 
 # Single sign-out: the events wikis fetch
@@ -248,20 +248,20 @@ def test_open_wiki_is_the_plain_address_without_credentials(web, owner, make_wik
 
 def test_signouts_need_the_wikis_credentials_and_show_only_its_own(portal, web, owner, make_account, make_wiki,
                                                                     login, wiki):
-    assert web.get("/oauth/signouts").status_code == 401
+    assert web.get("/sso/signouts").status_code == 401
     wrong = base64.b64encode(f"{wiki['id']}:nope".encode()).decode()
-    assert web.get("/oauth/signouts", headers={"Authorization": f"Basic {wrong}"}).status_code == 401
+    assert web.get("/sso/signouts", headers={"Authorization": f"Basic {wrong}"}).status_code == 401
     other = make_wiki(owner, "other")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth
+        from bananawiki.hosting import sso
 
-        other_id, other_secret = oauth.rotate_credentials(other["id"])
+        other_id, other_secret = sso.rotate_credentials(other["id"])
     member = make_account()
     login(web, member)
     _token(web, wiki, _allow(web, wiki))
-    web.post("/oauth/revoke")
+    web.post("/sso/revoke")
     other_auth = base64.b64encode(f"{other_id}:{other_secret}".encode()).decode()
-    assert web.get("/oauth/signouts", headers={"Authorization": f"Basic {other_auth}"}).get_json() == {
+    assert web.get("/sso/signouts", headers={"Authorization": f"Basic {other_auth}"}).get_json() == {
         "events": [], "latest": 0, "more": False}
     mine = _signouts(web, wiki).get_json()
     assert len(mine["events"]) == 1 and mine["latest"] == mine["events"][0]["id"]
@@ -270,7 +270,7 @@ def test_signouts_need_the_wikis_credentials_and_show_only_its_own(portal, web, 
 
 @pytest.mark.parametrize("after", ["-1", "x", "1" * 30, "١"])
 def test_a_bad_cursor_is_refused(web, wiki, after):
-    assert web.get(f"/oauth/signouts?after={after}", headers=wiki["auth"]).status_code == 400
+    assert web.get(f"/sso/signouts?after={after}", headers=wiki["auth"]).status_code == 400
 
 
 def _known_to_wiki(web, login, wiki, account):
@@ -279,7 +279,7 @@ def _known_to_wiki(web, login, wiki, account):
     It then signs out of the portal, which signs it out of every wiki too: one ``signed_out`` event."""
     login(web, account)
     _token(web, wiki, _allow(web, wiki))
-    linked = web.post("/oauth/link", headers=wiki["auth"], json={
+    linked = web.post("/sso/link", headers=wiki["auth"], json={
         "account_id": account["id"], "wiki_user_id": f"w-{account['username']}", "wiki_username": account["username"]})
     assert linked.get_json() == {"ok": True}
     web.post("/logout")
@@ -335,7 +335,7 @@ def test_old_signouts_are_pruned(portal, web, make_account, login, wiki, query):
     member = make_account()
     _known_to_wiki(web, login, wiki, member)
     login(web, member)
-    web.post("/oauth/revoke")
+    web.post("/sso/revoke")
     query("UPDATE hosting_oauth_signouts SET created_at = '2020-01-01 00:00:00'")
     with portal.app_context(), connection_scope():
         from bananawiki.hosting import signouts

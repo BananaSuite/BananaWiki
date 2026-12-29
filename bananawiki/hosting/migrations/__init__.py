@@ -60,7 +60,7 @@ MIGRATIONS = (
     v20_no_easy_mode.upgrade,  # 19 -> 20
 )
 LATEST = BASELINE + len(MIGRATIONS)
-SCHEMA_VERSION = 20  # the version schema.sql describes
+SCHEMA_VERSION = 21  # the version schema.sql describes
 
 SIGNUP_MODES = ("open", "invite", "closed")
 

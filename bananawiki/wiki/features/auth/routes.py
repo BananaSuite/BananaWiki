@@ -195,9 +195,9 @@ def logout():
     # its other wikis and its apps (BananaChat, BananaGit). Someone acting on the account only leaves.
     user = auth.current_user()
     if user is not None and not auth.on_behalf():
-        from . import platform_oauth
+        from . import platform_sso
 
-        platform_oauth.sign_out_everywhere(user["id"])
+        platform_sso.sign_out_everywhere(user["id"])
     auth.end_session()
     auth.flash_t("auth.signed_out", "info")
     return redirect(url_for("auth.login"))

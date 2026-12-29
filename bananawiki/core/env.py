@@ -53,8 +53,9 @@ class Env:
         *,
         minimum: int | None = None,
         maximum: int | None = None,
+        aliases: tuple[str, ...] = (),
     ) -> int:
-        value = self.raw(name)
+        value = self.raw(name, *aliases)
         if value is None or not value.strip():
             return default
         try:

@@ -1,4 +1,7 @@
-"""OAuth 2.0 provider for platform sign-in on hosted wikis.
+"""Single sign-on (SSO) for hosted wikis and apps: the portal as an OAuth 2.0 provider.
+
+The database keeps the names it had before the rename to SSO (``hosting_oauth_*`` tables, ``oauth_*`` columns,
+``oauth.*`` moderation-log entries), and so does the standard metadata address.
 
 Each wiki is a confidential client. Its secret is stored twice: as the 1.4
 salted digest ``<salt>$sha256(salt + secret)`` (used to authenticate the wiki)
@@ -12,7 +15,7 @@ then satisfy. Access tokens are opaque, stored as SHA-256 digests, live one
 hour and are checked against the database on every use, so revoking them and
 suspending or deleting the account take effect at once.
 
-Apps other than wikis (:mod:`.oauth_apps`) share the codes and tokens tables
+Apps other than wikis (:mod:`.sso_apps`) share the codes and tokens tables
 (their codes carry the scopes they were allowed) and these functions.
 
 Each code and token remembers the portal sign-in it came from: ``auth_time``
@@ -53,11 +56,14 @@ from ..core.crypto import sha256_hex
 from ..core.timeutil import now_sql, sql_in
 from . import accounts, settings, signouts, urls
 from .db import db
-from .runtime import OAuthClient
+from .runtime import SSOClient
 
 CODE_SECONDS = 300
 TOKEN_SECONDS = 3600
 SCOPE = "openid profile"
+# Where the endpoints are, and where they were before the rename to SSO (still served, see routes.sso).
+PATH = "/sso"
+LEGACY_PATH = "/oauth"
 MAX_AGE_LIMIT = 86400
 # What a portal session's sign-in used (hosting_account_sessions.auth_method), as RFC 8176 values.
 _AMR = {"totp": ("pwd", "otp"), "recovery_code": ("pwd", "otp")}
@@ -132,7 +138,7 @@ def rotate_credentials(instance_id: str) -> tuple[str, str]:
     return client_id, secret
 
 
-def client_for(inst: dict[str, Any]) -> OAuthClient | None:
+def client_for(inst: dict[str, Any]) -> SSOClient | None:
     """The credentials to give a wiki, creating or re-issuing them when needed."""
     if not enabled() or inst["status"] == "terminated":
         return None
@@ -140,7 +146,7 @@ def client_for(inst: dict[str, Any]) -> OAuthClient | None:
     client_id = inst.get("oauth_client_id")
     if not client_id or not secret or not check_secret(inst.get("oauth_client_secret_hash"), secret):
         client_id, secret = rotate_credentials(inst["id"])
-    return OAuthClient(client_id=client_id, client_secret=secret, portal_base=urls.portal_base_url(),
+    return SSOClient(client_id=client_id, client_secret=secret, portal_base=urls.portal_base_url(),
                        instance_id=inst["id"], signin_mode=inst.get("platform_signin_mode") or "")
 
 
@@ -190,7 +196,7 @@ def redirect_allowed(inst: dict[str, Any], redirect_uri: str) -> bool:
 def issue_code(client_id: str, account_id: str, redirect_uri: str, challenge: str, method: str,
                scope: str = "", *, auth_time: int | None = None, amr: str = "",
                act: dict[str, Any] | None = None, keep_signed_in: bool = True) -> str:
-    """A new authorization code; *scope* is an app's (:mod:`.oauth_apps`), empty for a wiki.
+    """A new authorization code; *scope* is an app's (:mod:`.sso_apps`), empty for a wiki.
 
     *auth_time* and *amr* describe the portal sign-in behind it (:func:`sign_in_facts`); *act* is the
     ``hosting_impersonation_logs`` row when an administrator acting as the account signs in.
@@ -436,7 +442,7 @@ def signin_url(inst: dict[str, Any], base: str | None = None) -> str:
     base = urls.instance_url(inst) if base is None else base
     if not base or not enabled() or not inst.get("oauth_client_id") or inst.get("status") == "terminated":
         return base
-    return base.rstrip("/") + "/platform-oauth/login"
+    return base.rstrip("/") + "/platform-sso/login"
 
 
 # Sign-up from an app (prompt=create)
@@ -452,6 +458,11 @@ def signup_state() -> str:
     return settings.signup_mode()
 
 
+def is_authorize_request(next_url: str | None) -> bool:
+    """Whether *next_url* (a path on the portal) is a wiki's or an app's request to sign somebody in."""
+    return bool(next_url) and next_url.startswith((f"{PATH}/authorize?", f"{LEGACY_PATH}/authorize?"))  # type: ignore[union-attr]
+
+
 def continuing_client(next_url: str | None) -> dict[str, str] | None:
     """The wiki or app the authorize request *next_url* (a path on the portal) continues to:
     ``{"client_id", "name", "url"}``, where ``url`` opens its sign-in. None for any other path, and for a
@@ -459,16 +470,16 @@ def continuing_client(next_url: str | None) -> dict[str, str] | None:
 
     The name and the address come from the client's registration, never from the request.
     """
-    from . import oauth_apps
+    from . import sso_apps
 
-    if not next_url or not next_url.startswith("/oauth/authorize?") or len(next_url) > 4096:
+    if not next_url or not is_authorize_request(next_url) or len(next_url) > 4096:
         return None
     client_id = dict(parse_qsl(urlsplit(next_url).query)).get("client_id", "").strip()
     inst = instance_for_client(client_id)
     if inst is not None:
         address = signin_url(inst)
         return {"client_id": client_id, "name": inst["subdomain"], "url": address} if address else None
-    app = oauth_apps.for_client(client_id)
+    app = sso_apps.for_client(client_id)
     if app is None or app["status"] != "approved":
         return None
     address = app["homepage_url"] or next(

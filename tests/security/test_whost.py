@@ -163,26 +163,26 @@ def test_w5_w3_signing_out_other_devices_reaches_platform_sign_in(
     user = make_account()
     wiki = make_wiki(make_account())
     with portal.test_request_context("/"), connection_scope(portal.extensions["bananawiki.hosting.database"]):
-        from bananawiki.hosting import oauth, urls
+        from bananawiki.hosting import sso, urls
 
-        client_id, secret = oauth.rotate_credentials(wiki["id"])
+        client_id, secret = sso.rotate_credentials(wiki["id"])
         redirect_uri = urls.instance_url(wiki) + "/auth/platform/callback"
     thief = portal.test_client()
     login(thief, user)
-    authorize = thief.post(f"/oauth/authorize?response_type=code&client_id={client_id}&redirect_uri={redirect_uri}"
+    authorize = thief.post(f"/sso/authorize?response_type=code&client_id={client_id}&redirect_uri={redirect_uri}"
                            f"&state=s&code_challenge={CHALLENGE}&code_challenge_method=S256", data={"action": "allow"})
     code = parse_qs(urlparse(authorize.headers["Location"]).query)["code"][0]
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
-    token = thief.post("/oauth/token", headers={"Authorization": f"Basic {basic}"}, data={
+    token = thief.post("/sso/token", headers={"Authorization": f"Basic {basic}"}, data={
         "grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
         "code_verifier": VERIFIER}).get_json()["access_token"]
-    assert thief.get("/oauth/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert thief.get("/sso/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
     login(web, user)
     assert web.post("/account/sessions/logout-all").status_code == 302
 
     assert thief.get("/dashboard").status_code == 302
-    assert thief.get("/oauth/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    assert thief.get("/sso/userinfo", headers={"Authorization": f"Bearer {token}"}).status_code == 401
     queued = query("SELECT instance_id FROM hosting_oauth_signouts WHERE account_id = ?", (user["id"],))
     assert [row["instance_id"] for row in queued] == [wiki["id"]]
     assert web.get("/account").status_code == 200  # the device that asked stays signed in to the portal

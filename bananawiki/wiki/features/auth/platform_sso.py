@@ -1,6 +1,6 @@
 """Single sign-on with the hosting portal (OAuth 2.0 authorization code + PKCE).
 
-Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules:
+Configured by ``BW_PLATFORM_SSO_*`` (see ``config.platform_sso``). The rules:
 
 * Wiki accounts are found through ``platform_oauth_links`` (the portal's
   stable account id), not by matching usernames. Links made by 1.4, which
@@ -18,13 +18,13 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   the portal's origin only; private addresses (and plain HTTP) are allowed
   only when the configured portal itself is on a private network.
 * Errors shown to people are translated messages; details go to the log.
-* The first platform sign-in on this wiki asks what to do (``/platform-oauth/connect``):
+* The first platform sign-in on this wiki asks what to do (``/platform-sso/connect``):
   create a new wiki account (a free name is suggested when the portal name is
   taken, reserved or invalid here) or connect an account the person already
   has here, proven with its password and two-step code. Nothing is matched by
   user name alone.
 * Single sign-out: the ``auth.platform_signouts`` job fetches the portal's
-  sign-outs (``/oauth/signouts``) and ends the platform sessions (those with
+  sign-outs (``/sso/signouts``) and ends the platform sessions (those with
   ``auth_method`` ``platform_oauth…``) of the linked wiki account that
   started before each sign-out. Sessions started with the wiki's own password
   are the wiki's business and stay. A sign-out because the portal account no
@@ -56,7 +56,7 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   claim makes a platform sign-in here as long as the portal's (30 days, or
   until the browser closes), like the wiki's own "Stay signed in" box.
 * Signing out here signs the portal account out of the whole suite
-  (:func:`sign_out_everywhere`, the portal's ``POST /oauth/signout``): the
+  (:func:`sign_out_everywhere`, the portal's ``POST /sso/signout``): the
   portal and every wiki and app it signed in to, which end their sessions
   when they next fetch the portal's sign-outs.
 * A hosting administrator acting as a portal account (the portal's ``act``)
@@ -87,19 +87,19 @@ from ... import accounts
 from ...db import db
 from ...registry import emit
 
-log = logging.getLogger("bananawiki.platform_oauth")
+log = logging.getLogger("bananawiki.platform_sso")
 
-STATE_KEY = "_platform_oauth_states"
-PENDING_KEY = "_platform_oauth_pending"
+STATE_KEY = "_platform_sso_states"
+PENDING_KEY = "_platform_sso_pending"
 # An invite code from a /signup link while new accounts come through the portal: the connect page offers it.
-INVITE_KEY = "_platform_oauth_invite"
+INVITE_KEY = "_platform_sso_invite"
 STATE_TTL_SECONDS = 600
 MAX_STATES = 5
 MAX_RESPONSE_BYTES = 256 * 1024
 REQUIRED = ("client_id", "client_secret", "authorize_url", "token_url", "userinfo_url", "portal_base")
 
 
-class OAuthError(Exception):
+class SSOError(Exception):
     """A failed sign-on step; ``key`` is the translation key shown to the person."""
 
     def __init__(self, key: str, detail: str = ""):
@@ -108,8 +108,8 @@ class OAuthError(Exception):
 
 
 def config() -> dict[str, str] | None:
-    """The OAuth settings, or None when single sign-on is off or incomplete."""
-    values = current_app.config["BW"].platform_oauth
+    """The SSO settings, or None when single sign-on is off or incomplete."""
+    values = current_app.config["BW"].platform_sso
     if not values or not all(values.get(key) for key in REQUIRED):
         return None
     return values
@@ -124,7 +124,7 @@ def instance_id() -> str:
 
 def _verifier(state: str) -> str:
     """PKCE code verifier, derived from the state so nothing secret is stored in the cookie."""
-    return crypto.derive(current_app.config["BW"].secret_key, "platform-oauth-pkce:" + state)
+    return crypto.derive(current_app.config["BW"].secret_key, "platform-sso-pkce:" + state)
 
 
 def _challenge(verifier: str) -> str:
@@ -132,12 +132,12 @@ def _challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-_CALLBACKS = {"link": "auth.platform_oauth_link_callback", "confirm": "auth.platform_oauth_confirm_callback",
+_CALLBACKS = {"link": "auth.platform_sso_link_callback", "confirm": "auth.platform_sso_confirm_callback",
               "password": "auth.password_setup_callback"}
 
 
 def redirect_uri(purpose: str) -> str:
-    return url_for(_CALLBACKS.get(purpose, "auth.platform_oauth_callback"), _external=True)
+    return url_for(_CALLBACKS.get(purpose, "auth.platform_sso_callback"), _external=True)
 
 
 def authorize_url(purpose: str, *, next_url: str = "", user_id: str | None = None, fresh: bool = False,
@@ -178,7 +178,7 @@ def consume_state(state: str, purpose: str) -> dict[str, Any]:
     entry = states.pop(state, None) if state else None
     session[STATE_KEY] = states
     if not entry or entry.get("purpose") != purpose or time.time() - entry.get("at", 0) > STATE_TTL_SECONDS:
-        raise OAuthError("auth.oauth.error.expired")
+        raise SSOError("auth.sso.error.expired")
     return entry
 
 
@@ -217,7 +217,7 @@ def _call(method: str, url: str, *, form: dict[str, Any] | None = None, json_bod
     cfg = config()
     assert cfg is not None
     if not url or _origin(url) != _origin(cfg["portal_base"]):
-        raise OAuthError("auth.oauth.error.portal", f"{url!r} is not on the portal's origin")
+        raise SSOError("auth.sso.error.portal", f"{url!r} is not on the portal's origin")
     sent = {"Accept": "application/json", **(headers or {}), **(_client_auth(cfg) if client_auth else {})}
     body = None
     if form is not None:
@@ -232,7 +232,7 @@ def _call(method: str, url: str, *, form: dict[str, Any] | None = None, json_bod
         response = http.request(method, url, headers=sent, body=body, max_bytes=MAX_RESPONSE_BYTES,
                                 allow_private=private, schemes=schemes)
     except http.HttpError as error:
-        raise OAuthError("auth.oauth.error.portal", str(error)) from error
+        raise SSOError("auth.sso.error.portal", str(error)) from error
     try:
         data = json.loads(response.body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
@@ -253,7 +253,7 @@ def exchange_code(code: str, state: str, purpose: str) -> str:
     }, client_auth=True)
     token = data.get("access_token") if status == 200 and isinstance(data, dict) else None
     if not token or not isinstance(token, str):
-        raise OAuthError("auth.oauth.error.portal", f"token endpoint answered {status}")
+        raise SSOError("auth.sso.error.portal", f"token endpoint answered {status}")
     return token
 
 
@@ -281,7 +281,7 @@ def _acting(data: dict[str, Any]) -> dict[str, Any] | None:
     now = time.time()
     if (not isinstance(sub, str) or not sub.strip() or len(sub) > 200 or not isinstance(name, str)
             or type(expires) is not int or not now < expires <= now + 86400):
-        raise OAuthError("auth.oauth.error.portal", "userinfo with an invalid act")
+        raise SSOError("auth.sso.error.portal", "userinfo with an invalid act")
     return {"sub": sub.strip(), "admin": name.strip()[:200] or sub.strip(),
             "expires_at": to_sql(datetime.fromtimestamp(expires, UTC))}
 
@@ -292,11 +292,11 @@ def fetch_identity(token: str) -> Identity:
     assert cfg is not None
     status, data = _call("GET", cfg["userinfo_url"], headers={"Authorization": f"Bearer {token}"})
     if status != 200 or not isinstance(data, dict):
-        raise OAuthError("auth.oauth.error.portal", f"userinfo answered {status}")
+        raise SSOError("auth.sso.error.portal", f"userinfo answered {status}")
     account_id = str(data.get("sub") or "").strip()
     username = str(data.get("username") or data.get("preferred_username") or "").strip()
     if not account_id or not username:
-        raise OAuthError("auth.oauth.error.portal", "userinfo without sub/username")
+        raise SSOError("auth.sso.error.portal", "userinfo without sub/username")
     auth_time = data.get("auth_time")
     amr = data.get("amr")
     return Identity(account_id[:200], username[:200], auth_time if type(auth_time) is int else None,
@@ -320,7 +320,7 @@ def acting_refusal(identity: Identity) -> str | None:
     if not settings.get("platform_allow_acting"):
         return "auth.acting.error.not_allowed"
     if identity.act["sub"] == identity.sub:
-        return "auth.oauth.error.portal"
+        return "auth.sso.error.portal"
     return None
 
 
@@ -343,8 +343,14 @@ def _portal_post(key: str, payload: dict[str, Any]) -> None:
         return
     status, data = _call("POST", cfg[key], json_body={**payload, "instance_id": instance_id()}, client_auth=True)
     if status != 200 or not (isinstance(data, dict) and data.get("ok")):
-        raise OAuthError("auth.oauth.error.account_taken" if status == 409 else "auth.oauth.error.portal",
+        raise SSOError("auth.sso.error.account_taken" if status == 409 else "auth.sso.error.portal",
                          f"{key} answered {status}")
+
+
+def _beside_token(cfg: dict[str, str], name: str) -> str:
+    """The portal endpoint *name*, next to the token endpoint the portal gave: under ``/sso``, or ``/oauth``
+    on a portal from before the rename."""
+    return cfg["token_url"].rsplit("/", 1)[0] + "/" + name
 
 
 # Links
@@ -357,10 +363,10 @@ def sign_out_everywhere(user_id: str) -> bool:
     link = link_of(user_id) if cfg is not None else None
     if link is None:
         return False
-    url = cfg.get("signout_url") or cfg["portal_base"].rstrip("/") + "/oauth/signout"  # type: ignore[union-attr]
+    url = cfg.get("signout_url") or _beside_token(cfg, "signout")  # type: ignore[arg-type,union-attr]
     try:
         status, _data = _call("POST", url, form={"account_id": link["account_id"]}, client_auth=True)
-    except OAuthError as error:
+    except SSOError as error:
         log.warning("Signing out of the portal failed: %s", error)
         return False
     if status != 200:
@@ -443,7 +449,7 @@ def confirm_link(account_id: str, user: dict[str, Any]) -> bool:
     code, status = _call("GET", url, client_auth=True)
     if code != 200 or not isinstance(status, dict) or not isinstance(status.get("linked"), bool):
         # Only the portal's answer drops a link: a busy or failing portal (429, 5xx) fails this sign-in.
-        raise OAuthError("auth.oauth.error.portal", f"link status answered {code}")
+        raise SSOError("auth.sso.error.portal", f"link status answered {code}")
     if (status["linked"] and str(status.get("hosting_account_id") or "") == account_id
             and str(status.get("wiki_user_id") or "") == str(user["id"])):
         return True
@@ -458,7 +464,7 @@ def confirm_link(account_id: str, user: dict[str, Any]) -> bool:
 def link(user: dict[str, Any], account_id: str, portal_username: str) -> None:
     """Link *user* to a portal account, on the portal and locally."""
     if linked_user(account_id) is not None or link_of(user["id"]) is not None:
-        raise OAuthError("auth.oauth.error.account_taken")
+        raise SSOError("auth.sso.error.account_taken")
     _portal_post("link_url", {"account_id": account_id, "wiki_user_id": user["id"],
                               "wiki_username": user["username"]})
     _store_link(user, account_id, portal_username)
@@ -520,7 +526,7 @@ DELETING_REASONS = frozenset({"deleted_everywhere"})
 
 
 def signouts_url(cfg: dict[str, str]) -> str:
-    return cfg.get("signouts_url") or cfg["portal_base"].rstrip("/") + "/oauth/signouts"
+    return cfg.get("signouts_url") or _beside_token(cfg, "signouts")
 
 
 def _signout_cursor() -> int:
@@ -623,7 +629,7 @@ def apply_signouts() -> int:
         query = {"after": cursor, **({"instance_id": instance_id()} if instance_id() else {})}
         try:
             status, data = _call("GET", f"{url}?{urlencode(query)}", client_auth=True)
-        except OAuthError as error:
+        except SSOError as error:
             log.warning("Platform sign-outs could not be fetched: %s", error)
             return ended
         if status == 404:

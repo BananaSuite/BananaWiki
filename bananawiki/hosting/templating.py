@@ -14,7 +14,7 @@ from ..core import eggs, mascot, web
 from ..core.assets import asset_url
 from ..core.i18n import _PLACEHOLDER
 from ..core.timeutil import is_past, parse, utcnow
-from . import attention, auth, i18n, notifications, oauth, settings, urls
+from . import attention, auth, i18n, notifications, settings, sso, urls
 
 
 def format_datetime(value: Any, fmt: str = "%Y-%m-%d %H:%M UTC") -> str:
@@ -406,12 +406,12 @@ def _json_script(value: Any) -> Markup:
 
 def wiki_open_url(item: dict[str, Any]) -> str:
     """Where "Open wiki" leads: through platform sign-in when the wiki offers it, else its address."""
-    from . import oauth
+    from . import sso
 
     url = item.get("url") or ""
     if not url or auth.impersonating():
         return url
-    return oauth.signin_url(item, url)
+    return sso.signin_url(item, url)
 
 
 def install(app: Flask) -> None:
@@ -444,5 +444,5 @@ def install(app: Flask) -> None:
             "email_ready": notifications.configured, "mascot": mascot,
             "email_paused": settings.email_paused, "easter_eggs": easter_eggs,
             "easter_egg_config": easter_egg_config, "goto_menu": goto_menu,
-            "signup_return": oauth.signup_return,
+            "signup_return": sso.signup_return, "is_sso_request": sso.is_authorize_request,
         }

@@ -1,7 +1,7 @@
 """E-PEEL: what signing in through the hosting portal is called.
 
-E-PEEL (Electronic Pass for Entry, Enrolment and Login) is the authentication service behind the portal's
-OAuth 2.0 sign-in: "Sign in with E-PEEL" on a wiki or an app. It is optional (the portal offers it while its
+E-PEEL (Electronic Pass for Entry, Enrolment and Login) is the portal's single sign-on (SSO) service: "Sign in
+with E-PEEL" on a wiki or an app. Underneath it speaks OAuth 2.0. It is optional (the portal offers it while its
 administrators leave platform sign-in on, and each wiki or app chooses to use it) and it has no accounts of
 its own: it works with the hosting platform's accounts, passwords, two-step codes and database.
 

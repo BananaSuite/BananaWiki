@@ -19,7 +19,7 @@
     {% else %}
     <details class="disclosure">
       <summary>{{ t('auth.methods.disconnect') }}</summary>
-      <form method="post" action="{{ url_for('auth.platform_oauth_unlink_account') }}" class="form" data-confirm="{{ t('auth.methods.disconnect_confirm') }}">
+      <form method="post" action="{{ url_for('auth.platform_sso_unlink_account') }}" class="form" data-confirm="{{ t('auth.methods.disconnect_confirm') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {{ m.current_password('unlink-password', back=back) }}
         <div><button class="btn btn--danger-quiet btn--small" type="submit">{{ t('auth.methods.disconnect') }}</button></div>
@@ -31,7 +31,7 @@
     <p class="cluster"><span class="badge">{{ t('auth.methods.not_connected') }}</span>
       <span class="muted small">{{ t('auth.methods.hosting_none') }}</span></p>
     {% if not on_behalf %}
-    <form method="post" action="{{ url_for('auth.platform_oauth_link_account') }}" class="form">
+    <form method="post" action="{{ url_for('auth.platform_sso_link_account') }}" class="form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {{ m.current_password('link-password', hint=t('auth.methods.connect_hint'), back=back) }}
       <div><button class="btn" type="submit">{{ t('auth.methods.connect') }}</button></div>

@@ -8,7 +8,7 @@ The portal's approval queues (sources):
 * ``merges.awaiting``    account merges both owners confirmed, waiting for an
                          administrator to run them;
 * ``apps.review``        apps accounts registered (or renamed), waiting for an
-                         administrator to approve them (see :mod:`.oauth_apps`);
+                         administrator to approve them (see :mod:`.sso_apps`);
 * ``email.recovery_paused`` (1 or 0) the day's share of email for password
                          resets is spent: nobody can recover an account by
                          email until it frees up (see :mod:`.email`).

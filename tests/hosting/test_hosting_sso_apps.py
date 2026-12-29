@@ -24,7 +24,7 @@ def _authorize_url(app, **extra):
     params = {"response_type": "code", "client_id": app["client_id"], "redirect_uri": REDIRECT, "state": "xyz",
               "code_challenge": CHALLENGE, "code_challenge_method": "S256", "scope": "profile"}
     params.update(extra)
-    return "/oauth/authorize?" + urlencode({k: v for k, v in params.items() if v is not None})
+    return "/sso/authorize?" + urlencode({k: v for k, v in params.items() if v is not None})
 
 
 def _allow(client, app, **extra):
@@ -35,7 +35,7 @@ def _allow(client, app, **extra):
 
 def _token(client, app, code, *, verifier=VERIFIER, secret=None, redirect=REDIRECT):
     basic = base64.b64encode(f"{app['client_id']}:{secret or app['secret']}".encode()).decode()
-    return client.post("/oauth/token", headers={"Authorization": f"Basic {basic}"}, data={
+    return client.post("/sso/token", headers={"Authorization": f"Basic {basic}"}, data={
         "grant_type": "authorization_code", "code": code, "redirect_uri": redirect, "code_verifier": verifier})
 
 
@@ -47,7 +47,7 @@ def _sign_in_to(web, app, user, login, **extra):
 
 
 def _userinfo(portal, token):
-    return portal.test_client().get("/oauth/userinfo", headers={"Authorization": f"Bearer {token}"})
+    return portal.test_client().get("/sso/userinfo", headers={"Authorization": f"Bearer {token}"})
 
 
 # Metadata
@@ -57,14 +57,14 @@ def test_metadata_is_hidden_while_platform_sign_in_is_off(web):
     assert web.get("/.well-known/oauth-authorization-server").status_code == 404
 
 
-def test_metadata_describes_the_endpoints(web, oauth_on):
+def test_metadata_describes_the_endpoints(web, sso_on):
     response = web.get("/.well-known/oauth-authorization-server")
     data = response.get_json()
     assert response.status_code == 200
-    assert data["authorization_endpoint"].endswith("/oauth/authorize")
-    assert data["token_endpoint"].endswith("/oauth/token") and data["userinfo_endpoint"].endswith("/oauth/userinfo")
+    assert data["authorization_endpoint"].endswith("/sso/authorize")
+    assert data["token_endpoint"].endswith("/sso/token") and data["userinfo_endpoint"].endswith("/sso/userinfo")
     assert data["code_challenge_methods_supported"] == ["S256"] and data["scopes_supported"] == ["profile", "email"]
-    assert data["issuer"] == data["authorization_endpoint"].rsplit("/oauth/", 1)[0]
+    assert data["issuer"] == data["authorization_endpoint"].rsplit("/sso/", 1)[0]
 
 
 # Registering apps
@@ -92,14 +92,14 @@ def test_an_administrators_app_is_approved_at_once(make_app, make_account):
     "\n\n",
     "\n".join(f"https://a{i}.example.org/cb" for i in range(6)),
 ])
-def test_redirect_uris_are_checked(portal, make_account, oauth_on, uris):
+def test_redirect_uris_are_checked(portal, make_account, sso_on, uris):
     from bananawiki.hosting.errors import ServiceError
 
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
         with pytest.raises(ServiceError):
-            oauth_apps.create(make_account(), "App", "", "", uris, actor_id=None)
+            sso_apps.create(make_account(), "App", "", "", uris, actor_id=None)
 
 
 def test_loopback_http_redirects_are_allowed_for_development(make_app, make_account):
@@ -112,24 +112,24 @@ def test_duplicate_redirect_uris_are_kept_once(make_app, make_account):
 
 
 @pytest.mark.parametrize("name", ["x", " ", "a" * 61, "bad\x00name"])
-def test_names_are_checked(portal, make_account, oauth_on, name):
+def test_names_are_checked(portal, make_account, sso_on, name):
     from bananawiki.hosting.errors import ServiceError
 
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
         with pytest.raises(ServiceError):
-            oauth_apps.create(make_account(), name, "", "", REDIRECT, actor_id=None)
+            sso_apps.create(make_account(), name, "", "", REDIRECT, actor_id=None)
 
 
-def test_homepage_must_be_https(portal, make_account, oauth_on):
+def test_homepage_must_be_https(portal, make_account, sso_on):
     from bananawiki.hosting.errors import ServiceError
 
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
         with pytest.raises(ServiceError):
-            oauth_apps.create(make_account(), "App", "", "http://example.org", REDIRECT, actor_id=None)
+            sso_apps.create(make_account(), "App", "", "http://example.org", REDIRECT, actor_id=None)
 
 
 def test_accounts_have_a_limit_but_administrators_do_not(make_app, make_account, query):
@@ -155,9 +155,9 @@ def test_registering_in_a_loop_stops_even_when_apps_are_deleted(portal, make_app
     for number in range(10):
         app = make_app(owner, f"App {number}")
         with portal.test_request_context("/"), connection_scope():
-            from bananawiki.hosting import oauth_apps
+            from bananawiki.hosting import sso_apps
 
-            oauth_apps.delete(oauth_apps.get(app["id"]), actor_id=owner["id"])
+            sso_apps.delete(sso_apps.get(app["id"]), actor_id=owner["id"])
     with pytest.raises(ServiceError) as error:
         make_app(owner, "One too many")
     assert error.value.key == "hosting.apps.error.too_many"
@@ -176,7 +176,7 @@ def test_developer_pages_are_hidden_while_platform_sign_in_is_off(web, make_acco
     assert web.get("/account/developer-apps/abc").status_code == 404
 
 
-def test_an_account_creates_manages_and_deletes_an_app_in_the_portal(web, make_account, login, oauth_on, query):
+def test_an_account_creates_manages_and_deletes_an_app_in_the_portal(web, make_account, login, sso_on, query):
     login(web, make_account())
     page = web.get("/account/developer-apps")
     assert page.status_code == 200 and "Register an app" in page.get_data(as_text=True)
@@ -199,7 +199,7 @@ def test_an_account_creates_manages_and_deletes_an_app_in_the_portal(web, make_a
     assert gone.status_code == 302 and _count(query, "hosting_oauth_apps") == 0
 
 
-def test_a_bad_form_keeps_what_was_typed(web, make_account, login, oauth_on):
+def test_a_bad_form_keeps_what_was_typed(web, make_account, login, sso_on):
     login(web, make_account())
     response = web.post("/account/developer-apps", data={"name": "My Forge", "redirect_uris": "http://x.example/cb",
                                                          "form_nonce": _nonce(web)})
@@ -233,16 +233,16 @@ def test_renaming_an_approved_app_sends_it_back_but_redirects_do_not(portal, mak
     admin, owner = make_account(admin=True), make_account()
     app = make_app(owner)
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.review(oauth_apps.get(app["id"]), "approve", actor_id=admin["id"])
-        current = oauth_apps.get(app["id"])
-        same = oauth_apps.update(current, current["name"], "", "", "https://other.example.org/cb", actor=owner)
+        sso_apps.review(sso_apps.get(app["id"]), "approve", actor_id=admin["id"])
+        current = sso_apps.get(app["id"])
+        same = sso_apps.update(current, current["name"], "", "", "https://other.example.org/cb", actor=owner)
         assert same["status"] == "approved" and same["redirect_uris"] == ["https://other.example.org/cb"]
-        renamed = oauth_apps.update(same, "Bananagit Official", "", "", "https://other.example.org/cb", actor=owner)
+        renamed = sso_apps.update(same, "Bananagit Official", "", "", "https://other.example.org/cb", actor=owner)
         assert renamed["status"] == "pending"
-        oauth_apps.review(renamed, "approve", actor_id=admin["id"])
-        again = oauth_apps.update(oauth_apps.get(app["id"]), "Final name", "", "", "https://other.example.org/cb",
+        sso_apps.review(renamed, "approve", actor_id=admin["id"])
+        again = sso_apps.update(sso_apps.get(app["id"]), "Final name", "", "", "https://other.example.org/cb",
                                   actor=admin)
         assert again["status"] == "approved"  # an administrator's own change needs no second review
 
@@ -251,9 +251,9 @@ def test_changing_redirects_never_leaves_the_old_ones_usable(web, portal, make_a
     owner = make_account(admin=True)
     app = make_app(owner)
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.update(oauth_apps.get(app["id"]), app["name"], "", "", "https://new.example.org/cb", actor=owner)
+        sso_apps.update(sso_apps.get(app["id"]), app["name"], "", "", "https://new.example.org/cb", actor=owner)
     login(web, owner)
     assert web.get(_authorize_url(app)).status_code == 400
 
@@ -317,9 +317,9 @@ def test_an_apps_owner_in_trouble_takes_the_app_with_them(portal, web, make_app,
     admin, owner, user = make_account(admin=True), make_account(), make_account()
     app = make_app(owner)
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.review(oauth_apps.get(app["id"]), "approve", actor_id=admin["id"])
+        sso_apps.review(sso_apps.get(app["id"]), "approve", actor_id=admin["id"])
     login(web, user)
     assert web.get(_authorize_url(app)).status_code == 200
     query("UPDATE accounts SET suspended = 1 WHERE id = ?", (owner["id"],))
@@ -442,15 +442,15 @@ def test_tokens_in_the_query_string_are_not_accepted(portal, web, make_app, make
     app = make_app(owner)
     token = _sign_in_to(web, app, owner, login)["access_token"]
     client = portal.test_client()
-    assert client.get(f"/oauth/userinfo?access_token={token}").status_code == 401
-    assert client.get("/oauth/userinfo", headers={"Authorization": "Basic " + token}).status_code == 401
+    assert client.get(f"/sso/userinfo?access_token={token}").status_code == 401
+    assert client.get("/sso/userinfo", headers={"Authorization": "Basic " + token}).status_code == 401
 
 
 def test_client_secret_may_come_in_the_form_too(web, make_app, make_account, login):
     owner = make_account(admin=True)
     app = make_app(owner)
     login(web, owner)
-    response = web.post("/oauth/token", data={
+    response = web.post("/sso/token", data={
         "grant_type": "authorization_code", "code": _allow(web, app)["code"][0], "redirect_uri": REDIRECT,
         "code_verifier": VERIFIER, "client_id": app["client_id"], "client_secret": app["secret"]})
     assert response.status_code == 200
@@ -462,30 +462,30 @@ def test_app_credentials_do_not_open_the_wiki_endpoints(portal, web, make_app, m
     token = _sign_in_to(web, app, owner, login)["access_token"]
     basic = {"Authorization": "Basic " + base64.b64encode(f"{app['client_id']}:{app['secret']}".encode()).decode()}
     client = portal.test_client()
-    assert client.get("/oauth/link-status?account_id=" + owner["id"], headers=basic).status_code == 401
+    assert client.get("/sso/link-status?account_id=" + owner["id"], headers=basic).status_code == 401
     # Sign-outs are the one endpoint apps share with wikis: they get their own, without wiki accounts.
-    signed_out = client.get("/oauth/signouts?after=0", headers=basic)
+    signed_out = client.get("/sso/signouts?after=0", headers=basic)
     assert signed_out.status_code == 200 and signed_out.get_json()["events"] == []
-    assert client.post("/oauth/link", headers=basic, json={"account_id": owner["id"], "wiki_user_id": "1",
+    assert client.post("/sso/link", headers=basic, json={"account_id": owner["id"], "wiki_user_id": "1",
                                                            "access_token": token}).status_code == 403
-    assert client.post("/oauth/unlink", headers=basic, json={"account_id": owner["id"]}).status_code == 403
+    assert client.post("/sso/unlink", headers=basic, json={"account_id": owner["id"]}).status_code == 403
     assert _count(query, "hosting_oauth_account_links") == 0
 
 
 def test_wiki_credentials_still_work_and_wikis_still_see_the_admin_flag(portal, web, make_account, make_wiki, login,
-                                                                         oauth_on):
+                                                                         sso_on):
     admin = make_account(admin=True)
     wiki = make_wiki(admin, "stillworks")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth, urls
+        from bananawiki.hosting import sso, urls
 
-        client_id, secret = oauth.rotate_credentials(wiki["id"])
+        client_id, secret = sso.rotate_credentials(wiki["id"])
         redirect_uri = urls.instance_url(wiki) + "/auth/platform/callback"
     login(web, admin)
     params = {"response_type": "code", "client_id": client_id, "redirect_uri": redirect_uri}
-    location = web.post("/oauth/authorize?" + urlencode(params), data={"action": "allow"}).headers["Location"]
+    location = web.post("/sso/authorize?" + urlencode(params), data={"action": "allow"}).headers["Location"]
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
-    token = web.post("/oauth/token", headers={"Authorization": f"Basic {basic}"}, data={
+    token = web.post("/sso/token", headers={"Authorization": f"Basic {basic}"}, data={
         "grant_type": "authorization_code", "code": parse_qs(urlparse(location).query)["code"][0],
         "redirect_uri": redirect_uri}).get_json()
     assert token["scope"] == "openid profile"
@@ -501,9 +501,9 @@ def test_suspending_an_app_ends_its_tokens_at_once(portal, web, make_app, make_a
     token = _sign_in_to(web, app, admin, login)["access_token"]
     assert _userinfo(portal, token).status_code == 200
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.review(oauth_apps.get(app["id"]), "suspend", actor_id=admin["id"], note="abuse")
+        sso_apps.review(sso_apps.get(app["id"]), "suspend", actor_id=admin["id"], note="abuse")
     assert _userinfo(portal, token).status_code == 401
     assert web.get(_authorize_url(app)).status_code == 403
 
@@ -523,9 +523,9 @@ def test_rotating_the_secret_retires_the_old_one_and_the_tokens(portal, web, mak
     token = _sign_in_to(web, app, owner, login)["access_token"]
     unused = _allow(web, app)["code"][0]
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        new_secret = oauth_apps.rotate_secret(oauth_apps.get(app["id"]), actor_id=owner["id"])
+        new_secret = sso_apps.rotate_secret(sso_apps.get(app["id"]), actor_id=owner["id"])
     assert _userinfo(portal, token).status_code == 401
     assert _token(web, app, unused, secret=new_secret).status_code == 400  # the unused code went too
     assert _token(web, app, _allow(web, app)["code"][0], secret=app["secret"]).status_code == 401
@@ -548,9 +548,9 @@ def test_deleting_an_app_revokes_everything(portal, web, make_app, make_account,
     app = make_app(owner)
     token = _sign_in_to(web, app, owner, login)["access_token"]
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.delete(oauth_apps.get(app["id"]), actor_id=owner["id"])
+        sso_apps.delete(sso_apps.get(app["id"]), actor_id=owner["id"])
     assert _userinfo(portal, token).status_code == 401
     assert _count(query, "hosting_oauth_app_grants") == 0 and _count(query, "hosting_oauth_access_tokens") == 0
 
@@ -578,7 +578,7 @@ def test_signing_out_everywhere_also_ends_app_tokens(portal, web, make_app, make
     owner = make_account(admin=True)
     app = make_app(owner)
     token = _sign_in_to(web, app, owner, login)["access_token"]
-    assert web.post("/oauth/revoke").status_code == 302
+    assert web.post("/sso/revoke").status_code == 302
     assert _userinfo(portal, token).status_code == 401
 
 
@@ -629,9 +629,9 @@ def test_a_merge_moves_apps_and_widens_consent(portal, web, make_app, make_accou
     login(web, source)
     _allow(web, app, scope="profile email")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.merge_accounts(source["id"], target["id"])
+        sso_apps.merge_accounts(source["id"], target["id"])
     owner = query("SELECT account_id FROM hosting_oauth_apps WHERE id = ?", (own["id"],), one=True)
     assert owner == {"account_id": target["id"]}
     assert query("SELECT account_id, scope FROM hosting_oauth_app_grants") == [
@@ -642,10 +642,10 @@ def test_merging_keeps_the_widest_consent_of_the_two(portal, make_app, make_acco
     app = make_app(make_account(admin=True))
     source, target = make_account(), make_account()
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import oauth_apps
+        from bananawiki.hosting import sso_apps
 
-        oauth_apps.remember_consent(source["id"], app["id"], "profile email")
-        oauth_apps.remember_consent(target["id"], app["id"], "profile")
-        oauth_apps.merge_accounts(source["id"], target["id"])
+        sso_apps.remember_consent(source["id"], app["id"], "profile email")
+        sso_apps.remember_consent(target["id"], app["id"], "profile")
+        sso_apps.merge_accounts(source["id"], target["id"])
     assert query("SELECT account_id, scope FROM hosting_oauth_app_grants") == [
         {"account_id": target["id"], "scope": "profile email"}]

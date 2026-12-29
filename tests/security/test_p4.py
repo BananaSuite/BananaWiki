@@ -1,4 +1,4 @@
-"""Regression tests for the PW4 findings of the full re-audit pass 10 (hosting portal: OAuth link loops,
+"""Regression tests for the PW4 findings of the full re-audit pass 10 (hosting portal: SSO link loops,
 server-to-server limits, API tokens, pause and resume)."""
 
 from __future__ import annotations
@@ -45,22 +45,22 @@ def test_pw4_1_link_loop_records_one_event_a_day(portal, web, make_account, make
     wiki = make_wiki(owner, "churnwiki")
     verifier = "v" * 64
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    redirect = "https://churnwiki.example/platform-oauth/callback"
+    redirect = "https://churnwiki.example/platform-sso/callback"
     with _services(portal):
-        from bananawiki.hosting import oauth
+        from bananawiki.hosting import sso
 
-        client_id, secret = oauth.rotate_credentials(wiki["id"])
-        code = oauth.issue_code(client_id, owner["id"], redirect, challenge, "S256")
-    answer = web.post("/oauth/token", data={"grant_type": "authorization_code", "code": code, "client_id": client_id,
+        client_id, secret = sso.rotate_credentials(wiki["id"])
+        code = sso.issue_code(client_id, owner["id"], redirect, challenge, "S256")
+    answer = web.post("/sso/token", data={"grant_type": "authorization_code", "code": code, "client_id": client_id,
                                             "client_secret": secret, "redirect_uri": redirect,
                                             "code_verifier": verifier})
     assert answer.status_code == 200
     token = answer.get_json()["access_token"]
     credentials = {"client_id": client_id, "client_secret": secret}
     for _ in range(20):
-        assert web.post("/oauth/link", json={**credentials, "access_token": token, "wiki_user_id": "7"}).status_code \
+        assert web.post("/sso/link", json={**credentials, "access_token": token, "wiki_user_id": "7"}).status_code \
             == 200
-        assert web.post("/oauth/unlink", json={**credentials, "account_id": owner["id"]}).status_code == 200
+        assert web.post("/sso/unlink", json={**credentials, "account_id": owner["id"]}).status_code == 200
     linked = query("SELECT COUNT(*) AS n FROM hosting_events WHERE action = 'oauth.linked'", one=True)["n"]
     assert linked == 1, "relinking the same account to the same wiki is logged once a day"
 
@@ -68,13 +68,13 @@ def test_pw4_1_link_loop_records_one_event_a_day(portal, web, make_account, make
 # PW4-2: with platform sign-in off, the server-to-server paths count against the global limit
 
 
-def test_pw4_2_disabled_oauth_paths_count_against_the_global_limit(tmp_path, monkeypatch):
+def test_pw4_2_disabled_sso_paths_count_against_the_global_limit(tmp_path, monkeypatch):
     from bananawiki.hosting import app as hosting_app
 
     monkeypatch.setattr(hosting_app, "GLOBAL_RATE_LIMIT", 5)
     client = build_portal(tmp_path).test_client()
-    codes = [client.post("/oauth/token").status_code for _ in range(4)]
-    codes += [client.get("/oauth/userinfo", headers={"Authorization": "Bearer x"}).status_code for _ in range(3)]
+    codes = [client.post("/sso/token").status_code for _ in range(4)]
+    codes += [client.get("/sso/userinfo", headers={"Authorization": "Bearer x"}).status_code for _ in range(3)]
     assert codes == [404] * 5 + [429] * 2
 
 

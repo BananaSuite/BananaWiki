@@ -26,6 +26,13 @@
 * `bananawiki serve` runs the read-aloud queue in the same process, so a wiki started that way with Piper installed (`pip install -e '.[tts]'`) reads pages aloud.
 * The portal's "page not found" keeps the navigation of the account signed in.
 
+### OAuth is now called SSO
+
+* The portal's sign-in for wikis and apps is called **single sign-on (SSO)** everywhere: in the portal and wiki settings (English, Italian, German), the documentation, the addresses, the environment variables and the code. E-PEEL stays the name on the button.
+* The portal's endpoints move from `/oauth/…` to `/sso/…` and a wiki's sign-in pages from `/platform-oauth/…` to `/platform-sso/…`. The former addresses keep answering, with the same checks and limits, so BananaChat, BananaGit and other apps set up before keep working. The server metadata names the new ones.
+* `BW_PLATFORM_SSO_*` and `HOSTING_SSO_CLIENT_RATE` replace `BW_PLATFORM_OAUTH_*` and `HOSTING_OAUTH_CLIENT_RATE`, which are still read when the new ones are not set. Uploaded language files keep their texts under the former keys.
+* No database change: tables, columns and moderation-log entries keep their names, as does the standard metadata address `/.well-known/oauth-authorization-server`.
+
 ### E-PEEL
 
 * Signing in to a wiki or an app through the hosting portal now has a name: **E-PEEL**, short for Electronic Pass for Entry, Enrolment and Login. It is the authentication service behind the portal's OAuth 2.0 sign-in. It is optional, and it has no accounts of its own: it works with the hosting platform's accounts, passwords, two-step codes and database.

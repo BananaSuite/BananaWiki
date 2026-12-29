@@ -93,7 +93,7 @@ def allow_form_action(url: str) -> None:
 
     Chromium also checks ``form-action`` against the redirects that follow a
     form submission, under the policy of the page holding the form. A page
-    whose form is answered with a redirect to another site (the OAuth consent
+    whose form is answered with a redirect to another site (the SSO consent
     and account-linking steps) must therefore list that site. Only the origin
     is added, never a path; a URL without a plain http(s) origin is ignored.
     """

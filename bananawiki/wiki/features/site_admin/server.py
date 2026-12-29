@@ -83,7 +83,7 @@ def restart(master_pid: int) -> None:
 
 def _secrets() -> list[str]:
     cfg = current_app.config["BW"]
-    values = [cfg.secret_key, cfg.setup_token, *cfg.platform_oauth.values()]
+    values = [cfg.secret_key, cfg.setup_token, *cfg.platform_sso.values()]
     return [value for value in values if value and len(value) >= 8]
 
 

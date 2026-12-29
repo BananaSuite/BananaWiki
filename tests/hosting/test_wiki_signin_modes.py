@@ -16,9 +16,9 @@ from conftest import PASSWORD, make_config
 
 from bananawiki.core.ratelimit import SqlLimiter
 from bananawiki.wiki.db import connection_scope
-from bananawiki.wiki.features.auth import platform_oauth, routes_recovery, signin_modes
+from bananawiki.wiki.features.auth import platform_sso, routes_recovery, signin_modes
 from tests.features.pages_support import set_feature
-from tests.features.test_auth_oauth import OAUTH_ENV, FakePortal, _callback, _start
+from tests.features.test_auth_sso import SSO_ENV, FakePortal, _callback, _start
 from tests.features.test_auth_two_step import _next_code, enrol, signed_in
 
 LINKED_AT = "2026-01-01 00:00:00"
@@ -27,8 +27,8 @@ LINKED_AT = "2026-01-01 00:00:00"
 @pytest.fixture
 def portal(monkeypatch):
     fake = FakePortal()
-    monkeypatch.setattr(platform_oauth.http, "request", fake.request)
-    monkeypatch.setattr(platform_oauth, "portal_is_private", lambda url: False)
+    monkeypatch.setattr(platform_sso.http, "request", fake.request)
+    monkeypatch.setattr(platform_sso, "portal_is_private", lambda url: False)
     return fake
 
 
@@ -37,7 +37,7 @@ def build(app_factory):
     """A wiki with platform sign-in configured; ``mode`` is the host's BW_PLATFORM_SIGNIN_MODE."""
 
     def make(mode: str | None = None, *, stored: str | None = None, configured: bool = True):
-        environ = dict(OAUTH_ENV) if configured else {}
+        environ = dict(SSO_ENV) if configured else {}
         if mode is not None:
             environ["BW_PLATFORM_SIGNIN_MODE"] = mode
         wiki = app_factory(environ=environ)
@@ -85,8 +85,8 @@ def audit_rows(wiki, action):
     return database(wiki).all("SELECT * FROM audit_log WHERE action = ? ORDER BY id", (action,))
 
 
-PLATFORM_ROUTES = ("/platform-oauth/login", "/platform-oauth/callback?code=x&state=y", "/platform-oauth/connect",
-                   "/platform-oauth/signup", "/platform-oauth/merge")
+PLATFORM_ROUTES = ("/platform-sso/login", "/platform-sso/callback?code=x&state=y", "/platform-sso/connect",
+                   "/platform-sso/signup", "/platform-sso/merge")
 
 
 # Configuration
@@ -112,9 +112,9 @@ def test_without_platform_sign_in_the_mode_is_always_local(build):
     assert mode_of(wiki) == "local"
     client = wiki.test_client()
     page = client.get("/login").get_data(as_text=True)
-    assert 'name="password"' in page and "/platform-oauth/login" not in page
+    assert 'name="password"' in page and "/platform-sso/login" not in page
     assert password_sign_in(client, user_in(wiki, "bob")).status_code == 302
-    assert client.get("/platform-oauth/login").status_code == 404
+    assert client.get("/platform-sso/login").status_code == 404
     assert client.get("/login/recovery").status_code == 302
 
 
@@ -127,13 +127,13 @@ def test_local_mode_hides_the_portal_and_closes_its_routes(build, portal):
     link(wiki, portal, bob, "acct-bob")
     client = wiki.test_client()
     page = client.get("/login").get_data(as_text=True)
-    assert 'name="password"' in page and "/platform-oauth/login" not in page
+    assert 'name="password"' in page and "/platform-sso/login" not in page
     for path in PLATFORM_ROUTES:
         assert client.get(path).status_code == 404, path
-    assert client.post("/platform-oauth/merge", data={"username": "bob", "password": PASSWORD}).status_code == 404
+    assert client.post("/platform-sso/merge", data={"username": "bob", "password": PASSWORD}).status_code == 404
     assert password_sign_in(client, bob).status_code == 302
     assert client.get("/settings/link-platform-account").status_code == 404
-    assert client.get("/platform-oauth/link-callback?state=x").status_code == 404
+    assert client.get("/platform-sso/link-callback?state=x").status_code == 404
     assert client.post("/settings/unlink-platform-account", data={"password": PASSWORD}).status_code == 404
     assert "/settings/link-platform-account" not in client.get("/settings/security").get_data(as_text=True)
     # The link made earlier stays, unused.
@@ -148,7 +148,7 @@ def test_both_mode_offers_the_password_form_and_the_portal(build, portal):
     bob = user_in(wiki, "bob")
     link(wiki, portal, bob, "acct-bob")
     page = wiki.test_client().get("/login").get_data(as_text=True)
-    assert 'name="password"' in page and "/platform-oauth/login" in page
+    assert 'name="password"' in page and "/platform-sso/login" in page
     assert password_sign_in(wiki.test_client(), bob).status_code == 302
     client = wiki.test_client()
     platform_sign_in(client, portal, "acct-bob", "bob")
@@ -163,7 +163,7 @@ def test_platform_mode_shows_only_the_portal(build):
     database(wiki).execute("UPDATE site_settings SET open_signup = 1")
     page = wiki.test_client().get("/login?next=/page/home").get_data(as_text=True)
     assert 'name="password"' not in page and 'href="/signup"' not in page
-    assert 'class="btn btn--block btn--primary" href="/platform-oauth/login?next=/page/home"' in page
+    assert 'class="btn btn--block btn--primary" href="/platform-sso/login?next=/page/home"' in page
     assert "Your account here is created when you first sign in" in page
     assert "/login/recovery" not in page, "the recovery page is not advertised"
 
@@ -196,7 +196,7 @@ def test_platform_mode_session_conflict_page_offers_the_portal(build, portal):
     response = first.get("/_probe/private")
     assert response.headers["Location"].split("?")[0].endswith("/session-conflict")
     page = first.get(response.headers["Location"]).get_data(as_text=True)
-    assert 'name="password"' not in page and "/platform-oauth/login" in page
+    assert 'name="password"' not in page and "/platform-sso/login" in page
 
 
 def test_platform_mode_sends_sign_up_through_the_portal_with_the_invite(build, portal):
@@ -205,16 +205,16 @@ def test_platform_mode_sends_sign_up_through_the_portal_with_the_invite(build, p
     chief = user_in(wiki, "chief", role="admin")
     db.insert("invite_codes", {"code": "ABCD-1234", "created_by": chief["id"], "max_uses": 1})
     client = wiki.test_client()
-    assert client.get("/signup").headers["Location"].endswith("/platform-oauth/login")
+    assert client.get("/signup").headers["Location"].endswith("/platform-sso/login")
     refused = client.post("/signup", data={"username": "newbie", "password": "x" * 20, "confirm_password": "x" * 20})
-    assert refused.headers["Location"].endswith("/platform-oauth/login")
+    assert refused.headers["Location"].endswith("/platform-sso/login")
     assert db.scalar("SELECT COUNT(*) FROM users WHERE username = 'newbie'") == 0
-    assert client.get("/signup?code=abcd-1234").headers["Location"].endswith("/platform-oauth/login")
+    assert client.get("/signup?code=abcd-1234").headers["Location"].endswith("/platform-sso/login")
     response = platform_sign_in(client, portal, "acct-new", "newbie")
-    assert response.headers["Location"].endswith("/platform-oauth/connect")
-    page = client.get("/platform-oauth/connect").get_data(as_text=True)
+    assert response.headers["Location"].endswith("/platform-sso/connect")
+    page = client.get("/platform-sso/connect").get_data(as_text=True)
     assert 'value="ABCD-1234"' in page, "the invite code of the link is offered"
-    created = client.post("/platform-oauth/signup", data={"username": "newbie", "invite_code": "ABCD-1234"})
+    created = client.post("/platform-sso/signup", data={"username": "newbie", "invite_code": "ABCD-1234"})
     assert created.status_code == 302
     newbie = db.one("SELECT * FROM users WHERE username = 'newbie'")
     assert db.scalar("SELECT account_id FROM platform_oauth_links WHERE user_id = ?", (newbie["id"],)) == "acct-new"
@@ -226,10 +226,10 @@ def test_platform_mode_new_accounts_follow_the_sign_up_policy(build, portal):
     db = database(wiki)
     client = wiki.test_client()
     platform_sign_in(client, portal, "acct-new", "newbie")
-    refused = client.post("/platform-oauth/signup", data={"username": "newbie"})
+    refused = client.post("/platform-sso/signup", data={"username": "newbie"})
     assert refused.status_code == 400, "closed sign-up needs an invite"
     db.execute("UPDATE site_settings SET open_signup = 1, approval_required = 1")
-    created = client.post("/platform-oauth/signup", data={"username": "newbie"})
+    created = client.post("/platform-sso/signup", data={"username": "newbie"})
     assert created.headers["Location"].endswith("/account-status")
     assert db.scalar("SELECT approval_status FROM users WHERE username = 'newbie'") == "pending"
 
@@ -243,10 +243,10 @@ def test_platform_mode_members_connect_their_existing_account_with_password_and_
     wiki = build("platform")  # the host switches the same wiki to hosting accounts only
     client = wiki.test_client()
     platform_sign_in(client, portal, "acct-bob", "bobby")
-    response = client.post("/platform-oauth/merge", data={"username": "bob", "password": PASSWORD})
-    assert response.headers["Location"].endswith("/platform-oauth/merge"), "the code comes next"
+    response = client.post("/platform-sso/merge", data={"username": "bob", "password": PASSWORD})
+    assert response.headers["Location"].endswith("/platform-sso/merge"), "the code comes next"
     assert database(wiki).scalar("SELECT COUNT(*) FROM platform_oauth_links") == 0
-    client.post("/platform-oauth/merge", data={"code": _next_code(secret)})
+    client.post("/platform-sso/merge", data={"code": _next_code(secret)})
     assert database(wiki).scalar("SELECT user_id FROM platform_oauth_links WHERE account_id = 'acct-bob'") \
         == bob["id"]
     assert signed_in(client)
@@ -458,7 +458,7 @@ def test_recovery_is_audited_even_while_the_audit_log_is_off(build):
 def _cli_environ(wiki, monkeypatch, **extra):
     environ = {"BW_ENV": "test", "BW_INSTANCE_DIR": wiki.config["BW"].instance_dir, "BW_SETUP_TOKEN": "tok-123",
                "BW_PASSWORD_HASH_METHOD": "pbkdf2:sha256:1000", "SECRET_KEY": wiki.config["SECRET_KEY"],
-               "BW_BACKGROUND_JOBS": "0", **OAUTH_ENV, **extra}
+               "BW_BACKGROUND_JOBS": "0", **SSO_ENV, **extra}
     for key, value in environ.items():
         monkeypatch.setenv(key, value)
     monkeypatch.delenv("BW_DATABASE_PATH", raising=False)
@@ -522,10 +522,10 @@ def test_a_same_named_account_is_never_linked_by_name(build, portal):
     alex = user_in(wiki, "alex")
     client = wiki.test_client()
     response = platform_sign_in(client, portal, "acct-alex", "alex")
-    assert response.headers["Location"].endswith("/platform-oauth/connect")
+    assert response.headers["Location"].endswith("/platform-sso/connect")
     assert not signed_in(client)
     assert database(wiki).scalar("SELECT COUNT(*) FROM platform_oauth_links") == 0
-    refused = client.post("/platform-oauth/merge", data={"username": "alex", "password": "a guess at it 1"})
+    refused = client.post("/platform-sso/merge", data={"username": "alex", "password": "a guess at it 1"})
     assert refused.status_code == 401 and not signed_in(client)
     assert database(wiki).scalar("SELECT COUNT(*) FROM platform_oauth_links") == 0
     assert portal.links == {} and alex
@@ -548,10 +548,10 @@ def test_a_same_named_account_linked_to_someone_else_is_not_taken_over(build, po
     link(wiki, portal, alex, "acct-real-alex")
     client = wiki.test_client()
     response = platform_sign_in(client, portal, "acct-impostor", "alex")
-    assert response.headers["Location"].endswith("/platform-oauth/connect")
-    page = client.get("/platform-oauth/connect").get_data(as_text=True)
+    assert response.headers["Location"].endswith("/platform-sso/connect")
+    page = client.get("/platform-sso/connect").get_data(as_text=True)
     assert 'value="alex2"' in page, "the name is not offered"
-    refused = client.post("/platform-oauth/merge", data={"username": "alex", "password": PASSWORD})
+    refused = client.post("/platform-sso/merge", data={"username": "alex", "password": PASSWORD})
     assert refused.status_code == 409 and not signed_in(client)
     db = database(wiki)
     assert db.scalar("SELECT user_id FROM platform_oauth_links WHERE account_id = 'acct-real-alex'") == alex["id"]
@@ -604,9 +604,9 @@ def test_a_merge_never_hands_the_sources_link_to_the_target(build, portal):
     # The person behind the source's hosting account connects the merged account with its password.
     client = wiki.test_client()
     response = platform_sign_in(client, portal, "acct-old", "old_alex")
-    assert response.headers["Location"].endswith("/platform-oauth/connect")
+    assert response.headers["Location"].endswith("/platform-sso/connect")
     assert not signed_in(client)
-    assert client.post("/platform-oauth/merge", data={"username": "alex", "password": PASSWORD}).status_code == 302
+    assert client.post("/platform-sso/merge", data={"username": "alex", "password": PASSWORD}).status_code == 302
     assert db.scalar("SELECT user_id FROM platform_oauth_links WHERE account_id = 'acct-old'") == target["id"]
 
 
@@ -616,9 +616,9 @@ def test_a_merge_survives_a_portal_that_cannot_drop_the_link(build, portal, monk
     link(wiki, portal, source, "acct-old")
 
     def unreachable(*_args, **_kwargs):
-        raise platform_oauth.OAuthError("auth.oauth.error.portal", "down")
+        raise platform_sso.SSOError("auth.sso.error.portal", "down")
 
-    monkeypatch.setattr(platform_oauth, "portal_unlink", unreachable)
+    monkeypatch.setattr(platform_sso, "portal_unlink", unreachable)
     _merge(wiki, source, target, delete_source=False)
     db = database(wiki)
     assert db.scalar("SELECT suspended FROM users WHERE id = ?", (source["id"],)) == 1

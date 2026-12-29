@@ -38,7 +38,7 @@ from flask import current_app
 from ..core.i18n import FALLBACK
 from ..core.timeutil import MAX_YEAR, is_past, now_sql, parse, sql_in, to_sql, utcnow
 from ..core.web import one_line
-from . import accounts, certwarm, events, limits, oauth, settings, urls
+from . import accounts, certwarm, events, limits, settings, sso, urls
 from .config import HostingConfig
 from .db import db
 from .errors import ServiceError
@@ -506,7 +506,7 @@ def policy(inst: dict[str, Any]) -> TenantPolicy:
         federation_enabled="*" in federation or inst["id"] in federation,
         tts_disabled=not tts_allowed,
         tts_gpu=gpu,
-        oauth=oauth.client_for(inst),
+        sso=sso.client_for(inst),
         plugin_denylist=config.tenant_plugin_denylist,
         global_tour=settings.flag("global_tour_enabled"),
         memory_mb=config.limits.memory_limit_mb,
@@ -1942,7 +1942,7 @@ def move_to_owner(inst: dict[str, Any], target: dict[str, Any], *, actor_id: str
     everything as it was.
 
     The previous owner is signed out of the wiki and loses its platform
-    sign-in link there (:func:`.oauth.end_former_owner_access`).
+    sign-in link there (:func:`.sso.end_former_owner_access`).
 
     Returns notes for the caller: ``"renamed"`` when an apex wiki had to move
     to hosting mode because the new owner is not an administrator, and
@@ -1969,7 +1969,7 @@ def move_to_owner(inst: dict[str, Any], target: dict[str, Any], *, actor_id: str
                    (inst["id"], target["id"]))
         if previous_owner and previous_owner != target["id"]:
             # Whatever access the caller lets them keep, never the wiki account they connected as its owner.
-            oauth.end_former_owner_access(previous_owner, inst)
+            sso.end_former_owner_access(previous_owner, inst)
             # Nor a custom domain whose DNS they control: it would keep serving the wiki's visitors, and its
             # sign-in callbacks, from wherever they point it. The new owner proves a domain of their own.
             from . import domains
@@ -2129,7 +2129,7 @@ def reset_admin_password(inst: dict[str, Any], *, actor_id: str | None,
                                                     every_admin=_owner_changed(inst))
     except RuntimeFailure as error:
         raise _fail(error) from error
-    oauth.forget_wiki_users(inst["id"], user_ids)
+    sso.forget_wiki_users(inst["id"], user_ids)
     events.record("instance", inst["id"], "instance.admin_password_reset", actor_id,
                   f"{username}: new password; two-step verification turned off; signed out everywhere")
     return username, password

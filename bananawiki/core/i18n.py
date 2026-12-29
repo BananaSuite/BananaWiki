@@ -29,6 +29,19 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 # (another worker); the process that changes them reloads at once.
 CUSTOM_CHECK_SECONDS = 2.0
 _PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+# Keys that were renamed: a language file uploaded before keeps its texts.
+_RENAMED_PREFIXES = {"auth.oauth.": "auth.sso."}
+
+
+def renamed(strings: dict[str, Any]) -> dict[str, Any]:
+    """*strings* under the present names of their keys (a text already under the present name wins)."""
+    moved = {}
+    for old, new in _RENAMED_PREFIXES.items():
+        moved.update({new + key[len(old):]: key for key in strings if key.startswith(old)})
+    if not moved:
+        return strings
+    kept = {key: value for key, value in strings.items() if key not in moved.values()}
+    return {**{key: strings[old] for key, old in moved.items()}, **kept}
 
 
 def valid_code(code: object) -> str:
@@ -122,7 +135,7 @@ class Catalog:
             data = self._read(source)
             if isinstance(data.get(META_KEY), dict):
                 meta.update(data[META_KEY])
-            merged.update({k: v for k, v in data.items() if k != META_KEY and isinstance(v, str)})
+            merged.update(renamed({k: v for k, v in data.items() if k != META_KEY and isinstance(v, str)}))
         self._cache[code] = merged
         self._meta[code] = meta
         return merged

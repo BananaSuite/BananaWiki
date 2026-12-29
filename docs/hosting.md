@@ -12,7 +12,7 @@ Installing it: [deployment](deployment.md#hosting-platform). Every variable:
 
 | Component | Runs as | Does |
 |---|---|---|
-| Portal (`bananawiki.service`, `gunicorn … hosting.wsgi:app`) | the service account, **no Docker access** | Accounts, wikis, policies, the administrator pages, the REST API, OAuth provider for platform sign-in. Owns `hosting.db`. |
+| Portal (`bananawiki.service`, `gunicorn … hosting.wsgi:app`) | the service account, **no Docker access** | Accounts, wikis, policies, the administrator pages, the REST API, SSO provider for platform sign-in. Owns `hosting.db`. |
 | Maintenance (`bananawiki-maintenance.service`, `python -m hosting.maintenance --interval 300`) | the service account | Brings running wikis back after a restart or update, then every 5 minutes: lifts ended suspensions, terminates expired wikis and deletes data after the grace period, suspends wikis far over their storage cap and reopens them once they fit again, renews custom-domain proofs, deletes denied and scheduled accounts, sends the approval digest, prunes sessions, old uploads and moderation-log entries past their retention, publishes the routing table. |
 | Runtime agent (`bananawiki-agent.service`) | root, no network, sandboxed | The only component that talks to Docker, over a local socket that only root and the service account may use. Starts, stops and inspects tenant containers with fixed security options, runs database tasks inside a tenant's sandbox, and writes Caddy's per-wiki routes. |
 | Tenant containers (`bananawiki-tenant:<commit>`) | the tenant directory's owner, read-only root | One wiki each, with its data bind-mounted at `/data`. |
@@ -23,7 +23,7 @@ The contract between the portal and the agent is
 
 ## Isolation
 
-* The portal parses uploads, archives and OAuth requests from the internet,
+* The portal parses uploads, archives and SSO requests from the internet,
   so it has no Docker privileges.
 * The agent accepts only a narrow set of operations and validates every
   argument. The portal chooses which tenant directory runs and within which
@@ -45,7 +45,7 @@ The contract between the portal and the agent is
   the LAN and cloud metadata endpoints such as `169.254.169.254`. Docker
   does not stop either: install the [host firewall](#host-firewall) before
   starting tenants.
-* Secrets for a tenant (its OAuth client secret, its GPU speech token, the
+* Secrets for a tenant (its SSO client secret, its GPU speech token, the
   first administrator's password) reach it through a private `--env-file`,
   never on a command line.
 * Tenant databases are only opened inside the tenant's sandbox: migrations,
@@ -547,7 +547,7 @@ addresses, the limits per address are best effort everywhere (same section).
   on, the portal only offers to do so, and that account has no administrator
   rights anywhere, over customers' wikis included); sessions listed and
   revocable; "sign out other devices" (which also ends the account's
-  platform sign-in sessions on wikis, see [Platform sign-in](#platform-sign-in)). Second-step codes from a browser that
+  platform sign-in sessions on wikis, see [Single sign-on](#single-sign-on-sso)). Second-step codes from a browser that
   passed both steps for the account before are counted apart from everyone
   else's (10 per 5 minutes and 50 a day per browser), so someone who knows
   the password cannot lock the owner out; all browsers together get at most
@@ -707,7 +707,7 @@ Owners create wikis on the dashboard (`/instances/create`) up to
   that account out everywhere, turns off its two-step verification on the
   wiki (recorded in the wiki's audit log and the portal's moderation
   history) and disconnects it from the portal account it was connected to
-  for [platform sign-in](#platform-sign-in): it is the way back in for an
+  for [single sign-on](#single-sign-on-sso): it is the way back in for an
   owner who lost the authenticator app and the recovery codes, who has no
   shell to run `bananawiki reset-two-step` in the tenant;
 * invite collaborators with full access or chosen permissions (collaborators
@@ -821,17 +821,17 @@ domain are refused until an administrator lifts the suspension. Removing a
 collaborator, cancelling a transfer and giving up a custom domain stay
 possible.
 
-### Platform sign-in
+### Single sign-on (SSO)
 
-Every wiki is an OAuth client of the portal, so owners and collaborators sign
-in to their wikis with their portal account (`/platform-oauth/login` on the
+Every wiki is an SSO client of the portal, so owners and collaborators sign
+in to their wikis with their portal account (`/platform-sso/login` on the
 wiki). Only wikis on the same platform take part; there is no sign-in across
 platforms.
 
 Signing in this way is called **E-PEEL**, short for Electronic Pass for Entry,
-Enrolment and Login. E-PEEL is the authentication service behind the portal's
-OAuth 2.0 sign-in, and it is optional: the portal offers it while **Admin →
-Settings → Wiki sign-in with platform accounts** is on, and each wiki and app
+Enrolment and Login. E-PEEL is the portal's single sign-on service, and it is
+optional: the portal offers it while **Admin → Settings → Single sign-on (SSO)
+for wikis and apps** is on, and each wiki and app
 chooses whether to use it. It has no accounts of its own. It works with the
 hosting platform's accounts, passwords, two-step codes and database
 (`hosting.db`), so people sign in with the credentials they use on the portal,
@@ -843,6 +843,14 @@ the person there (each with the long name underneath), and in the messages
 about such sign-ins. The portal keeps its own name (`HOSTING_SERVICE_NAME`),
 and so do its accounts. A portal with a name of its own shows that name in
 the flow instead, and no "E-PEEL".
+
+The endpoints are under `/sso/` on the portal and `/platform-sso/` on a wiki.
+Before the rename to SSO they were under `/oauth/` and `/platform-oauth/`;
+those addresses keep working, with the same rules, for apps and wikis that
+were set up with them. The protocol is OAuth 2.0 (authorization code with
+PKCE), so the server metadata stays at its standard address,
+`/.well-known/oauth-authorization-server`. The tables, columns and
+moderation-log entries keep `oauth` in their names.
 
 * **Consent**: the portal asks once per wiki and remembers the answer. A
   wiki's owner is not asked. Collaborators are asked, since they are added
@@ -888,7 +896,7 @@ the flow instead, and no "E-PEEL".
   (`hosting_oauth_signouts`, kept 30 days; a repeated event replaces the
   identical older one, so signing out again and again never grows the queue).
   Each wiki reads its own events
-  every minute (`GET /oauth/signouts` with its client credentials, job
+  every minute (`GET /sso/signouts` with its client credentials, job
   `auth.platform_signouts`) and ends that account's sessions which were signed
   in through the portal before the event. Sessions signed in with a wiki
   password are left alone. After the account's deletion the wiki also drops
@@ -897,7 +905,7 @@ the flow instead, and no "E-PEEL".
   link between the previous owner's portal account and the wiki account, and
   ends every portal sign-in session of that wiki account up to that moment.
   The wiki does not wait for the event to stop using the link: each sign-in
-  through the portal first asks the portal (`/oauth/link-status`) whether it
+  through the portal first asks the portal (`/sso/link-status`) whether it
   still links the two accounts, and drops a link the portal no longer has.
   An account with two-step verification asks again once its code is in, so a
   sign-in left waiting at the code step does not outlast the link.
@@ -909,10 +917,10 @@ the flow instead, and no "E-PEEL".
 * **One sign-out for the suite.** Signing out of the portal (**Sign out**)
   signs the account out of every wiki and app as above, and ends its portal
   sessions on every device. A wiki or an app the account signed out of asks
-  the portal to do the same (`POST /oauth/signout` with its client
+  the portal to do the same (`POST /sso/signout` with its client
   credentials and `account_id`; an account that never signed in to that
   client gets the same answer and nothing happens). Apps fetch their own
-  sign-outs from `GET /oauth/signouts` with their credentials
+  sign-outs from `GET /sso/signouts` with their credentials
   (`hosting_oauth_app_signouts`, events without `wiki_user_id`), so
   BananaChat and BananaGit end their sessions within a minute too.
 * **Stay signed in.** The portal's sign-in page has the box: a kept session
@@ -933,8 +941,8 @@ the flow instead, and no "E-PEEL".
   `/session/idle`, which ends the session and shows the sign-in page, so
   nothing stays on the screen; a session another tab kept in use goes back.
   The sign-in pages say under the box what leaving it unticked means.
-* **Limits.** A wiki calls the portal's sign-in endpoints (`/oauth/token`,
-  `/oauth/userinfo`, `/oauth/link`, `/oauth/link-status`, `/oauth/signouts`
+* **Limits.** A wiki calls the portal's sign-in endpoints (`/sso/token`,
+  `/sso/userinfo`, `/sso/link`, `/sso/link-status`, `/sso/signouts`
   and the others) from its own address on behalf of all its users, so they
   are not limited per address, nor by the portal's global per-address limit
   (while platform sign-in is off they answer 404 and count against it like
@@ -944,12 +952,12 @@ the flow instead, and no "E-PEEL".
   What fails is counted instead: one network may send 30 wrong client
   credentials or malformed requests (another `grant_type`, no credentials)
   a minute, after which its requests to these endpoints are refused before
-  anything of them is read (the bearer endpoints `/oauth/userinfo`,
-  `/oauth/me` and `/oauth/verify` still take a valid token); 60 unknown
+  anything of them is read (the bearer endpoints `/sso/userinfo`,
+  `/sso/me` and `/sso/verify` still take a valid token); 60 unknown
   access tokens, beyond which they are refused after a read only; and each
   wiki's refused or missing codes beyond 60 a minute are answered 429.
   Request bodies are limited to 64 KiB. Every other call a wiki makes counts
-  against `HOSTING_OAUTH_CLIENT_RATE` (600 a minute by default).
+  against `HOSTING_SSO_CLIENT_RATE` (600 a minute by default).
   Linking the same portal account to a wiki again (after the wiki unlinked
   it) is recorded in the moderation log at most once a day per account and
   wiki.
@@ -965,7 +973,7 @@ emails the account when it starts.
 
 With **Administrators may sign in to wikis and apps while acting as an
 account** (`admin_app_signin`, on) the acting administrator can also open the
-account's wikis and apps as it: `/oauth/authorize` issues the code for the
+account's wikis and apps as it: `/sso/authorize` issues the code for the
 account after a click (the consent page is skipped and nothing is recorded as
 the account's consent), the moderation log records the sign-in with the
 wiki or app, and the token response and userinfo add
@@ -1055,7 +1063,7 @@ from a hosted wiki's or an app's sign-in page, gets a hosting account (which
 works on the portal, every wiki and every app), and lands back in the wiki or
 app, signed in.
 
-* **Provider**: `/oauth/authorize` takes `prompt=create` (OpenID "Initiating
+* **Provider**: `/sso/authorize` takes `prompt=create` (OpenID "Initiating
   User Registration"). Without a portal session it shows the portal's own
   sign-up form (`/signup`, every rule unchanged: sign-up mode, invite code,
   address off/optional/required, intended use when approval is on, user name
@@ -1065,7 +1073,7 @@ app, signed in.
   "Sign-ups are closed." With a portal session `prompt=create` changes nothing.
 * A new account that must confirm its address or wait for approval gets those
   pages, with "When that is done, go back to *wiki or app*": the wiki's
-  `/platform-oauth/login`, an app's home page (or the origin of its first
+  `/platform-sso/login`, an app's home page (or the origin of its first
   redirect URI), always from the registration, never from the request. An
   address confirmed in the same browser within ten minutes continues the
   request.
@@ -1074,7 +1082,7 @@ app, signed in.
   `"signup": "open" | "invite" | "closed"` (approval does not change it). It is
   cacheable for five minutes.
 * **Clients** (wikis in `platform` mode, BananaChat in `hosting` mode):
-  `/platform-oauth/login?create=1` (BananaChat: `/login/hosting/start?create=1`)
+  `/platform-sso/login?create=1` (BananaChat: `/login/hosting/start?create=1`)
   starts authorize with `prompt=create`. Their sign-in pages do not link to
   it: with the portal's button on the page there is no "Create an account",
   and whoever has no hosting account yet signs up from the portal's sign-in
@@ -1087,8 +1095,8 @@ app, signed in.
 
 ### Apps that sign in with a hosting account
 
-Other products (BananaChat, BananaGit, a forum, your own app) can use hosting
-accounts as an OAuth 2.0 login. Any approved account registers apps under
+Other products (BananaChat, BananaGit, a forum, your own app) can sign people
+in with hosting accounts through SSO; any OAuth 2.0 client can. Any approved account registers apps under
 **Your account → Developer apps** (`/account/developer-apps`); administrators
 register theirs there too, or with `bananawiki hosting-admin app create`.
 
@@ -1097,10 +1105,10 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   exactly. They must be `https://`; `http://localhost`, `127.0.0.1` and `[::1]`
   are allowed for development. The client id is `bwa_…` and the client secret
   is shown once, when the app is created and when it is rotated (which also
-  ends every token and code issued so far). Accounts may register
-  `oauth_apps_per_account` apps (default 5; administrators have no limit),
-  and 10 in 24 hours. **Admin → Settings → Platform sign-in** switches
-  registration off.
+  ends every token and code issued so far). Accounts may register 5 apps
+  (**Admin → Settings → Single sign-on (SSO) for wikis and apps → Apps per
+  account**; administrators have no limit), and 10 in 24 hours. The same
+  section switches registration off.
 * **Review**: a new app is `pending`. Until an administrator approves it
   (**Admin → Apps**, or `app approve`), only its owner and administrators can
   sign in to it, and the consent page says so. Renaming an approved app or
@@ -1119,7 +1127,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   portal's sign-in again, password then two-step code, even with a portal
   session; `max_age=N` (0 to 86400 seconds) does the same when the last
   sign-in is older; any other `max_age` is answered 400. The token response
-  and `/oauth/userinfo` carry `auth_time` (Unix seconds of the portal sign-in
+  and `/sso/userinfo` carry `auth_time` (Unix seconds of the portal sign-in
   behind the code) and `amr` (`["pwd"]`, or `["pwd", "otp"]` after a two-step
   code), and `act`/`act_expires_at` for an
   [acting administrator](#acting-as-an-account). Wikis get the same. Scopes: `profile` (always; the
@@ -1130,7 +1138,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   endpoints (link, link status, unlink, sign-outs).
 * **Consent** is asked once per app and again when it asks for more than was
   allowed. Every later sign-in still shows the **Continue as *name*** page
-  (see [Platform sign-in](#platform-sign-in)). **Your account → Connected wikis and apps** lists what each app
+  (see [Single sign-on](#single-sign-on-sso)). **Your account → Connected wikis and apps** lists what each app
   gets and takes access away (which revokes its tokens). Signing out everywhere
   and a password change revoke app tokens too. Deleting an account deletes its
   apps; a merge moves them to the account that remains and keeps the widest

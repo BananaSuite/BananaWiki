@@ -19,7 +19,7 @@ containers and waits for them to return). Then, every *interval* seconds,
 * email administrators about requests waiting for them (immediately, as a
   digest or daily, see :mod:`.notifications`) and owners about decisions on
   their own requests; purge deleted-account tombstones and old notices;
-* prune expired sessions, rate-limit hits, OAuth grants, the email log and stale uploads,
+* prune expired sessions, rate-limit hits, SSO grants, the email log and stale uploads,
   and moderation log entries older than ``HOSTING_EVENT_RETENTION_DAYS`` (10 years);
 * start again the wikis marked running whose container is gone or stuck (the
   Docker daemon restarted, or the wiki crashed), then publish the routing table.

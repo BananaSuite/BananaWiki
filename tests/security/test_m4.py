@@ -23,7 +23,7 @@ def test_mw4_1_repeated_sign_outs_keep_one_event_per_wiki(platform, make_account
     query("INSERT INTO hosting_oauth_grants (account_id, instance_id, granted_at) VALUES (?, ?, '2026-01-01')",
           (member["id"], other["id"]))
     seen = []
-    for path in ["/oauth/revoke", "/account/sessions/logout-all"] * 4:
+    for path in ["/sso/revoke", "/account/sessions/logout-all"] * 4:
         assert browser.post(path).status_code == 302
         seen += [row["id"] for row in query("SELECT id FROM hosting_oauth_signouts")]
     rows = query("SELECT instance_id, account_id, reason, id FROM hosting_oauth_signouts ORDER BY id")
@@ -36,8 +36,8 @@ def test_mw4_1_a_replaced_event_still_ends_every_earlier_session(platform, make_
     from tests.hosting.test_cross_wiki_sign_in import _member_signed_in, _run_signouts, _signed_in
 
     member, browser, first = _member_signed_in(platform, make_account, login)
-    assert browser.post("/oauth/revoke").status_code == 302
-    assert browser.post("/oauth/revoke").status_code == 302, "replaces the event the wiki has not fetched yet"
+    assert browser.post("/sso/revoke").status_code == 302
+    assert browser.post("/sso/revoke").status_code == 302, "replaces the event the wiki has not fetched yet"
     assert _run_signouts(platform) == 1
     assert not _signed_in(platform, first)
     _other, _other_browser, second = _member_signed_in(platform, make_account, login, "member2")
@@ -45,7 +45,7 @@ def test_mw4_1_a_replaced_event_still_ends_every_earlier_session(platform, make_
     # replacing event gets an id beyond the wiki's cursor, so the newer session ends too.
     again = _sign_in_again(platform, browser)
     assert _signed_in(platform, again)
-    assert browser.post("/oauth/revoke").status_code == 302
+    assert browser.post("/sso/revoke").status_code == 302
     assert len(query("SELECT 1 FROM hosting_oauth_signouts WHERE account_id = ?", (member["id"],))) == 1
     assert _run_signouts(platform) == 1
     assert not _signed_in(platform, again)
@@ -56,7 +56,7 @@ def _sign_in_again(context, browser):
     from urllib.parse import urlsplit
 
     wiki = context["wiki"].test_client()
-    authorize = urlsplit(wiki.get("/platform-oauth/login", base_url=context["url"]).headers["Location"])
+    authorize = urlsplit(wiki.get("/platform-sso/login", base_url=context["url"]).headers["Location"])
     answer = browser.get(f"{authorize.path}?{authorize.query}")
     if answer.status_code == 200:
         answer = browser.post(f"{authorize.path}?{authorize.query}", data={"action": "allow"})

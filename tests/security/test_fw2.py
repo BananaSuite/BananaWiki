@@ -118,7 +118,7 @@ def _connect_admin_account(platform, login):  # noqa: F811
     browser, wiki = platform["portal"].test_client(), platform["wiki"].test_client()
     login(browser, platform["owner"])
     _open_wiki(platform, browser, wiki)
-    wiki.post("/platform-oauth/merge", data={"username": "admin_team", "password": PASSWORD},
+    wiki.post("/platform-sso/merge", data={"username": "admin_team", "password": PASSWORD},
               base_url=platform["url"])
     assert _signed_in(platform, wiki)
     return browser, wiki
@@ -133,7 +133,7 @@ def _platform_sign_in(platform, browser):  # noqa: F811
     wiki = platform["wiki"].test_client()
     answer, _consent = _open_wiki(platform, browser, wiki)
     if answer is None:  # the portal asks for consent: one click
-        authorize = urlsplit(wiki.get("/platform-oauth/login", base_url=platform["url"]).headers["Location"])
+        authorize = urlsplit(wiki.get("/platform-sso/login", base_url=platform["url"]).headers["Location"])
         allowed = urlsplit(browser.post(f"{authorize.path}?{authorize.query}", data={"action": "allow"})
                            .headers["Location"])
         answer = wiki.get(f"{allowed.path}?{allowed.query}", base_url=platform["url"])
@@ -171,7 +171,7 @@ def test_fw2_2_transfer_ends_the_previous_owner_link(platform, make_account, log
     assert not _signed_in(platform, old_session)
     assert _wiki_sql(platform, "SELECT * FROM platform_oauth_links") == []
     wiki, location = _platform_sign_in(platform, browser)
-    assert location.endswith("/platform-oauth/connect"), "no longer the wiki's administrator without its password"
+    assert location.endswith("/platform-sso/connect"), "no longer the wiki's administrator without its password"
     assert not _signed_in(platform, wiki)
 
 
@@ -190,7 +190,7 @@ def test_fw2_2_administrators_move_now_ends_the_previous_owner_link(platform, ma
     assert not _signed_in(platform, old_session)
     assert _wiki_sql(platform, "SELECT * FROM platform_oauth_links") == []
     _wiki, location = _platform_sign_in(platform, browser)
-    assert location.endswith("/platform-oauth/connect")
+    assert location.endswith("/platform-sso/connect")
 
 
 def test_fw2_2_an_older_owner_changed_event_leaves_a_newer_link(platform, login, query):  # noqa: F811
@@ -206,7 +206,7 @@ def test_fw2_2_an_older_owner_changed_event_leaves_a_newer_link(platform, login,
 
 
 def test_fw2_2_admin_password_reset_drops_its_platform_links(platform, login, query):  # noqa: F811
-    from bananawiki.hosting import oauth
+    from bananawiki.hosting import sso
     from bananawiki.hosting.db import connection_scope
     from bananawiki.ops import tenant_task
     from tests.hosting.test_cross_wiki_sign_in import _wiki_sql
@@ -217,9 +217,9 @@ def test_fw2_2_admin_password_reset_drops_its_platform_links(platform, login, qu
     assert result["user_ids"] == ["adm"]
     assert _wiki_sql(platform, "SELECT * FROM platform_oauth_links") == []
     with platform["portal"].test_request_context("/"), connection_scope():
-        assert oauth.forget_wiki_users(platform["inst"]["id"], result["user_ids"]) == 1
+        assert sso.forget_wiki_users(platform["inst"]["id"], result["user_ids"]) == 1
     _wiki, location = _platform_sign_in(platform, browser)
-    assert location.endswith("/platform-oauth/connect"), "the portal does not hand the link back either"
+    assert location.endswith("/platform-sso/connect"), "the portal does not hand the link back either"
 
 
 def test_fw2_2_portal_reset_forgets_links_to_the_reset_accounts(portal, make_account, make_wiki, query):  # noqa: F811

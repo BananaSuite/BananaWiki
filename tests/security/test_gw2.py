@@ -23,7 +23,7 @@ def _connect(platform, login, username: str):  # noqa: F811
     browser, wiki = platform["portal"].test_client(), platform["wiki"].test_client()
     login(browser, platform["owner"])
     _open_wiki(platform, browser, wiki)
-    wiki.post("/platform-oauth/merge", data={"username": username, "password": PASSWORD}, base_url=platform["url"])
+    wiki.post("/platform-sso/merge", data={"username": username, "password": PASSWORD}, base_url=platform["url"])
     assert _signed_in(platform, wiki)
     return browser
 
@@ -36,7 +36,7 @@ def test_gw2_1_sign_in_before_the_signout_job_meets_the_connect_page(platform, m
     browser = _connect(platform, login, username)
     _transfer(platform, make_account, login, query, "none")
     wiki, location = _platform_sign_in(platform, browser)  # the wiki has not fetched the event yet
-    assert location.endswith("/platform-oauth/connect")
+    assert location.endswith("/platform-sso/connect")
     assert not _signed_in(platform, wiki)
     assert _wiki_sql(platform, "SELECT * FROM platform_oauth_links") == []
 
@@ -51,9 +51,9 @@ def test_gw2_1_owner_changed_ends_sessions_started_after_it(platform, make_accou
     _transfer(platform, make_account, login, query, "none")
     query("UPDATE hosting_oauth_signouts SET created_at = '2001-01-01 00:00:00' WHERE reason = 'owner_changed'")
     _wiki_sql(platform, "UPDATE platform_oauth_links SET linked_at = '2000-06-01 00:00:00'")
-    platform["wiki"].config["BW"].platform_oauth.pop("link_status_url")
+    platform["wiki"].config["BW"].platform_sso.pop("link_status_url")
     race, location = _platform_sign_in(platform, browser)
-    assert "/platform-oauth/connect" not in location and _signed_in(platform, race)
+    assert "/platform-sso/connect" not in location and _signed_in(platform, race)
     _run_signouts(platform)
     assert _wiki_sql(platform, "SELECT * FROM platform_oauth_links") == []
     assert not _signed_in(platform, race)
@@ -67,8 +67,8 @@ def test_gw2_1_new_owner_and_members_keep_signing_in(platform, make_account, log
     member_browser = platform["portal"].test_client()
     login(member_browser, member)
     first, location = _platform_sign_in(platform, member_browser)
-    assert location.endswith("/platform-oauth/connect")
-    first.post("/platform-oauth/signup", data={"username": "alex"}, base_url=platform["url"])
+    assert location.endswith("/platform-sso/connect")
+    first.post("/platform-sso/signup", data={"username": "alex"}, base_url=platform["url"])
     assert _signed_in(platform, first)
     _connect(platform, login, "admin_team")
     _transfer(platform, make_account, login, query, "none")
@@ -76,13 +76,13 @@ def test_gw2_1_new_owner_and_members_keep_signing_in(platform, make_account, log
                       (platform["inst"]["id"],), one=True)
 
     again, location = _platform_sign_in(platform, member_browser)
-    assert "/platform-oauth/connect" not in location and _signed_in(platform, again), "members still one click"
+    assert "/platform-sso/connect" not in location and _signed_in(platform, again), "members still one click"
 
     new_owner = platform["portal"].test_client()
     login(new_owner, recipient)
     wiki, location = _platform_sign_in(platform, new_owner)
-    assert location.endswith("/platform-oauth/connect")
-    wiki.post("/platform-oauth/merge", data={"username": "admin_team", "password": PASSWORD},
+    assert location.endswith("/platform-sso/connect")
+    wiki.post("/platform-sso/merge", data={"username": "admin_team", "password": PASSWORD},
               base_url=platform["url"])
     assert _signed_in(platform, wiki), "the new owner connects the administrator before the sign-out job ran"
     assert _wiki_sql(platform, "SELECT account_id FROM platform_oauth_links WHERE user_id = 'adm'") == [
@@ -91,17 +91,17 @@ def test_gw2_1_new_owner_and_members_keep_signing_in(platform, make_account, log
 
 def test_gw2_1_a_failing_portal_keeps_the_link(platform, make_account, login, monkeypatch):  # noqa: F811
     """Only the portal's answer drops a link: a busy or failing link lookup fails that sign-in and keeps it."""
-    from bananawiki.wiki.features.auth import platform_oauth
+    from bananawiki.wiki.features.auth import platform_sso
     from tests.hosting.test_cross_wiki_sign_in import _signed_in, _wiki_sql
 
     member = make_account("alex")
     member_browser = platform["portal"].test_client()
     login(member_browser, member)
     first, _location = _platform_sign_in(platform, member_browser)
-    first.post("/platform-oauth/signup", data={"username": "alex"}, base_url=platform["url"])
+    first.post("/platform-sso/signup", data={"username": "alex"}, base_url=platform["url"])
     links = _wiki_sql(platform, "SELECT account_id, user_id FROM platform_oauth_links")
     assert len(links) == 1
-    real_call = platform_oauth._call
+    real_call = platform_sso._call
 
     for status, body in ((429, None), (503, {"error": "unavailable"}), (200, {"error": "?"})):
         def failing(method, url, status=status, body=body, **kwargs):
@@ -109,11 +109,11 @@ def test_gw2_1_a_failing_portal_keeps_the_link(platform, make_account, login, mo
                 return status, body
             return real_call(method, url, **kwargs)
 
-        monkeypatch.setattr(platform_oauth, "_call", failing)
+        monkeypatch.setattr(platform_sso, "_call", failing)
         refused, location = _platform_sign_in(platform, member_browser)
-        assert not _signed_in(platform, refused) and "/platform-oauth/connect" not in location
+        assert not _signed_in(platform, refused) and "/platform-sso/connect" not in location
         assert _wiki_sql(platform, "SELECT account_id, user_id FROM platform_oauth_links") == links
-    monkeypatch.setattr(platform_oauth, "_call", real_call)
+    monkeypatch.setattr(platform_sso, "_call", real_call)
     again, _location = _platform_sign_in(platform, member_browser)
     assert _signed_in(platform, again)
 

@@ -12,16 +12,16 @@ from tests.hosting.conftest import login, make_account, make_wiki, portal, query
 from tests.hosting.test_cross_wiki_sign_in import _signed_in, platform  # noqa: F401
 from tests.security.test_fw2 import _platform_sign_in
 
-# HW2-1: the server-to-server OAuth endpoints count failures and each wiki's calls, not the wiki's address
+# HW2-1: the server-to-server SSO endpoints count failures and each wiki's calls, not the wiki's address
 
 
 def _bogus_callback(platform, addr: str) -> int:  # noqa: F811
     """An anonymous visitor makes the wiki redeem a code they made up."""
     visitor = platform["wiki"].test_client()
     visitor.environ_base["REMOTE_ADDR"] = addr
-    start = visitor.get("/platform-oauth/login", base_url=platform["url"])
+    start = visitor.get("/platform-sso/login", base_url=platform["url"])
     state = parse_qs(urlsplit(start.headers["Location"]).query)["state"][0]
-    return visitor.get(f"/platform-oauth/callback?state={state}&code=bogus", base_url=platform["url"]).status_code
+    return visitor.get(f"/platform-sso/callback?state={state}&code=bogus", base_url=platform["url"]).status_code
 
 
 def _hits(query, bucket: str) -> int:  # noqa: F811
@@ -37,13 +37,13 @@ def test_hw2_1_bogus_callbacks_do_not_use_up_the_wikis_sign_ins(platform, make_a
     browser = platform["portal"].test_client()
     login(browser, member)
     first, _ = _platform_sign_in(platform, browser)
-    first.post("/platform-oauth/signup", data={"username": "alex"}, base_url=platform["url"])
+    first.post("/platform-sso/signup", data={"username": "alex"}, base_url=platform["url"])
     assert _signed_in(platform, first)
 
     assert [_bogus_callback(platform, "203.0.113.7") for _ in range(25)] == [302] * 25
     again, _location = _platform_sign_in(platform, browser)
     assert _signed_in(platform, again), "a valid code is still redeemed"
-    assert _hits(query, "oauth_bad_grant") == 5, "refused codes are counted per wiki, and the count is bounded"
+    assert _hits(query, "sso_bad_grant") == 5, "refused codes are counted per wiki, and the count is bounded"
 
 
 def test_hw2_1_a_class_signs_in_through_the_portal_at_once(platform, make_account, login):  # noqa: F811
@@ -55,12 +55,12 @@ def test_hw2_1_a_class_signs_in_through_the_portal_at_once(platform, make_accoun
         login(browser, make_account(f"pupil{i}"))
         wiki = platform["wiki"].test_client()
         wiki.environ_base["REMOTE_ADDR"] = addr
-        start = urlsplit(wiki.get("/platform-oauth/login", base_url=platform["url"]).headers["Location"])
+        start = urlsplit(wiki.get("/platform-sso/login", base_url=platform["url"]).headers["Location"])
         answer = browser.post(f"{start.path}?{start.query}", data={"action": "allow"})
         back = urlsplit(answer.headers["Location"])
         location = wiki.get(f"{back.path}?{back.query}", base_url=platform["url"]).headers.get("Location", "")
-        if location.endswith("/platform-oauth/connect"):
-            wiki.post("/platform-oauth/signup", data={"username": f"pupil{i}"}, base_url=platform["url"])
+        if location.endswith("/platform-sso/connect"):
+            wiki.post("/platform-sso/signup", data={"username": f"pupil{i}"}, base_url=platform["url"])
         signed_in += _signed_in(platform, wiki)
     assert signed_in == 24
 
@@ -70,11 +70,11 @@ def _basic(client_id: str, secret: str) -> dict:
 
 
 def _client_credentials(platform) -> tuple[str, str]:  # noqa: F811
-    from bananawiki.hosting import oauth
+    from bananawiki.hosting import sso
     from bananawiki.hosting.db import connection_scope, db
 
     with platform["portal"].test_request_context("/"), connection_scope():
-        client = oauth.client_for(db.one("SELECT * FROM instances WHERE id = ?", (platform["inst"]["id"],)))
+        client = sso.client_for(db.one("SELECT * FROM instances WHERE id = ?", (platform["inst"]["id"],)))
     return client.client_id, client.client_secret
 
 
@@ -86,27 +86,27 @@ def test_hw2_1_wrong_client_secrets_are_bounded_per_network(platform, monkeypatc
     attacker, wiki = platform["portal"].test_client(), platform["portal"].test_client()
     attacker.environ_base["REMOTE_ADDR"] = "203.0.113.9"
     form = {"grant_type": "authorization_code", "code": "x"}
-    codes = [attacker.post("/oauth/token", data=form, headers=_basic(client_id, f"guess{i}")).status_code
+    codes = [attacker.post("/sso/token", data=form, headers=_basic(client_id, f"guess{i}")).status_code
              for i in range(5)]
     assert codes == [401, 401, 401, 429, 429]
-    assert attacker.post("/oauth/token", data=form, headers=_basic(client_id, secret)).status_code == 429, \
+    assert attacker.post("/sso/token", data=form, headers=_basic(client_id, secret)).status_code == 429, \
         "over the limit, the network's credentials are no longer checked"
-    status = "/oauth/link-status?wiki_user_id=u1"
+    status = "/sso/link-status?wiki_user_id=u1"
     assert attacker.get(status, headers=_basic(client_id, secret)).status_code == 429
     assert wiki.get(status, headers=_basic(client_id, secret)).status_code == 200, "the wiki itself is not refused"
-    assert wiki.post("/oauth/token", data=form, headers=_basic(client_id, secret)).status_code == 400
+    assert wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).status_code == 400
 
 
 def test_hw2_1_each_wiki_has_a_ceiling_of_authenticated_calls(platform):  # noqa: F811
     from bananawiki.hosting import limits
 
     portal = platform["portal"]  # noqa: F811
-    portal.config["HOSTING"] = dataclasses.replace(portal.config["HOSTING"], oauth_client_rate=60)
+    portal.config["HOSTING"] = dataclasses.replace(portal.config["HOSTING"], sso_client_rate=60)
     client_id, secret = _client_credentials(platform)
     wiki = portal.test_client()
-    codes = [wiki.get("/oauth/signouts", headers=_basic(client_id, secret)).status_code for _ in range(61)]
+    codes = [wiki.get("/sso/signouts", headers=_basic(client_id, secret)).status_code for _ in range(61)]
     assert codes == [200] * 60 + [429]
-    assert not limits.is_server_to_server(portal.view_functions["oauth.authorize"])
+    assert not limits.is_server_to_server(portal.view_functions["sso.authorize"])
 
 
 # HW2-2: the administrator's wiki download is a POST, and no download leaves its work folder behind

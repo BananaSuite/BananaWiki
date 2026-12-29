@@ -252,19 +252,19 @@ def _api_token(portal, account: dict) -> tuple[int, str]:
                                  int(account["session_version"] or 0))
 
 
-def _oauth_token(portal, account: dict) -> str:
+def _sso_token(portal, account: dict) -> str:
     """An access token a hosted wiki holds for *account* (as if it had signed in there)."""
     from bananawiki.core.crypto import sha256_hex
     from bananawiki.core.timeutil import now_sql, sql_in
-    from bananawiki.hosting import instances, oauth
+    from bananawiki.hosting import instances, sso
 
     with portal.test_request_context("/"), connection_scope(portal.extensions["bananawiki.hosting.database"]) as db:
         owner = accounts.create(f"owner{next(combinations)}", PASSWORD)
         wiki = instances.create(owner, f"wiki{next(combinations)}")[0]
-        client_id, _secret = oauth.rotate_credentials(wiki["id"])
-        raw = f"oauth-token-{next(combinations)}"
+        client_id, _secret = sso.rotate_credentials(wiki["id"])
+        raw = f"sso-token-{next(combinations)}"
         db.insert("hosting_oauth_access_tokens", {"token_hash": sha256_hex(raw), "client_id": client_id,
-                                                  "account_id": account["id"], "scope": oauth.SCOPE,
+                                                  "account_id": account["id"], "scope": sso.SCOPE,
                                                   "expires_at": sql_in(seconds=3600), "created_at": now_sql()})
     return raw
 
@@ -284,15 +284,15 @@ def test_api_tokens_stop_working_until_the_new_terms_are_accepted(strict):
 
 def test_wiki_sign_in_tokens_stop_working_until_the_new_terms_are_accepted(strict):
     account = _account(strict, mail="verified", terms=True)
-    raw = _oauth_token(strict, account)
+    raw = _sso_token(strict, account)
     wiki = strict.test_client()
-    for path in ("/oauth/userinfo", "/oauth/verify"):
+    for path in ("/sso/userinfo", "/sso/verify"):
         refused = wiki.get(path, headers={"Authorization": f"Bearer {raw}"})
         assert refused.status_code == 403 and refused.get_json()["error"] == "terms_not_accepted", path
     with email.capture_outbox():
         client, _first = _sign_in(strict, account)
         assert client.post("/account/terms", data={"accept_terms": "1"}).status_code == 302
-    assert wiki.get("/oauth/userinfo", headers={"Authorization": f"Bearer {raw}"}).status_code == 200
+    assert wiki.get("/sso/userinfo", headers={"Authorization": f"Bearer {raw}"}).status_code == 200
 
 
 @pytest.mark.parametrize("state", [
@@ -304,12 +304,12 @@ def test_a_blocked_account_can_still_revoke_its_tokens(strict, state):
     """Revoking only takes access away, so no account state may stand in the way."""
     account = _account(strict, **state)
     token_id, _raw = _api_token(strict, account)
-    _oauth_token(strict, account)
+    _sso_token(strict, account)
     with email.capture_outbox():
         client, _first = _sign_in(strict, account)
         revoked = client.post(f"/account/api-tokens/{token_id}/revoke")
         assert urlsplit(revoked.headers["Location"]).path == "/account", state
-        signed_out = client.post("/oauth/revoke")
+        signed_out = client.post("/sso/revoke")
         assert urlsplit(signed_out.headers["Location"]).path == "/account", state
     with strict.app_context(), connection_scope(strict.extensions["bananawiki.hosting.database"]) as db:
         assert db.scalar("SELECT revoked_at FROM hosting_api_tokens WHERE id = ?", (token_id,)), state

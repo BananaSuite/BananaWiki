@@ -14,8 +14,8 @@ from conftest import PASSWORD
 
 from bananawiki.wiki import accounts
 from bananawiki.wiki.db import connection_scope
-from bananawiki.wiki.features.auth import hosting_passwords, platform_oauth
-from tests.features.test_auth_oauth import OAUTH_ENV, FakePortal, _callback, _start
+from bananawiki.wiki.features.auth import hosting_passwords, platform_sso
+from tests.features.test_auth_sso import SSO_ENV, FakePortal, _callback, _start
 from tests.features.test_auth_two_step import signed_in
 from tests.hosting.test_wiki_signin_modes import (
     audit_rows,
@@ -29,21 +29,21 @@ from tests.hosting.test_wiki_signin_modes import (
 NEW_PASSWORD = "a brand new passphrase 42"
 CLOSED = "This wiki only takes E-PEEL sign-ins, so accounts have no password here."
 REFUSED = "No account here is waiting for a password with that BananaWiki Hosting account."
-SETUP = "/platform-oauth/password-callback"
+SETUP = "/platform-sso/password-callback"
 
 
 @pytest.fixture
 def portal(monkeypatch):
     fake = FakePortal()
-    monkeypatch.setattr(platform_oauth.http, "request", fake.request)
-    monkeypatch.setattr(platform_oauth, "portal_is_private", lambda url: False)
+    monkeypatch.setattr(platform_sso.http, "request", fake.request)
+    monkeypatch.setattr(platform_sso, "portal_is_private", lambda url: False)
     return fake
 
 
 @pytest.fixture
 def build(app_factory):
     def make(stored: str = "both", *, remove: bool = True):
-        wiki = app_factory(environ=dict(OAUTH_ENV))
+        wiki = app_factory(environ=dict(SSO_ENV))
         database(wiki).execute("UPDATE site_settings SET signin_mode = ?, platform_removes_passwords = ?",
                                (stored, 1 if remove else 0))
         return wiki
@@ -79,7 +79,7 @@ def removed(wiki, portal, name="bob", account="acct-bob"):
 
 
 def test_the_option_is_on_by_default_and_administrators_see_it(app_factory, portal):
-    wiki = app_factory(environ=dict(OAUTH_ENV))
+    wiki = app_factory(environ=dict(SSO_ENV))
     assert database(wiki).scalar("SELECT platform_removes_passwords FROM site_settings") == 1
     chief = user_in(wiki, "chief", role="admin")
     client = wiki.test_client()
@@ -167,7 +167,7 @@ def test_an_account_that_connects_with_its_password_loses_it_then(build, portal)
     carol = user_in(wiki, "carol")
     client = wiki.test_client()
     platform_sign_in(client, portal, "acct-carol", "carolina")
-    connected = client.post("/platform-oauth/merge", data={"username": "carol", "password": PASSWORD})
+    connected = client.post("/platform-sso/merge", data={"username": "carol", "password": PASSWORD})
     assert connected.status_code == 302 and signed_in(client)
     assert row(wiki, carol)["password_set"] == 0 and row(wiki, carol)["password_prompt"] == 1
 
@@ -229,7 +229,7 @@ def test_an_account_made_by_a_first_sign_in_is_not_asked(build, portal):
     database(wiki).execute("UPDATE site_settings SET open_signup = 1")
     client = wiki.test_client()
     platform_sign_in(client, portal, "acct-new", "newbie")
-    client.post("/platform-oauth/signup", data={"username": "newbie"})
+    client.post("/platform-sso/signup", data={"username": "newbie"})
     newbie = database(wiki).one("SELECT * FROM users WHERE username = 'newbie'")
     assert (newbie["password_set"], newbie["password_prompt"]) == (0, 0)
     again = platform_sign_in(wiki.test_client(), portal, "acct-new", "newbie")
@@ -243,7 +243,7 @@ def test_with_wiki_accounts_only_the_member_sets_a_password_through_the_portal(b
     client = wiki.test_client()
     page = client.get("/login").get_data(as_text=True)
     assert 'href="/login/password"' in page and "Set one with E-PEEL" in page
-    assert "/platform-oauth/login" not in page, "the portal's sign-in itself stays closed"
+    assert "/platform-sso/login" not in page, "the portal's sign-in itself stays closed"
     portal.profile = {"sub": "acct-bob", "username": "bob"}
     query = _start(client, "/login/password")
     assert query["redirect_uri"][0].endswith(SETUP) and "code_challenge" in query

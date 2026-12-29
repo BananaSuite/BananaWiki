@@ -414,7 +414,7 @@ def export_instance(inst: dict) -> Response:
     os.makedirs(root, mode=0o700, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="bwh-archive-", dir=root))
     try:
-        # Only the storage limit, which bounds the archive: the full policy would issue OAuth credentials.
+        # Only the storage limit, which bounds the archive: the full policy would issue SSO credentials.
         limit = (instances.storage_limit_mb(inst) or 0) * 1024 ** 2
         spec = replace(instances.spec(inst, with_policy=False), policy=TenantPolicy(storage_limit_bytes=limit))
         archive = instances.runtime().export_archive(spec, work)

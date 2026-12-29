@@ -48,8 +48,8 @@
 {% else %}<p class="empty-state">{{ t('hosting.apps.connected_none') }}</p>{% endif %}
 </section>
 <section class="card">
-  <h2>{{ t('hosting.oauth.revoke_all') }}</h2>
+  <h2>{{ t('hosting.sso.revoke_all') }}</h2>
   <p class="hint">{{ t('hosting.wikis.sign_out_all_hint') }}</p>
-  {% if can_act %}<p>{{ ui.post(url_for('oauth.revoke'), t('hosting.oauth.revoke_all'), 'btn btn--danger-quiet', confirm=t('hosting.common.are_you_sure'), hidden={'next': url_for('account.wiki_signins')}) }}</p>{% endif %}
+  {% if can_act %}<p>{{ ui.post(url_for('sso.revoke'), t('hosting.sso.revoke_all'), 'btn btn--danger-quiet', confirm=t('hosting.common.are_you_sure'), hidden={'next': url_for('account.wiki_signins')}) }}</p>{% endif %}
 </section>
 {% endblock %}

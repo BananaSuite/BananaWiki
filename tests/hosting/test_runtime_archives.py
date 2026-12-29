@@ -934,7 +934,7 @@ def test_hard_links_to_one_file_go_into_an_export_once(setup, tmp_path):
 def test_wiki_downloads_carry_the_wikis_storage_limit(web, runtime, make_account, make_wiki, login, query,
                                                       monkeypatch):
     """The export's budget is the wiki's storage limit: the route passes only that, since the full policy would
-    issue OAuth credentials. Over it, the download says why there is no archive."""
+    issue SSO credentials. Over it, the download says why there is no archive."""
     admin, owner = make_account(admin=True), make_account()
     limited, own = make_wiki(owner, "limited"), make_wiki(admin, "own")
     query("UPDATE instances SET storage_limit_mb = 5 WHERE id = ?", (limited["id"],))
