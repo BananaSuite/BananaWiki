@@ -63,17 +63,22 @@ def test_full_flow_with_pkce(web, make_account, login, wiki_client):
     assert web.get("/sso/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 
-def test_wikis_are_not_told_an_administrator_without_two_step_verification_is_one(web, make_account, login,
-                                                                                   query, wiki_client):
-    admin = make_account(admin=True)
-    login(web, admin)
+def test_wikis_are_not_told_who_administers_the_platform(web, make_account, login, wiki_client):
+    login(web, make_account(admin=True))
     token = _token(web, wiki_client, _authorize(web, wiki_client)["code"][0]).get_json()["access_token"]
-    bearer = {"Authorization": f"Bearer {token}"}
-    assert web.get("/sso/userinfo", headers=bearer).get_json()["is_admin"] is True
-    query("UPDATE hosting_settings SET admin_mfa_required = 1 WHERE id = 1")
-    assert web.get("/sso/userinfo", headers=bearer).get_json()["is_admin"] is False
-    query("UPDATE accounts SET totp_enabled = 1 WHERE id = ?", (admin["id"],))
-    assert web.get("/sso/userinfo", headers=bearer).get_json()["is_admin"] is True
+    for path in ("/sso/userinfo", "/sso/me"):
+        assert "is_admin" not in web.get(path, headers={"Authorization": f"Bearer {token}"}).get_json()
+
+
+def test_wikis_must_use_pkce(web, make_account, login, wiki_client, query):
+    login(web, make_account())
+    url = f"/sso/authorize?response_type=code&client_id={wiki_client['id']}&redirect_uri={wiki_client['redirect_uri']}"
+    for challenge in ("", "&code_challenge=short", f"&code_challenge={CHALLENGE}&code_challenge_method=plain"):
+        assert web.get(url + challenge).status_code == 400, challenge
+        assert "code=" not in web.post(url + challenge, data={"action": "allow"}).headers.get("Location", ""), challenge
+    code = _authorize(web, wiki_client)["code"][0]
+    query("UPDATE hosting_oauth_authorization_codes SET code_challenge = '', code_challenge_method = ''")
+    assert _token(web, wiki_client, code).status_code == 400, "a code issued without a challenge is worth nothing"
 
 
 def test_code_works_once_and_needs_the_right_verifier(web, make_account, login, wiki_client):
@@ -173,7 +178,8 @@ def test_consent_page_allows_the_verified_custom_domain_it_answers_to(web, make_
 def test_denying_consent_returns_an_error_to_the_wiki(web, make_account, login, wiki_client):
     login(web, make_account())
     response = web.post(f"/sso/authorize?response_type=code&client_id={wiki_client['id']}"
-                        f"&redirect_uri={wiki_client['redirect_uri']}&state=s1", data={"action": "deny"})
+                        f"&redirect_uri={wiki_client['redirect_uri']}&state=s1&code_challenge={CHALLENGE}",
+                        data={"action": "deny"})
     assert parse_qs(urlparse(response.headers["Location"]).query) == {"error": ["access_denied"], "state": ["s1"]}
 
 

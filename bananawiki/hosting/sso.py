@@ -10,7 +10,7 @@ on every start). A wiki whose secret is unknown (rows written by 1.4) gets a
 new one on its next start.
 
 Authorisation codes live five minutes, are single use, are stored as SHA-256
-digests and may carry a PKCE S256 challenge, which the token request must
+digests and carry a PKCE S256 challenge, which the token request must
 then satisfy. Access tokens are opaque, stored as SHA-256 digests, live one
 hour and are checked against the database on every use, so revoking them and
 suspending or deleting the account take effect at once.
@@ -289,7 +289,7 @@ def _refused(row: dict[str, Any], redirect_uri: str, verifier: str) -> bool:
 
     if not acting.sign_in_valid(row):
         return True  # issued while acting, which has ended (or may no longer reach wikis and apps)
-    return bool(row["code_challenge"]) and not pkce_matches(row["code_challenge"], verifier)
+    return not pkce_matches(str(row["code_challenge"] or ""), verifier)
 
 
 def token_row(raw: str) -> dict[str, Any] | None:

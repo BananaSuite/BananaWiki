@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import logging
 import socket
@@ -67,6 +68,10 @@ def _basic(client_id: str, secret: str) -> dict:
     return {"Authorization": "Basic " + base64.b64encode(f"{client_id}:{secret}".encode()).decode()}
 
 
+VERIFIER = "v" * 64  # PKCE, as every wiki sends it
+CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).decode().rstrip("=")
+
+
 def _credentials(platform) -> tuple[str, str]:  # noqa: F811
     from bananawiki.hosting import sso
     from bananawiki.hosting.db import connection_scope, db
@@ -81,7 +86,7 @@ def _code(platform, account: dict, client_id: str) -> str:  # noqa: F811
     from bananawiki.hosting.db import connection_scope
 
     with platform["portal"].test_request_context("/"), connection_scope():
-        return sso.issue_code(client_id, account["id"], "https://team.example/cb", "", "")
+        return sso.issue_code(client_id, account["id"], "https://team.example/cb", CHALLENGE, "S256")
 
 
 def _client(platform, addr: str):  # noqa: F811
@@ -121,7 +126,7 @@ def test_iw2_2_malformed_token_requests_are_counted_and_then_refused_unread(plat
     # The bearer endpoints still serve a valid token, and the wiki's own address is not affected.
     client_id, secret = _credentials(platform)
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
-            "redirect_uri": "https://team.example/cb"}
+            "redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
     answer = _client(platform, "10.0.0.5").post("/sso/token", data=form, headers=_basic(client_id, secret))
     assert answer.status_code == 200
     token = answer.get_json()["access_token"]
@@ -143,7 +148,7 @@ def test_iw2_2_bogus_bearers_over_the_limit_cost_a_read_only(platform, monkeypat
     client_id, secret = _credentials(platform)
     wiki = _client(platform, "10.0.0.5")
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
-            "redirect_uri": "https://team.example/cb"}
+            "redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
     token = wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).get_json()["access_token"]
     writes = {"transactions": 0, "inserts": 0}
     transaction, execute = core_sqlite.Session.transaction, core_sqlite.Session.execute
@@ -176,7 +181,7 @@ def test_iw2_2_codes_a_wiki_is_made_to_send_without_a_code_count_per_wiki(platfo
     codes = [wiki.post("/sso/token", data=empty, headers=_basic(client_id, secret)).status_code for _ in range(5)]
     assert codes == [400, 400, 400, 429, 429]
     form = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
-            "redirect_uri": "https://team.example/cb"}
+            "redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
     assert wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).status_code == 200, \
         "the wiki's address is not refused, and a valid code is still exchanged"
 

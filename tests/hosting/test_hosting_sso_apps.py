@@ -472,8 +472,7 @@ def test_app_credentials_do_not_open_the_wiki_endpoints(portal, web, make_app, m
     assert _count(query, "hosting_oauth_account_links") == 0
 
 
-def test_wiki_credentials_still_work_and_wikis_still_see_the_admin_flag(portal, web, make_account, make_wiki, login,
-                                                                         sso_on):
+def test_wiki_credentials_still_work(portal, web, make_account, make_wiki, login, sso_on):
     admin = make_account(admin=True)
     wiki = make_wiki(admin, "stillworks")
     with portal.test_request_context("/"), connection_scope():
@@ -482,14 +481,15 @@ def test_wiki_credentials_still_work_and_wikis_still_see_the_admin_flag(portal, 
         client_id, secret = sso.rotate_credentials(wiki["id"])
         redirect_uri = urls.instance_url(wiki) + "/auth/platform/callback"
     login(web, admin)
-    params = {"response_type": "code", "client_id": client_id, "redirect_uri": redirect_uri}
+    params = {"response_type": "code", "client_id": client_id, "redirect_uri": redirect_uri, "code_challenge": CHALLENGE}
     location = web.post("/sso/authorize?" + urlencode(params), data={"action": "allow"}).headers["Location"]
     basic = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
     token = web.post("/sso/token", headers={"Authorization": f"Basic {basic}"}, data={
         "grant_type": "authorization_code", "code": parse_qs(urlparse(location).query)["code"][0],
-        "redirect_uri": redirect_uri}).get_json()
+        "redirect_uri": redirect_uri, "code_verifier": VERIFIER}).get_json()
     assert token["scope"] == "openid profile"
-    assert _userinfo(portal, token["access_token"]).get_json()["is_admin"] is True
+    info = _userinfo(portal, token["access_token"]).get_json()
+    assert info["sub"] == admin["id"] and "is_admin" not in info
 
 
 # Revoking

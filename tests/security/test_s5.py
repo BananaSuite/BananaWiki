@@ -11,7 +11,7 @@ from bananawiki.hosting.runtime import DomainCheck
 from tests.hosting.conftest import login, make_account, make_wiki, portal, query, runtime, web  # noqa: F401
 from tests.hosting.hosting_support import build_portal, portal_environ
 from tests.hosting.test_cross_wiki_sign_in import platform  # noqa: F401
-from tests.security.test_iw2 import _basic, _client, _code, _credentials
+from tests.security.test_iw2 import VERIFIER, _basic, _client, _code, _credentials
 
 # SW4-1: a made-up code sent with a wiki's own credentials costs a read only
 
@@ -38,7 +38,7 @@ def test_sw4_1_made_up_codes_take_no_write_lock(platform, monkeypatch):
     # Three refusals were recorded (each a short write); none over the limit wrote or locked anything.
     assert len(began) <= 3
     good = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
-            "redirect_uri": "https://team.example/cb"}
+            "redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
     assert wiki.post("/sso/token", data=good, headers=_basic(client_id, secret)).status_code == 200
     # A replayed code is still refused (see the next test for what a replay costs).
     assert wiki.post("/sso/token", data=good, headers=_basic(client_id, secret)).status_code == 429
@@ -68,7 +68,7 @@ def test_sw4_1_refused_and_replayed_real_codes_take_no_write_lock(platform, monk
     # A real, unused code with the wrong redirect URI: never consumed, so it could be sent until it expires.
     assert send({"redirect_uri": "https://evil.example/cb"}, 50) == [400] * 3 + [429] * 47
     assert len(began) <= 3
-    good = {"redirect_uri": "https://team.example/cb"}
+    good = {"redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
     assert send(good, 1) == [200]
     tokens = "SELECT COUNT(*) AS n FROM hosting_oauth_access_tokens WHERE client_id = ?"
     assert query(tokens, (client_id,))[0]["n"] == 1

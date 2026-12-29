@@ -258,7 +258,7 @@ def test_acting_reaches_wikis_unless_switched_off(web, make_account, login, wiki
     log = query("SELECT expires_at FROM hosting_impersonation_logs", one=True)
     assert token["act_expires_at"] > time.time() and token["expires_in"] <= 30 * 60
     info = _userinfo(web, token["access_token"]).get_json()
-    assert info["sub"] == user["id"] and info["act"]["sub"] == admin["id"] and info["is_admin"] is False
+    assert info["sub"] == user["id"] and info["act"]["sub"] == admin["id"]
     assert info["act_expires_at"] == token["act_expires_at"] and log["expires_at"]
     assert query("SELECT COUNT(*) AS n FROM hosting_oauth_grants", one=True)["n"] == 0, "no consent recorded"
     signin = query("SELECT * FROM hosting_events WHERE action = 'account.acting_signin'", one=True)

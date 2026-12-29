@@ -39,6 +39,11 @@
 * `BW_PLATFORM_SSO_*` and `HOSTING_SSO_CLIENT_RATE` replace `BW_PLATFORM_OAUTH_*` and `HOSTING_OAUTH_CLIENT_RATE`, which are still read when the new ones are not set. Uploaded language files keep their texts under the former keys.
 * No database change: tables, columns and moderation-log entries keep their names, as does the standard metadata address `/.well-known/oauth-authorization-server`.
 
+### Security
+
+* **The portal requires PKCE (S256) from wikis too**, as it already did from other apps. Every wiki release since 1.6.0 sends it. A sign-in request without it is refused.
+* `/sso/userinfo` no longer says whether an account administers the hosting platform (`is_admin`). No wiki or app used it.
+
 ### E-PEEL
 
 * Signing in to a wiki or an app through the hosting portal now has a name: **E-PEEL**, short for Electronic Pass for Entry, Enrolment and Login. It is the authentication service behind the portal's OAuth 2.0 sign-in. It is optional, and it has no accounts of its own: it works with the hosting platform's accounts, passwords, two-step codes and database.

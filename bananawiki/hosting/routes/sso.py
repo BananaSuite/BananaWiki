@@ -246,17 +246,17 @@ def authorize():
     redirect_uri = (args.get("redirect_uri") or "").strip()
     state = (args.get("state") or "")[:512]
     challenge = (args.get("code_challenge") or "").strip()
-    method = (args.get("code_challenge_method") or ("S256" if challenge else "")).strip()
+    method = (args.get("code_challenge_method") or "S256").strip()
     inst = sso.instance_for_client(client_id)
     app = sso_apps.for_client(client_id) if inst is None else None
     if args.get("response_type") != "code" or (inst is None and app is None):
         abort(400)
     if inst is not None and not sso.redirect_allowed(inst, redirect_uri):
         abort(400)
-    # Apps must use PKCE: a code that leaks through the app's own pages is useless without the verifier.
-    if app is not None and (not sso_apps.redirect_allowed(app, redirect_uri) or not challenge):
+    if app is not None and not sso_apps.redirect_allowed(app, redirect_uri):
         abort(400)
-    if challenge and (method != "S256" or not sso.valid_pkce_challenge(challenge)):
+    # Wikis and apps must use PKCE: a code that leaks through their own pages is useless without the verifier.
+    if method != "S256" or not sso.valid_pkce_challenge(challenge):
         abort(400)
     prompts = set((args.get("prompt") or "").split())
     max_age = _max_age()
@@ -297,7 +297,7 @@ def authorize():
             sso.remember_consent(current["id"], inst["id"])  # type: ignore[index]
         auth_time, amr = sso.sign_in_facts(g.get("auth_session"))
         return answer({"code": sso.issue_code(client_id, current["id"], redirect_uri, challenge,
-                                                "S256" if challenge else "", scope, auth_time=auth_time, amr=amr,
+                                                "S256", scope, auth_time=auth_time, amr=amr,
                                                 act=acting_row,
                                                 keep_signed_in=sso.keeps_signed_in(g.get("auth_session")))})
 
@@ -419,11 +419,10 @@ def userinfo():
     if app is None:
         response = jsonify({"sub": account["id"], "username": account["username"],
                             "preferred_username": account["username"],
-                            "is_admin": bool(account["is_admin"]) and not auth.admin_mfa_missing(account),
                             "created_at": account["created_at"], **sso.sign_in_claims(row)})
         response.headers["Cache-Control"] = "no-store"
         return response
-    # Apps are never told who administers the platform, and get an address only when they asked for it.
+    # Wikis and apps are never told who administers the platform. Apps get an address only when they asked for it.
     info = {"sub": account["id"], "username": account["username"], "preferred_username": account["username"],
             "name": account["username"], "created_at": account["created_at"]}
     email = sso_apps.verified_email(account) if "email" in (row["scope"] or "").split() else ""
