@@ -309,6 +309,8 @@ def create_app(config: Config | None = None, **overrides: Any) -> Flask:
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     app.wsgi_app = web.HeadAsGet(app.wsgi_app)  # type: ignore[method-assign]
+    # What 1.9.7 called /platform-oauth: a portal on that release still links there.
+    app.wsgi_app = web.FormerPath(app.wsgi_app, "/platform-sso/", "/platform-oauth/")  # type: ignore[method-assign]
     if cfg.proxy_mode:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
     if cfg.maintenance_file:

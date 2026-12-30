@@ -29,7 +29,7 @@ from flask import g
 from ....core.timeutil import parse, utcnow
 from ....core.web import allow_form_action
 from ... import auth
-from . import platform_sso as sso
+from . import platform_oauth as oauth
 from . import signin_modes
 from .blueprint import bp
 
@@ -44,7 +44,7 @@ def hosting_available(user: dict[str, Any] | None) -> bool:
     """Whether *user* may confirm with the hosting portal here: platform sign-in is offered, the account is
     linked, and nobody acts on its behalf."""
     return (bool(user) and signin_modes.platform_allowed() and not auth.on_behalf()
-            and sso.link_of(user["id"]) is not None)  # type: ignore[index]
+            and oauth.link_of(user["id"]) is not None)  # type: ignore[index]
 
 
 def state(user: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -65,16 +65,16 @@ def state(user: dict[str, Any] | None = None) -> dict[str, Any]:
     hosting = hosting_available(user)
     if hosting and not verified:
         # The confirmation form is answered with a redirect to the portal.
-        allow_form_action(sso.config()["authorize_url"])  # type: ignore[index]
+        allow_form_action(oauth.config()["authorize_url"])  # type: ignore[index]
     result = {"password": has_password(user), "hosting": hosting, "verified": verified, "minutes": minutes,
               "refused": auth.acting() is not None}
     g._reauth_state = result
     return result
 
 
-def accepted(entry: dict[str, Any], identity: sso.Identity, user: dict[str, Any]) -> str | None:
+def accepted(entry: dict[str, Any], identity: oauth.Identity, user: dict[str, Any]) -> str | None:
     """Why the portal's answer to a confirmation is refused (a translation key), or None when it confirms."""
-    link = sso.link_of(user["id"])
+    link = oauth.link_of(user["id"])
     if identity.act is not None or auth.on_behalf():
         return "auth.acting.error.refused"
     if link is None or link["account_id"] != identity.sub:
@@ -82,7 +82,7 @@ def accepted(entry: dict[str, Any], identity: sso.Identity, user: dict[str, Any]
     try:
         started = float(entry.get("started", 0))
     except (TypeError, ValueError):
-        return "auth.sso.error.expired"
+        return "auth.oauth.error.expired"
     if identity.auth_time is None or identity.auth_time < started - CLOCK_SKEW_SECONDS:
         return "auth.reverify.error.not_fresh"
     return None

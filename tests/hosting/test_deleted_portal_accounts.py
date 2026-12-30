@@ -24,11 +24,11 @@ def _member_on_wiki(platform, make_account, login, name="alex"):  # noqa: F811
     browser, wiki = platform["portal"].test_client(), platform["wiki"].test_client()
     login(browser, member)
     _open_wiki(platform, browser, wiki)
-    authorize = urlsplit(wiki.get("/platform-sso/login", base_url=platform["url"]).headers["Location"])
+    authorize = urlsplit(wiki.get("/platform-oauth/login", base_url=platform["url"]).headers["Location"])
     allowed = urlsplit(browser.post(f"{authorize.path}?{authorize.query}", data={"action": "allow"})
                        .headers["Location"])
     wiki.get(f"{allowed.path}?{allowed.query}", base_url=platform["url"])
-    assert wiki.post("/platform-sso/signup", data={"username": name}, base_url=platform["url"]).status_code == 302
+    assert wiki.post("/platform-oauth/signup", data={"username": name}, base_url=platform["url"]).status_code == 302
     assert _signed_in(platform, wiki)
     user = _wiki_sql(platform, "SELECT id, role FROM users WHERE username = ?", (name,))[0]
     return member, wiki, user

@@ -59,7 +59,7 @@ from ...db import db
 from ...registry import emit
 from ..audit.service import record
 from . import devices, two_step
-from . import platform_sso as sso
+from . import platform_oauth as oauth
 
 WINDOW_SECONDS = 15 * 60
 MAX_PER_IP = 20
@@ -362,13 +362,13 @@ def _platform_link_holds(user: dict[str, Any], pending: dict[str, Any]) -> bool:
     session must not start from a sign-in the portal no longer stands behind.
     """
     account_id = str(pending.get("platform_account") or "")
-    linked = sso.linked_user(account_id) if account_id else None
+    linked = oauth.linked_user(account_id) if account_id else None
     if linked is None or str(linked["id"]) != str(user["id"]):
         return False
     try:
-        return sso.confirm_link(account_id, user)
-    except sso.SSOError as error:
-        sso.log.warning("Platform sign-in: the link could not be confirmed after the code: %s", error)
+        return oauth.confirm_link(account_id, user)
+    except oauth.OAuthError as error:
+        oauth.log.warning("Platform sign-in: the link could not be confirmed after the code: %s", error)
         return False
 
 

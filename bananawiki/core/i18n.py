@@ -29,8 +29,8 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 # (another worker); the process that changes them reloads at once.
 CUSTOM_CHECK_SECONDS = 2.0
 _PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
-# Keys that were renamed: a language file uploaded before keeps its texts.
-_RENAMED_PREFIXES = {"auth.oauth.": "auth.sso."}
+# What 1.9.7 called these keys: a language file downloaded or uploaded there keeps its texts.
+_RENAMED_PREFIXES = {"auth.sso.": "auth.oauth."}
 
 
 def renamed(strings: dict[str, Any]) -> dict[str, Any]:

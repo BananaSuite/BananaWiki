@@ -33,15 +33,15 @@ def test_sw4_1_made_up_codes_take_no_write_lock(platform, monkeypatch):
 
     monkeypatch.setattr(core_sqlite.Session, "transaction", counting)
     form = {"grant_type": "authorization_code", "code": "made-up", "redirect_uri": "https://team.example/cb"}
-    codes = [wiki.post("/sso/token", data=form, headers=_basic(client_id, secret)).status_code for _ in range(20)]
+    codes = [wiki.post("/oauth/token", data=form, headers=_basic(client_id, secret)).status_code for _ in range(20)]
     assert codes == [400] * 3 + [429] * 17
     # Three refusals were recorded (each a short write); none over the limit wrote or locked anything.
     assert len(began) <= 3
     good = {"grant_type": "authorization_code", "code": _code(platform, platform["owner"], client_id),
             "redirect_uri": "https://team.example/cb", "code_verifier": VERIFIER}
-    assert wiki.post("/sso/token", data=good, headers=_basic(client_id, secret)).status_code == 200
+    assert wiki.post("/oauth/token", data=good, headers=_basic(client_id, secret)).status_code == 200
     # A replayed code is still refused (see the next test for what a replay costs).
-    assert wiki.post("/sso/token", data=good, headers=_basic(client_id, secret)).status_code == 429
+    assert wiki.post("/oauth/token", data=good, headers=_basic(client_id, secret)).status_code == 429
 
 
 def test_sw4_1_refused_and_replayed_real_codes_take_no_write_lock(platform, monkeypatch, query):
@@ -61,7 +61,7 @@ def test_sw4_1_refused_and_replayed_real_codes_take_no_write_lock(platform, monk
         return transaction(self)
 
     def send(form, times):
-        return [wiki.post("/sso/token", data={"grant_type": "authorization_code", "code": code, **form},
+        return [wiki.post("/oauth/token", data={"grant_type": "authorization_code", "code": code, **form},
                           headers=_basic(client_id, secret)).status_code for _ in range(times)]
 
     monkeypatch.setattr(core_sqlite.Session, "transaction", counting)

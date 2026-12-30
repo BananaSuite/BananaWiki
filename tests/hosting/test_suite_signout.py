@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 
 from .hosting_support import PASSWORD
-from .test_hosting_sso_apps import _allow, _token
+from .test_hosting_oauth_apps import _allow, _token
 
 
 def _basic(app):
@@ -36,7 +36,7 @@ def test_keep_me_signed_in_is_remembered_and_passed_to_apps(portal, make_app, ma
     assert token["keep_signed_in"] is True
     assert _sign_in(brief, app, owner)["keep_signed_in"] is False
     assert sorted(row["keep_signed_in"] for row in _live_sessions(query, owner)) == [0, 1]
-    info = portal.test_client().get("/sso/userinfo", headers={"Authorization": f"Bearer {token['access_token']}"})
+    info = portal.test_client().get("/oauth/userinfo", headers={"Authorization": f"Bearer {token['access_token']}"})
     assert info.get_json()["keep_signed_in"] is True
 
 
@@ -56,7 +56,7 @@ def test_signing_out_of_the_portal_signs_the_account_out_of_its_apps(portal, mak
     web = portal.test_client()
     _sign_in(web, app, owner)
     assert web.post("/logout").status_code == 302
-    events = portal.test_client().get("/sso/signouts?after=0", headers=_basic(app)).get_json()
+    events = portal.test_client().get("/oauth/signouts?after=0", headers=_basic(app)).get_json()
     assert [(event["account_id"], event["reason"], event["wiki_user_id"]) for event in events["events"]] == [
         (owner["id"], "signed_out", "")]
     assert events["latest"] == events["events"][0]["id"]
@@ -69,11 +69,11 @@ def test_an_app_signs_the_account_out_of_the_portal_and_every_other_app(portal, 
     laptop, phone = portal.test_client(), portal.test_client()
     _sign_in(laptop, chat, owner)
     _sign_in(phone, git, owner, keep=True)
-    response = portal.test_client().post("/sso/signout", headers=_basic(chat), data={"account_id": owner["id"]})
+    response = portal.test_client().post("/oauth/signout", headers=_basic(chat), data={"account_id": owner["id"]})
     assert response.status_code == 200 and response.get_json() == {"ok": True}
     assert _live_sessions(query, owner) == [], "every portal session ends"
     for app in (chat, git):
-        events = portal.test_client().get("/sso/signouts?after=0", headers=_basic(app)).get_json()["events"]
+        events = portal.test_client().get("/oauth/signouts?after=0", headers=_basic(app)).get_json()["events"]
         assert [event["account_id"] for event in events] == [owner["id"]]
     assert query("SELECT COUNT(*) AS n FROM hosting_oauth_access_tokens WHERE account_id = ?",
                  (owner["id"],), one=True)["n"] == 0
@@ -84,7 +84,7 @@ def test_an_app_cannot_sign_out_an_account_that_never_used_it(portal, make_app, 
     app = make_app(owner)
     web = portal.test_client()
     assert web.post("/login", data={"username": stranger["username"], "password": PASSWORD}).status_code == 302
-    response = portal.test_client().post("/sso/signout", headers=_basic(app), data={"account_id": stranger["id"]})
+    response = portal.test_client().post("/oauth/signout", headers=_basic(app), data={"account_id": stranger["id"]})
     assert response.status_code == 200 and response.get_json() == {"ok": True}, "the same answer either way"
     assert len(_live_sessions(query, stranger)) == 1
 
@@ -92,4 +92,4 @@ def test_an_app_cannot_sign_out_an_account_that_never_used_it(portal, make_app, 
 def test_back_channel_sign_out_needs_client_credentials(portal, make_app, make_account):
     owner = make_account(admin=True)
     make_app(owner)
-    assert portal.test_client().post("/sso/signout", data={"account_id": owner["id"]}).status_code == 401
+    assert portal.test_client().post("/oauth/signout", data={"account_id": owner["id"]}).status_code == 401

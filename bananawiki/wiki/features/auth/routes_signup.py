@@ -14,7 +14,7 @@ from ....core.web import client_network
 from ... import accounts, auth, settings
 from ...db import db
 from ...i18n import t
-from . import bot_protection, invites, platform_sso, signin_modes, signup
+from . import bot_protection, invites, platform_oauth, signin_modes, signup
 from .blueprint import bp
 
 WINDOW_SECONDS = 3600
@@ -45,8 +45,8 @@ def signup_page():
     if not signin_modes.password_allowed():
         code = invites.normalize(request.values.get("code") or request.values.get("invite_code"))
         if code:
-            session[platform_sso.INVITE_KEY] = code
-        return redirect(url_for("auth.platform_sso_login"))
+            session[platform_oauth.INVITE_KEY] = code
+        return redirect(url_for("auth.platform_oauth_login"))
     if request.method == "GET":
         return _render()
 

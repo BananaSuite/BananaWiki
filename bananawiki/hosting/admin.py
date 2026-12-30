@@ -530,9 +530,9 @@ def cmd_instance_signin_mode(args: argparse.Namespace) -> None:
 
 
 def _app(ref: str) -> dict[str, Any]:
-    from . import sso_apps
+    from . import oauth_apps
 
-    found = sso_apps.get(ref) or sso_apps.for_client(ref)
+    found = oauth_apps.get(ref) or oauth_apps.for_client(ref)
     if found is None:
         raise CliError(f"App not found: {ref}")
     return found
@@ -543,9 +543,9 @@ def _app_public(app: dict[str, Any]) -> dict[str, Any]:
 
 
 def cmd_app_list(args: argparse.Namespace) -> None:
-    from . import sso_apps
+    from . import oauth_apps
 
-    apps = sso_apps.list_all(args.status)
+    apps = oauth_apps.list_all(args.status)
     if args.json:
         _print(args, [_app_public(app) for app in apps])
         return
@@ -559,10 +559,10 @@ def cmd_app_show(args: argparse.Namespace) -> None:
 
 
 def cmd_app_create(args: argparse.Namespace) -> None:
-    from . import sso_apps
+    from . import oauth_apps
 
     owner = _account(args.owner)
-    app, secret = sso_apps.create(owner, args.name, args.description, args.homepage, "\n".join(args.redirect_uri),
+    app, secret = oauth_apps.create(owner, args.name, args.description, args.homepage, "\n".join(args.redirect_uri),
                                     actor_id=None, approved=not args.pending)
     _audit("app.create", {"app_id": app["id"], "owner": owner["id"], "status": app["status"]})
     _print(args, {**_app_public(app), "client_secret": secret},
@@ -572,9 +572,9 @@ def cmd_app_create(args: argparse.Namespace) -> None:
 
 def _review(decision: str) -> Callable[[argparse.Namespace], None]:
     def command(args: argparse.Namespace) -> None:
-        from . import sso_apps
+        from . import oauth_apps
 
-        app = sso_apps.review(_app(args.app), decision, actor_id=None, note=args.note)
+        app = oauth_apps.review(_app(args.app), decision, actor_id=None, note=args.note)
         _audit(f"app.{decision}", {"app_id": app["id"]})
         _print(args, _app_public(app), f"{app['name']}: {app['status']}.")
 
@@ -582,21 +582,21 @@ def _review(decision: str) -> Callable[[argparse.Namespace], None]:
 
 
 def cmd_app_rotate_secret(args: argparse.Namespace) -> None:
-    from . import sso_apps
+    from . import oauth_apps
 
     app = _app(args.app)
-    secret = sso_apps.rotate_secret(app, actor_id=None)
+    secret = oauth_apps.rotate_secret(app, actor_id=None)
     _audit("app.rotate_secret", {"app_id": app["id"]})
     _print(args, {"ok": True, "app": app["id"], "client_secret": secret},
            f"New client_secret for {app['name']}: {secret}\nThe secret is shown only now.")
 
 
 def cmd_app_delete(args: argparse.Namespace) -> None:
-    from . import sso_apps
+    from . import oauth_apps
 
     _require_yes(args, "Deleting an app")
     app = _app(args.app)
-    sso_apps.delete(app, actor_id=None)
+    oauth_apps.delete(app, actor_id=None)
     _audit("app.delete", {"app_id": app["id"], "name": app["name"]})
     _print(args, {"ok": True}, f"Deleted {app['name']}.")
 

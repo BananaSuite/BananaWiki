@@ -63,7 +63,7 @@ MIGRATIONS = (
     v21_optional_email_confirmation.upgrade,  # 20 -> 21
 )
 LATEST = BASELINE + len(MIGRATIONS)
-SCHEMA_VERSION = 21  # the version schema.sql describes
+SCHEMA_VERSION = 20  # the version schema.sql describes
 
 SIGNUP_MODES = ("open", "invite", "closed")
 

@@ -117,8 +117,8 @@ class Config:
     maintenance_file: str
     # Whole-site import replaces the database; hosts must opt in (BW_ALLOW_SITE_IMPORT).
     allow_site_import: bool
-    # Platform SSO: single sign-on with the hosting portal
-    platform_sso: dict[str, str] = field(default_factory=dict, repr=False)
+    # Platform OAuth (sign in with the hosting portal)
+    platform_oauth: dict[str, str] = field(default_factory=dict, repr=False)
     # How members sign in, chosen by the host (BW_PLATFORM_SIGNIN_MODE); "" lets the wiki decide.
     platform_signin_mode: str = ""
     # What the hosting portal is called ({portal} in the interface; BW_PLATFORM_SERVICE_NAME, set by the portal).
@@ -295,15 +295,15 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
 
     managed = env.bool("BW_MANAGED_HOSTING", False, "BW_HOSTED_MODE")
     secure_raw = env.raw("BW_SECURE_COOKIES")
-    sso_keys = (
+    oauth_keys = (
         "CLIENT_ID", "CLIENT_SECRET", "AUTHORIZE_URL", "TOKEN_URL", "USERINFO_URL", "PORTAL_BASE",
         "LINK_URL", "LINK_STATUS_URL", "UNLINK_URL", "VERIFY_URL", "SIGNOUTS_URL",
     )
-    platform_sso: dict[str, str] = {}
-    # BW_PLATFORM_OAUTH_* were the names before the rename to SSO: a portal that has them still works.
-    if env.bool("BW_PLATFORM_SSO_ENABLED", False, "BW_PLATFORM_OAUTH_ENABLED"):
-        platform_sso = {key.lower(): env.str(f"BW_PLATFORM_SSO_{key}", "", f"BW_PLATFORM_OAUTH_{key}")
-                        for key in sso_keys}
+    platform_oauth: dict[str, str] = {}
+    # 1.9.7 called these BW_PLATFORM_SSO_*: a portal on that release still sets them.
+    if env.bool("BW_PLATFORM_OAUTH_ENABLED", False, "BW_PLATFORM_SSO_ENABLED"):
+        platform_oauth = {key.lower(): env.str(f"BW_PLATFORM_OAUTH_{key}", "", f"BW_PLATFORM_SSO_{key}")
+                          for key in oauth_keys}
 
     default_max_body = 16 * MIB
     values: dict[str, object] = dict(
@@ -361,7 +361,7 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
         federation_enabled=env.bool("BW_FEDERATION_ENABLED", False),
         maintenance_file=env.str("BW_MAINTENANCE_FILE", "", "BANANA_MAINTENANCE_FILE"),
         allow_site_import=env.bool("BW_ALLOW_SITE_IMPORT", not managed),
-        platform_sso=platform_sso,
+        platform_oauth=platform_oauth,
         platform_signin_mode=_platform_signin_mode(env),
         platform_service_name=_platform_service_name(env),
         db_busy_timeout_ms=env.int("BW_DB_BUSY_TIMEOUT_MS", 5000, minimum=100, maximum=30000),

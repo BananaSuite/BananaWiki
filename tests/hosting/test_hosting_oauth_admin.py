@@ -61,10 +61,10 @@ def test_the_owner_sees_the_notice_text(portal, make_app, make_account):
     admin, owner = make_account(admin=True), make_account()
     app = make_app(owner)
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import notifications, sso_apps
+        from bananawiki.hosting import notifications, oauth_apps
         from bananawiki.hosting.db import db
 
-        sso_apps.review(sso_apps.get(app["id"]), "deny", actor_id=admin["id"], note="Unclear")
+        oauth_apps.review(oauth_apps.get(app["id"]), "deny", actor_id=admin["id"], note="Unclear")
         notice = db.one("SELECT * FROM hosting_account_notices WHERE account_id = ?", (owner["id"],))
         text = notifications.notice_text(notice)
     assert "BananaGit" in text and "not approved" in text
@@ -80,14 +80,14 @@ def test_the_pending_count_is_in_the_attention_queues(portal, make_app, make_acc
         assert attention.counts()["apps.review"] == 1
 
 
-def test_settings_page_saves_the_app_policy(web, make_account, login, query, sso_on):
+def test_settings_page_saves_the_app_policy(web, make_account, login, query, oauth_on):
     login(web, make_account(admin=True))
-    response = web.post("/admin/settings", data={"action": "save_sso", "platform_oauth_enabled": "1",
+    response = web.post("/admin/settings", data={"action": "save_oauth", "platform_oauth_enabled": "1",
                                                  "oauth_apps_per_account": "3"})
     assert response.status_code == 302
     row = query("SELECT * FROM hosting_settings", one=True)
     assert (row["platform_oauth_enabled"], row["oauth_apps_enabled"], row["oauth_apps_per_account"]) == (1, 0, 3)
-    web.post("/admin/settings", data={"action": "save_sso", "oauth_apps_per_account": "-1"})
+    web.post("/admin/settings", data={"action": "save_oauth", "oauth_apps_per_account": "-1"})
     assert query("SELECT oauth_apps_per_account AS n FROM hosting_settings", one=True)["n"] == 3
 
 
@@ -100,7 +100,7 @@ def _link(query, wiki, account):
 
 
 def test_the_portal_decides_a_wikis_sign_in_mode_and_the_wiki_gets_it(portal, make_account, make_wiki, query,
-                                                                     sso_on):
+                                                                     oauth_on):
     from bananawiki.hosting import instances
     from bananawiki.hosting.errors import ServiceError
 
@@ -108,18 +108,18 @@ def test_the_portal_decides_a_wikis_sign_in_mode_and_the_wiki_gets_it(portal, ma
     wiki = make_wiki(owner, "modewiki")
     _link(query, wiki, owner)
     with portal.test_request_context("/"), connection_scope():
-        assert instances.policy(instances.get(wiki["id"])).sso.signin_mode == ""
+        assert instances.policy(instances.get(wiki["id"])).oauth.signin_mode == ""
         assert instances.set_signin_mode(instances.get(wiki["id"]), "platform", actor_id=owner["id"]) is True
-        assert instances.policy(instances.get(wiki["id"])).sso.signin_mode == "platform"
+        assert instances.policy(instances.get(wiki["id"])).oauth.signin_mode == "platform"
         with pytest.raises(ServiceError):
             instances.set_signin_mode(instances.get(wiki["id"]), "everyone", actor_id=owner["id"])
         assert instances.set_signin_mode(instances.get(wiki["id"]), "", actor_id=owner["id"]) is True
-        assert instances.policy(instances.get(wiki["id"])).sso.signin_mode == ""
+        assert instances.policy(instances.get(wiki["id"])).oauth.signin_mode == ""
     assert query("SELECT COUNT(*) AS n FROM hosting_events WHERE action = 'oauth.signin_mode'", one=True)["n"] == 2
 
 
 def test_hosting_accounts_only_is_refused_while_nobody_is_linked(portal, make_account, make_wiki, query,
-                                                                sso_on):
+                                                                oauth_on):
     from bananawiki.hosting import instances
     from bananawiki.hosting.errors import ServiceError
 
@@ -134,17 +134,17 @@ def test_hosting_accounts_only_is_refused_while_nobody_is_linked(portal, make_ac
 
 
 def test_the_tenant_gets_the_mode_in_its_environment():
-    from bananawiki.hosting.runtime import SSOClient
+    from bananawiki.hosting.runtime import OAuthClient
 
-    assert SSOClient("bw_x", "secret", "https://portal.example", "id1").signin_mode == ""
-    assert SSOClient("bw_x", "secret", "https://portal.example", "id1", "both").signin_mode == "both"
+    assert OAuthClient("bw_x", "secret", "https://portal.example", "id1").signin_mode == ""
+    assert OAuthClient("bw_x", "secret", "https://portal.example", "id1", "both").signin_mode == "both"
     from bananawiki.hosting.runtime import agent
 
     assert "BW_PLATFORM_SIGNIN_MODE" in Path(agent.__file__).read_text(encoding="utf-8")
 
 
 def test_administrators_set_the_mode_from_the_portal_and_others_cannot(portal, web, make_account, make_wiki, login,
-                                                                      query, sso_on):
+                                                                      query, oauth_on):
     admin, owner = make_account(admin=True), make_account()
     wiki = make_wiki(owner, "adminmode")
     _link(query, wiki, owner)
@@ -178,7 +178,7 @@ def cli(portal, capsys, monkeypatch):
     return run
 
 
-def test_the_command_line_registers_and_reviews_apps(cli, make_account, query, sso_on):
+def test_the_command_line_registers_and_reviews_apps(cli, make_account, query, oauth_on):
     make_account("owner")
     code, out, _err = cli("--json", "app", "create", "owner", "Forge", "--redirect-uri", REDIRECT, "--pending")
     created = json.loads(out)
@@ -198,7 +198,7 @@ def test_the_command_line_registers_and_reviews_apps(cli, make_account, query, s
     assert cli("app", "show", "nothing")[0] == 1
 
 
-def test_the_command_line_sets_a_wikis_sign_in_mode(cli, make_account, make_wiki, query, sso_on):
+def test_the_command_line_sets_a_wikis_sign_in_mode(cli, make_account, make_wiki, query, oauth_on):
     owner = make_account("wikiowner")
     wiki = make_wiki(owner, "climode")
     assert cli("instance", "signin-mode", "climode", "local")[0] == 0
@@ -211,14 +211,14 @@ def test_the_command_line_sets_a_wikis_sign_in_mode(cli, make_account, make_wiki
     assert query("SELECT platform_signin_mode AS m FROM instances", one=True)["m"] == ""
 
 
-def test_the_command_line_takes_hosting_for_platform(cli, make_account, make_wiki, query, sso_on):
+def test_the_command_line_takes_hosting_for_platform(cli, make_account, make_wiki, query, oauth_on):
     owner = make_account("aliasowner")
     make_wiki(owner, "alias")
     assert cli("instance", "signin-mode", "alias", "hosting", "--force")[0] == 0
     assert query("SELECT platform_signin_mode AS m FROM instances", one=True)["m"] == "platform"
 
 
-def test_the_secret_is_never_in_the_audit_log(cli, portal, make_account, sso_on):
+def test_the_secret_is_never_in_the_audit_log(cli, portal, make_account, oauth_on):
     from bananawiki.hosting import admin
 
     make_account("owner")

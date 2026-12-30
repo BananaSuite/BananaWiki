@@ -25,7 +25,7 @@ from ..core.i18n import FALLBACK, Catalog
 from ..core.json import SafeJSONProvider
 from ..core.ratelimit import MemoryLimiter
 from ..core.sqlite import Database, DatabaseUnavailable, is_unavailable
-from . import auth, i18n, limits, settings, sso, templating, wikihosts
+from . import auth, i18n, limits, oauth, settings, templating, wikihosts
 from .config import DEFAULT_SERVICE_NAME, PACKAGE_ROOT, HostingConfig, load_config
 from .db import EXTENSION as DB_EXTENSION
 from .db import close_request_session, connection_scope, open_database
@@ -51,7 +51,7 @@ class _SessionInterface(SecureCookieSessionInterface):
     are sibling subdomains, and a wiki controls its own responses (its admins
     may run plugins), so it could set a ``bwh_session`` cookie for the parent
     domain on a narrower path and swap a visitor's portal session on pages
-    such as ``/sso/authorize``. Browsers refuse a ``__Host-`` cookie that
+    such as ``/oauth/authorize``. Browsers refuse a ``__Host-`` cookie that
     has a Domain or a path other than ``/``, so a wiki cannot plant one. The
     plain 1.4 name is kept only for plain-HTTP portals (port mode, local use).
     """
@@ -188,6 +188,8 @@ def create_app(config: HostingConfig | None = None, *, runtime: Runtime | None =
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     app.wsgi_app = web.HeadAsGet(app.wsgi_app)  # type: ignore[method-assign]
+    # What 1.9.7 called /oauth: wikis and apps set up with it have these addresses.
+    app.wsgi_app = web.FormerPath(app.wsgi_app, "/sso/", "/oauth/")  # type: ignore[method-assign]
     # Inside ProxyFix: it needs the public Host and scheme.
     wikihosts.install(app)
     if cfg.proxy_mode:
@@ -274,9 +276,9 @@ def _install_pipeline(app: Flask) -> None:
         g.request_id = uuid.uuid4().hex[:16]
         g.started = time.perf_counter()
         view = app.view_functions.get(request.endpoint or "")
-        # The wikis' server-to-server SSO calls are counted by their views instead (see limits). While
+        # The wikis' server-to-server OAuth calls are counted by their views instead (see limits). While
         # platform sign-in is off those views answer 404 before counting anything, so they count here.
-        wiki_call = limits.is_server_to_server(view) and sso.enabled()
+        wiki_call = limits.is_server_to_server(view) and oauth.enabled()
         if request.endpoint not in UNLIMITED_ENDPOINTS and not wiki_call:
             limiter: MemoryLimiter = app.extensions["bananawiki.hosting.limiter"]
             # Caddy's on-demand TLS "ask" shares the loopback bucket with the portal's own calls; a 429

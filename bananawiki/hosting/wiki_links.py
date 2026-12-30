@@ -377,7 +377,7 @@ def switch_to_hosting_only(inst: dict[str, Any], *, actor: dict[str, Any]) -> bo
     """Members sign in with hosting accounts only (``platform``), refused while an active administrator or
     owner is not linked; returns False when the wiki could not restart (the mode is kept for its next start)."""
     if not settings.flag("platform_oauth_enabled"):
-        raise ServiceError("hosting.links.sso_off")
+        raise ServiceError("hosting.links.oauth_off")
     missing = admins_unlinked(inst)
     if missing:
         listed = ", ".join(missing[:10]) + (" …" if len(missing) > 10 else "")

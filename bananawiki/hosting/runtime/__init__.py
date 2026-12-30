@@ -32,7 +32,7 @@ and the frozen dataclasses defined here, convertible with :func:`to_json` /
 separate process. Implementations must re-validate ids, directory names and
 user names and never trust paths.
 
-Secrets (the tenant's SSO client secret, the GPU TTS token, initial admin
+Secrets (the tenant's OAuth client secret, the GPU TTS token, initial admin
 passwords) travel inside these objects and must reach a tenant only through
 an ``--env-file`` (mode 0600, removed after start) or a mounted secret file,
 never on a command line, and must never be logged.
@@ -107,21 +107,21 @@ class RuntimeFailure(Exception):
 
 
 @dataclass(frozen=True)
-class SSOClient:
-    """Platform sign-in credentials handed to one wiki (``BW_PLATFORM_SSO_*``).
+class OAuthClient:
+    """Platform sign-in credentials handed to one wiki (``BW_PLATFORM_OAUTH_*``).
 
-    Maps to the tenant environment as ``BW_PLATFORM_SSO_ENABLED=1``,
+    Maps to the tenant environment as ``BW_PLATFORM_OAUTH_ENABLED=1``,
     ``..._CLIENT_ID``, ``..._CLIENT_SECRET``, ``..._PORTAL_BASE``,
-    ``..._AUTHORIZE_URL`` (``{portal_base}/sso/authorize``), ``..._TOKEN_URL``
-    (``/sso/token``), ``..._USERINFO_URL`` (``/sso/userinfo``),
-    ``..._VERIFY_URL`` (``/sso/verify``), ``..._LINK_URL`` (``/sso/link``),
-    ``..._UNLINK_URL`` (``/sso/unlink``), ``..._LINK_STATUS_URL``
-    (``/sso/link-status``), ``..._SIGNOUTS_URL`` (``/sso/signouts``) and
+    ``..._AUTHORIZE_URL`` (``{portal_base}/oauth/authorize``), ``..._TOKEN_URL``
+    (``/oauth/token``), ``..._USERINFO_URL`` (``/oauth/userinfo``),
+    ``..._VERIFY_URL`` (``/oauth/verify``), ``..._LINK_URL`` (``/oauth/link``),
+    ``..._UNLINK_URL`` (``/oauth/unlink``), ``..._LINK_STATUS_URL``
+    (``/oauth/link-status``), ``..._SIGNOUTS_URL`` (``/oauth/signouts``) and
     ``BW_PLATFORM_INSTANCE_ID``. ``signin_mode`` (how members sign in, set by
     a portal administrator over the wiki's own choice: ``local``, ``both`` or
     ``platform``) becomes ``BW_PLATFORM_SIGNIN_MODE`` when set, and the portal's name
     (``HOSTING_SERVICE_NAME``) ``BW_PLATFORM_SERVICE_NAME``. Without an
-    ``SSOClient`` the tenant gets ``BW_PLATFORM_SSO_ENABLED=0``.
+    ``OAuthClient`` the tenant gets ``BW_PLATFORM_OAUTH_ENABLED=0``.
     """
 
     client_id: str
@@ -132,7 +132,7 @@ class SSOClient:
 
     def urls(self) -> dict[str, str]:
         base = self.portal_base.rstrip("/")
-        return {name: f"{base}/sso/{path}" for name, path in (
+        return {name: f"{base}/oauth/{path}" for name, path in (
             ("authorize", "authorize"), ("token", "token"), ("userinfo", "userinfo"), ("verify", "verify"),
             ("link", "link"), ("unlink", "unlink"), ("link_status", "link-status"), ("signouts", "signouts"),
         )}
@@ -175,7 +175,7 @@ class TenantPolicy:
     ``federation_enabled``      ``BW_FEDERATION_ENABLED``
     ``tts_disabled``            ``BW_MANAGED_TTS_DISABLED=1`` when True
     ``tts_gpu``                 see :class:`TtsGpu`
-    ``sso``                   see :class:`SSOClient`
+    ``oauth``                   see :class:`OAuthClient`
     ``plugin_denylist``         ``BW_MANAGED_PLUGIN_DENYLIST``
     ``global_tour``             seeds ``onboarding_required`` for the first admin
     ``memory_mb`` etc.          ``--memory``, ``--cpus``, ``--pids-limit``,
@@ -201,7 +201,7 @@ class TenantPolicy:
     federation_enabled: bool = False
     tts_disabled: bool = False
     tts_gpu: TtsGpu | None = None
-    sso: SSOClient | None = None
+    oauth: OAuthClient | None = None
     plugin_denylist: tuple[str, ...] = ()
     global_tour: bool = False
     memory_mb: int = 768
@@ -607,8 +607,8 @@ def spec_from_json(text: str) -> TenantSpec:
     policy = dict(raw["policy"])
     if policy.get("tts_gpu"):
         policy["tts_gpu"] = TtsGpu(**policy["tts_gpu"])
-    if policy.get("sso"):
-        policy["sso"] = SSOClient(**policy["sso"])
+    if policy.get("oauth"):
+        policy["oauth"] = OAuthClient(**policy["oauth"])
     for key in ("blocked_extensions", "plugin_denylist"):
         policy[key] = tuple(policy.get(key) or ())
     raw["policy"] = TenantPolicy(**policy)
@@ -668,7 +668,7 @@ def load_runtime(backend: str | None = None) -> Runtime:
 
 
 __all__ = [
-    "DomainCheck", "FAILURE_CODES", "LogTail", "SSOClient", "Runtime", "RuntimeFailure", "TenantPolicy",
+    "DomainCheck", "FAILURE_CODES", "LogTail", "OAuthClient", "Runtime", "RuntimeFailure", "TenantPolicy",
     "TenantSpec", "TenantStatus", "TtsGpu", "UnavailableRuntime", "WikiUser", "load_runtime",
     "spec_from_json", "to_json",
 ]

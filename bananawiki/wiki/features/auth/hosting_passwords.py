@@ -34,7 +34,7 @@ from ... import accounts, auth, settings
 from ...db import db
 from ..audit.service import record
 from . import devices, signin_modes
-from . import platform_sso as sso
+from . import platform_oauth as oauth
 from .blueprint import bp
 
 
@@ -82,7 +82,7 @@ def remove(user: dict[str, Any] | None, *, unusable: str | None = None) -> bool:
     """
     if user is None or not in_force() or keeps_password(user) or not user.get("password_set", 1):
         return False
-    if sso.link_of(user["id"]) is None:
+    if oauth.link_of(user["id"]) is None:
         return False
     unusable = unusable or accounts.hash_password(secrets.token_urlsafe(32))
     with db.transaction():
@@ -128,7 +128,7 @@ def prompt_after_sign_in(user: dict[str, Any]) -> None:
 def setup_offered() -> bool:
     """Whether the sign-in page links to ``/login/password``: the wiki signs in with its own accounts only,
     can still reach the portal, and accounts connected there have no password to sign in with."""
-    if sso.config() is None or signin_modes.current() != signin_modes.LOCAL:
+    if oauth.config() is None or signin_modes.current() != signin_modes.LOCAL:
         return False
     return bool(db.scalar("SELECT 1 FROM users u JOIN platform_oauth_links l ON l.user_id = u.id "
                           "WHERE u.password_set = 0 LIMIT 1"))
@@ -137,7 +137,7 @@ def setup_offered() -> bool:
 def setup_account(account_id: str) -> dict[str, Any] | None:
     """The wiki account that may choose a password after proving it holds the portal account *account_id*:
     connected to it, still confirmed by the portal, and without a password."""
-    user = sso.linked_user(account_id)
-    if user is None or user.get("password_set", 1) or not sso.confirm_link(account_id, user):
+    user = oauth.linked_user(account_id)
+    if user is None or user.get("password_set", 1) or not oauth.confirm_link(account_id, user):
         return None
     return user

@@ -7,7 +7,7 @@ administrators are never acted as. Acting ends by itself after
 after that. Every start and end is in the moderation log;
 ``admin_act_notify`` also emails the account when it starts.
 
-With ``admin_app_signin`` on (as it is unless switched off), ``/sso/authorize`` signs the acting
+With ``admin_app_signin`` on (as it is unless switched off), ``/oauth/authorize`` signs the acting
 administrator in to wikis and apps as the account. The sign-in code and its
 access token carry the acting (``act_account_id``, ``act_expires_at``,
 ``act_log_id``): wikis and apps receive ``act`` and ``act_expires_at`` and

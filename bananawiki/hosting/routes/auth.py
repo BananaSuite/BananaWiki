@@ -22,7 +22,7 @@ from flask import (
 )
 
 from ...core.web import client_ip, client_network, safe_next
-from .. import accounts, auth, mfa, notifications, settings, sso
+from .. import accounts, auth, mfa, notifications, oauth, settings
 from .. import email as hosting_email
 from ..db import _session
 from ..email import RECOVERY_REQUESTS_PER_IPV6_SITE, RECOVERY_REQUESTS_PER_NETWORK
@@ -287,7 +287,7 @@ def logout():
         from ..db import db
 
         with db.transaction():
-            sso.sign_out_everywhere(account["id"])
+            oauth.sign_out_everywhere(account["id"])
             auth.revoke_all(account["id"])
     auth.end_session()
     flash(t("hosting.auth.signed_out"), "info")
@@ -358,7 +358,7 @@ def signup():
         return _login_page(next_url=next_url, again=False, username="", signup_closed=True)
     approval = not first and settings.approval_required()
     context = {
-        "next_url": next_url, "continuing": sso.continuing_client(next_url),
+        "next_url": next_url, "continuing": oauth.continuing_client(next_url),
         "first": first, "mode": mode, "approval": approval, "form_time": form_token(),
         "ask_email": settings.signup_email() != "off",
         "email_required": settings.signup_email() == "required",
@@ -407,7 +407,7 @@ def signup():
     gate = auth.pending_gate(account, None)
     if gate:
         # Its pages offer the way back to the wiki or app the sign-up came from.
-        sso.remember_signup_return(next_url)
+        oauth.remember_signup_return(next_url)
         return redirect(url_for(gate, next=next_url or None) if gate == "account.contact_email" else url_for(gate))
     return redirect(next_url or url_for("dashboard.dashboard"))
 
@@ -538,7 +538,7 @@ def verify_email():
     current = auth.current_account()
     if current and current["id"] == account["id"]:
         # A new account from a wiki's or an app's sign-up continues there, if nothing else waits.
-        resume = sso.resume_signup() if not auth.pending_gate(account, None) else None
+        resume = oauth.resume_signup() if not auth.pending_gate(account, None) else None
         return redirect(resume or url_for("dashboard.dashboard"))
     return redirect(url_for("auth.login"))
 

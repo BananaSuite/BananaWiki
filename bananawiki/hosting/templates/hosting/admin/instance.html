@@ -49,7 +49,7 @@
   {% elif inst.status == 'stopped' %}{{ ui.post(url_for('admin.restart_instance', instance_id=inst.id), t('hosting.instance.start'), 'btn btn--small') }}{% endif %}
   {% if inst.status == 'suspended' %}{{ ui.post(url_for('admin.unsuspend_instance', instance_id=inst.id), t('hosting.admin.unsuspend'), 'btn btn--small') }}{% endif %}
   {{ ui.post(url_for('admin.reset_instance_password', instance_id=inst.id), t('hosting.instance.reset_password'), confirm=t('hosting.instance.reset_password_confirm')) }}
-  {{ ui.post(url_for('admin.rotate_sso', instance_id=inst.id), t('hosting.admin.rotate_sso'), confirm=t('hosting.common.are_you_sure')) }}
+  {{ ui.post(url_for('admin.rotate_oauth', instance_id=inst.id), t('hosting.admin.rotate_oauth'), confirm=t('hosting.common.are_you_sure')) }}
 </div>
 <div class="btn-row">
   <a class="btn btn--small" href="{{ url_for('admin.instance_logs', instance_id=inst.id) }}">{{ t('hosting.admin.logs') }}</a>

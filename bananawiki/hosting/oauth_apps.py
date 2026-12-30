@@ -3,7 +3,7 @@
 Any approved account registers apps under **Account → Developer apps**
 (BananaChat, BananaGit, or anything that speaks OAuth 2.0); administrators
 register theirs too, and the operator command line can. The protocol is the
-one wikis use (:mod:`.sso`, :mod:`.routes.sso`), with these differences:
+one wikis use (:mod:`.oauth`, :mod:`.routes.oauth`), with these differences:
 
 * An app's ``client_id`` is ``bwa_`` and 28 letters or digits; its secret is
   shown once, when the app is created or the secret is rotated, and stored
@@ -37,7 +37,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..core.timeutil import now_sql, sql_in
-from . import accounts, attention, events, settings, sso
+from . import accounts, attention, events, oauth, settings
 from .db import db
 from .errors import ServiceError
 
@@ -58,7 +58,7 @@ _CLIENT_ID = re.compile(r"bwa_[a-z0-9]{28}")
 
 def enabled() -> bool:
     """Whether accounts may register apps (platform sign-in must be on too)."""
-    return sso.enabled() and settings.flag("oauth_apps_enabled", True)
+    return oauth.enabled() and settings.flag("oauth_apps_enabled", True)
 
 
 def per_account_limit() -> int:
@@ -173,7 +173,7 @@ def list_all(status: str | None = None, limit: int = 500) -> list[dict[str, Any]
 def authenticate(client_id: str, secret: str) -> dict[str, Any] | None:
     """The app whose credentials these are, whatever its status (the token endpoint checks that), or None."""
     app = for_client(client_id)
-    if app is None or not sso.check_secret(app.get("client_secret_hash"), secret):
+    if app is None or not oauth.check_secret(app.get("client_secret_hash"), secret):
         return None
     return app
 
@@ -197,7 +197,7 @@ def verified_email(account: dict[str, Any]) -> str:
 
 
 def owner_active(app: dict[str, Any]) -> bool:
-    return sso.account_may_sign_in(accounts.get(app["account_id"]))
+    return oauth.account_may_sign_in(accounts.get(app["account_id"]))
 
 
 def usable_by(app: dict[str, Any], account: dict[str, Any]) -> bool:
@@ -242,7 +242,7 @@ def create(owner: dict[str, Any], name: str, description: str, homepage_url: str
         db.insert("hosting_oauth_apps", {
             "id": app_id, "account_id": owner["id"], "name": name, "description": description,
             "homepage_url": homepage_url, "redirect_uris": json.dumps(uris), "client_id": _new_client_id(),
-            "client_secret_hash": sso.hash_secret(secret), "status": "approved" if approved else "pending",
+            "client_secret_hash": oauth.hash_secret(secret), "status": "approved" if approved else "pending",
             "reviewed_by": actor_id if approved else None, "reviewed_at": now if approved else None,
             "created_at": now, "updated_at": now,
         })
@@ -282,7 +282,7 @@ def rotate_secret(app: dict[str, Any], *, actor_id: str | None) -> str:
     """A new client secret (the old one stops working, with the tokens issued so far); returns it."""
     secret = secrets.token_urlsafe(48)
     with db.transaction():
-        db.update("hosting_oauth_apps", {"client_secret_hash": sso.hash_secret(secret), "updated_at": now_sql()},
+        db.update("hosting_oauth_apps", {"client_secret_hash": oauth.hash_secret(secret), "updated_at": now_sql()},
                   "id = ?", (app["id"],))
         _revoke_app_tokens(app)
         events.record("account", app["account_id"], "oauth.app.secret_rotated", actor_id, f"{app['name']} ({app['id']})")

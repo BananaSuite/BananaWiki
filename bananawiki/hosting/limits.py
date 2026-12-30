@@ -4,7 +4,7 @@ Without an explicit key a limit counts the client's network
 (:func:`~bananawiki.core.web.client_network`): an IPv4 address, or an IPv6
 address's whole /64, which one subscriber usually holds.
 
-The server-to-server SSO endpoints (``/sso/token``, ``/sso/link`` and
+The server-to-server OAuth endpoints (``/oauth/token``, ``/oauth/link`` and
 the others a wiki calls, marked :func:`server_to_server`) are not counted per
 network: every call comes from the wiki's own address, on behalf of all of
 its users, and its visitors can make it call the token endpoint with codes
@@ -21,7 +21,7 @@ other path) and count instead what fails or what one wiki does:
   token or code is always taken;
 * their bodies are capped at :data:`SERVER_TO_SERVER_BODY`: a wiki sends a
   small form or JSON object;
-* authenticated calls per wiki, at most ``HOSTING_SSO_CLIENT_RATE`` a
+* authenticated calls per wiki, at most ``HOSTING_OAUTH_CLIENT_RATE`` a
   minute in each worker (:func:`client_call`). Exchanging a code is not
   counted: codes are random and single-use, and each needs a user's sign-in.
 """
@@ -39,11 +39,11 @@ from ..core.web import client_network
 from .db import _session
 
 CLIENT_LIMITER = "bananawiki.hosting.client_limiter"
-BAD_CLIENT = "sso_bad_client"
+BAD_CLIENT = "oauth_bad_client"
 BAD_CLIENT_PER_MINUTE = 30
-BAD_TOKEN = "sso_bad_token"
+BAD_TOKEN = "oauth_bad_token"
 BAD_TOKEN_PER_MINUTE = 60
-BAD_GRANT = "sso_bad_grant"
+BAD_GRANT = "oauth_bad_grant"
 BAD_GRANT_PER_MINUTE = 60
 SERVER_TO_SERVER_BODY = 64 * 1024
 
@@ -173,9 +173,9 @@ def is_server_to_server(view: Callable | None) -> bool:
 
 
 def client_call(client_id: str) -> bool:
-    """Count one authenticated call of the wiki *client_id*; False above ``HOSTING_SSO_CLIENT_RATE``."""
+    """Count one authenticated call of the wiki *client_id*; False above ``HOSTING_OAUTH_CLIENT_RATE``."""
     limiter: MemoryLimiter = current_app.extensions[CLIENT_LIMITER]
-    return limiter.hit(client_id, current_app.config["HOSTING"].sso_client_rate, 60)
+    return limiter.hit(client_id, current_app.config["HOSTING"].oauth_client_rate, 60)
 
 
 def clear(bucket: str, key: str | None = None) -> None:

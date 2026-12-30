@@ -135,5 +135,5 @@ def portal_base_url() -> str:
 
 
 def external_url(endpoint: str, **values: Any) -> str:
-    """Absolute link for emails and SSO, built from :func:`portal_base_url`."""
+    """Absolute link for emails and OAuth, built from :func:`portal_base_url`."""
     return portal_base_url() + url_for(endpoint, _external=False, **values)

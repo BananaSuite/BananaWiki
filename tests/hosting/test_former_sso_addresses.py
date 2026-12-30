@@ -1,7 +1,7 @@
-"""OAuth became SSO: the new names are the ones in use, and what was set up with the former ones keeps working.
+"""What 1.9.7 called SSO is OAuth again, and what was set up with that release keeps working.
 
-Apps and wikis in the field hold ``/oauth/…`` addresses and ``BW_PLATFORM_OAUTH_*`` variables, and uploaded
-language files hold ``auth.oauth.*`` keys. None of them can be changed from here.
+Wikis and apps set up with it hold ``/sso/…`` addresses and ``BW_PLATFORM_SSO_*`` variables, and language files
+hold ``auth.sso.*`` keys. None of them can be changed from here.
 """
 
 from __future__ import annotations
@@ -24,11 +24,6 @@ CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest())
 PREFIXES = ["/sso", "/oauth"]
 
 
-def _rules(app, prefix: str) -> dict[tuple[str, frozenset], str]:
-    return {(rule.rule.removeprefix(prefix), frozenset(rule.methods)): rule.endpoint
-            for rule in app.url_map.iter_rules() if rule.rule.startswith(prefix + "/")}
-
-
 def _authorize_query(app, **extra) -> str:
     return urlencode({"response_type": "code", "client_id": app["client_id"], "redirect_uri": REDIRECT, "state": "xyz",
                       "code_challenge": CHALLENGE, "code_challenge_method": "S256", **extra})
@@ -39,28 +34,20 @@ def _exchange(web, app, code: str, prefix: str):
         "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT, "code_verifier": VERIFIER})
 
 
-def test_every_portal_endpoint_answers_at_both_addresses(portal):
-    now, before = _rules(portal, "/sso"), _rules(portal, "/oauth")
-    assert now == before
-    assert {path for path, _methods in now} == {"/authorize", "/token", "/userinfo", "/me", "/verify", "/link-status",
-                                                "/link", "/unlink", "/signouts", "/signout", "/revoke"}
-    with portal.test_request_context("/"):
-        from flask import url_for
-
-        for endpoint in set(now.values()):
-            assert url_for(endpoint).startswith("/sso/"), endpoint
+def test_links_and_metadata_name_the_present_addresses(portal, web, oauth_on):
+    data = web.get("/.well-known/oauth-authorization-server").get_json()
+    for name in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
+        assert urlsplit(data[name]).path.startswith("/oauth/"), name
+    assert not [rule.rule for rule in portal.url_map.iter_rules() if rule.rule.startswith("/sso")]
 
 
-def test_every_wiki_page_answers_at_both_addresses(app):
-    now, before = _rules(app, "/platform-sso"), _rules(app, "/platform-oauth")
-    assert now == before
-    assert {path for path, _methods in now} == {"/login", "/callback", "/connect", "/signup", "/merge",
-                                                "/link-callback", "/confirm-callback", "/password-callback"}
-    with app.test_request_context("/"):
-        from flask import url_for
-
-        for endpoint in set(now.values()):
-            assert url_for(endpoint).startswith("/platform-sso/"), endpoint
+def test_a_portal_on_1_9_7_can_still_open_a_wiki(app):
+    client = app.test_client()
+    for page in ("login", "callback", "connect", "link-callback", "confirm-callback", "password-callback"):
+        answers = [client.get(f"{prefix}/{page}?next=/x") for prefix in ("/platform-sso", "/platform-oauth")]
+        assert answers[0].status_code == answers[1].status_code, page
+        assert answers[0].headers.get("Location") == answers[1].headers.get("Location"), page
+    assert client.get("/platform-sso").status_code == 404
 
 
 @pytest.mark.parametrize("start", PREFIXES)
@@ -106,24 +93,12 @@ def test_both_addresses_are_hidden_while_sso_is_off(web):
         assert web.post(f"{prefix}/token").status_code == 404
 
 
-def test_the_metadata_names_the_new_endpoints_at_the_standard_address(web, sso_on):
-    data = web.get("/.well-known/oauth-authorization-server").get_json()
-    for name in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
-        assert urlsplit(data[name]).path.startswith("/sso/"), name
-
-
 @pytest.mark.parametrize("prefix", PREFIXES)
 def test_a_sign_up_continues_the_request_that_started_it(portal, web, make_account, make_app, prefix):
     app = make_app(make_account(admin=True), "Forum", status="approved", homepage="https://forum.example.org/")
     path = f"{prefix}/authorize?{_authorize_query(app, prompt='create')}"
     assert urlsplit(web.get(path).headers["Location"]).path == "/signup"
-    with portal.test_request_context("/"):
-        from bananawiki.hosting import sso
-        from bananawiki.hosting.db import connection_scope
-
-        with connection_scope(portal.extensions["bananawiki.hosting.database"]):
-            assert sso.continuing_client(path)["name"] == "Forum"
-            assert sso.continuing_client("/elsewhere?" + _authorize_query(app)) is None
+    assert "Forum" in web.get(web.get(path).headers["Location"]).get_data(as_text=True)
 
 
 def _wiki_environ(tmp_path, prefix: str, **extra: str) -> dict[str, str]:
@@ -132,52 +107,42 @@ def _wiki_environ(tmp_path, prefix: str, **extra: str) -> dict[str, str]:
             f"{prefix}TOKEN_URL": "https://portal.example/oauth/token", **extra}
 
 
-def test_a_wiki_reads_the_former_variables(tmp_path):
-    new = load_wiki_config(_wiki_environ(tmp_path, "BW_PLATFORM_SSO_"))
-    old = load_wiki_config(_wiki_environ(tmp_path, "BW_PLATFORM_OAUTH_"))
-    assert old.platform_sso == new.platform_sso
-    assert old.platform_sso["client_secret"] == "s3cret"
-    both = load_wiki_config({**_wiki_environ(tmp_path, "BW_PLATFORM_OAUTH_"), "BW_PLATFORM_SSO_CLIENT_ID": "bw_new"})
-    assert both.platform_sso["client_id"] == "bw_new"
-    off = load_wiki_config({**_wiki_environ(tmp_path, "BW_PLATFORM_OAUTH_"), "BW_PLATFORM_SSO_ENABLED": "0"})
-    assert off.platform_sso == {}
+def test_a_wiki_reads_the_variables_of_1_9_7(tmp_path):
+    new = load_wiki_config(_wiki_environ(tmp_path, "BW_PLATFORM_OAUTH_"))
+    old = load_wiki_config(_wiki_environ(tmp_path, "BW_PLATFORM_SSO_"))
+    assert old.platform_oauth == new.platform_oauth
+    assert old.platform_oauth["client_secret"] == "s3cret"
+    both = load_wiki_config({**_wiki_environ(tmp_path, "BW_PLATFORM_SSO_"), "BW_PLATFORM_OAUTH_CLIENT_ID": "bw_new"})
+    assert both.platform_oauth["client_id"] == "bw_new"
+    off = load_wiki_config({**_wiki_environ(tmp_path, "BW_PLATFORM_SSO_"), "BW_PLATFORM_OAUTH_ENABLED": "0"})
+    assert off.platform_oauth == {}
 
 
-def test_the_portal_reads_the_former_call_limit(tmp_path):
+def test_the_portal_reads_the_call_limit_of_1_9_7(tmp_path):
     def rate(**extra: str) -> int:
-        return load_hosting_config(portal_environ(tmp_path, **extra), secret_key="k" * 40).sso_client_rate
+        return load_hosting_config(portal_environ(tmp_path, **extra), secret_key="k" * 40).oauth_client_rate
 
     assert rate() == 600
-    assert rate(HOSTING_OAUTH_CLIENT_RATE="120") == 120
-    assert rate(HOSTING_OAUTH_CLIENT_RATE="120", HOSTING_SSO_CLIENT_RATE="90") == 90
+    assert rate(HOSTING_SSO_CLIENT_RATE="120") == 120
+    assert rate(HOSTING_SSO_CLIENT_RATE="120", HOSTING_OAUTH_CLIENT_RATE="90") == 90
 
 
-def test_uploaded_languages_keep_their_texts(tmp_path):
+def test_language_files_of_1_9_7_keep_their_texts(tmp_path):
     bundled = tmp_path / "bundled"
     bundled.mkdir()
-    (bundled / "en.json").write_text(json.dumps({"auth.sso.linked": "Linked.", "auth.sso.unlinked": "Unlinked."}))
+    (bundled / "en.json").write_text(json.dumps({"auth.oauth.linked": "Linked.", "auth.oauth.unlinked": "Unlinked."}))
     catalog = Catalog([bundled], custom_dir=str(tmp_path / "custom"))
-    catalog.write_custom("fr", {"auth.oauth.linked": "Lié.", "auth.oauth.unlinked": "ancien",
-                                "auth.sso.unlinked": "Délié."})
-    assert catalog.translate("fr", "auth.sso.linked") == "Lié."
-    assert catalog.translate("fr", "auth.sso.unlinked") == "Délié.", "a text under the present name wins"
+    catalog.write_custom("fr", {"auth.sso.linked": "Lié.", "auth.sso.unlinked": "ancien",
+                                "auth.oauth.unlinked": "Délié."})
+    assert catalog.translate("fr", "auth.oauth.linked") == "Lié."
+    assert catalog.translate("fr", "auth.oauth.unlinked") == "Délié.", "a text under the present name wins"
 
 
-def test_a_language_file_made_before_the_rename_can_be_uploaded(app):
+def test_a_language_file_of_1_9_7_can_be_uploaded(app):
     from bananawiki.wiki.features.site_admin import languages
 
     with app.app_context():
         code, data, ignored = languages.validate_pack({"_meta": {"code": "fr", "name": "Français"},
-                                                       "auth.oauth.linked": "Lié.", "auth.nothing": "x"})
+                                                       "auth.sso.linked": "Lié.", "auth.nothing": "x"})
     assert (code, ignored) == ("fr", 1)
-    assert data["auth.sso.linked"] == "Lié."
-
-
-@pytest.mark.parametrize("prefix", PREFIXES)
-def test_a_wiki_signs_out_where_its_portal_has_the_endpoint(prefix):
-    """A portal from before the rename has no ``/sso``: the endpoints it does not name are next to its token one."""
-    from bananawiki.wiki.features.auth import platform_sso
-
-    cfg = {"portal_base": "https://portal.example", "token_url": f"https://portal.example{prefix}/token"}
-    assert platform_sso.signouts_url(cfg) == f"https://portal.example{prefix}/signouts"
-    assert platform_sso._beside_token(cfg, "signout") == f"https://portal.example{prefix}/signout"
+    assert data["auth.oauth.linked"] == "Lié."

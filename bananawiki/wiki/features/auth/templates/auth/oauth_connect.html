@@ -11,13 +11,13 @@
   <p>{{ t('auth.connect.intro', name=pending.username) }}</p>
 
   {% if not signup_available %}
-  <p class="hint">{{ t('auth.signup.error.closed') }} {{ t('auth.sso.connect.existing_only') }}</p>
+  <p class="hint">{{ t('auth.signup.error.closed') }} {{ t('auth.oauth.connect.existing_only') }}</p>
   {% else %}
-  {% if same_name_exists %}<p class="hint">{{ t('auth.sso.connect.name_taken', name=pending.username) }}</p>
-  {% elif name_problem %}<p class="hint">{{ t('auth.sso.connect.name_not_allowed', name=pending.username, reason=t(name_problem)) }}</p>{% endif %}
+  {% if same_name_exists %}<p class="hint">{{ t('auth.oauth.connect.name_taken', name=pending.username) }}</p>
+  {% elif name_problem %}<p class="hint">{{ t('auth.oauth.connect.name_not_allowed', name=pending.username, reason=t(name_problem)) }}</p>{% endif %}
   {% if approval_required %}<p class="hint">{{ t('auth.signup.approval_notice') }}</p>{% endif %}
   {% if create_error %}<div class="alert alert--error" role="alert" id="create-error"><div class="alert__body">{{ create_error }}</div></div>{% endif %}
-  <form method="post" action="{{ url_for('auth.platform_sso_signup') }}" class="form">
+  <form method="post" action="{{ url_for('auth.platform_oauth_signup') }}" class="form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field">
       <label for="new-username">{{ t('auth.field.username') }}</label>
@@ -31,7 +31,7 @@
     <div class="field">
       <label for="invite_code">{{ t('auth.signup.invite_code') }}</label>
       <input id="invite_code" name="invite_code" value="{{ invite }}" required maxlength="40" class="mono" autocomplete="one-time-code" aria-describedby="invite-hint">
-      <p class="hint" id="invite-hint">{{ t('auth.sso.connect.invite_notice') }}</p>
+      <p class="hint" id="invite-hint">{{ t('auth.oauth.connect.invite_notice') }}</p>
     </div>
     {% else %}
     <details class="disclosure"{% if invite %} open{% endif %}>
@@ -42,16 +42,16 @@
       </div>
     </details>
     {% endif %}
-    <button class="btn btn--primary" type="submit">{{ t('auth.sso.connect.create_submit') }}</button>
+    <button class="btn btn--primary" type="submit">{{ t('auth.oauth.connect.create_submit') }}</button>
   </form>
   {% endif %}
 
   <details class="connect-existing"{% if existing_open %} open{% endif %}>
-    <summary class="btn">{{ t('auth.sso.connect.existing_title') }}</summary>
+    <summary class="btn">{{ t('auth.oauth.connect.existing_title') }}</summary>
     <div class="stack">
-      <p class="hint">{% if same_name_free %}{{ t('auth.sso.connect.existing_same_name', name=existing_username) }} {% endif %}{{ t('auth.connect.existing_hint') }}</p>
+      <p class="hint">{% if same_name_free %}{{ t('auth.oauth.connect.existing_same_name', name=existing_username) }} {% endif %}{{ t('auth.connect.existing_hint') }}</p>
       {% if existing_error %}<div class="alert alert--error" role="alert" id="existing-error"><div class="alert__body">{{ existing_error }}</div></div>{% endif %}
-      <form method="post" action="{{ url_for('auth.platform_sso_merge') }}" class="form">
+      <form method="post" action="{{ url_for('auth.platform_oauth_merge') }}" class="form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
           <label for="existing-username">{{ t('auth.field.username') }}</label>

@@ -33,9 +33,9 @@ from .. import (
     merges,
     mfa,
     notifications,
+    oauth,
+    oauth_apps,
     settings,
-    sso,
-    sso_apps,
     urls,
 )
 from ..errors import ServiceError
@@ -47,7 +47,7 @@ from .common import account, flash_error
 bp = Blueprint("account", __name__)
 
 TOKEN_NONCE_KEY = "hosting_api_token_form_nonce"
-APP_NONCE_KEY = "hosting_sso_app_form_nonce"
+APP_NONCE_KEY = "hosting_oauth_app_form_nonce"
 ENROLLMENT_KEY = "mfa_enrollment"
 ENROLLMENT_AT_KEY = "mfa_enrollment_at"
 # The account page is open while an account waits for approval, verification, a contact address or new
@@ -84,8 +84,8 @@ def _render_account(**extra):
         email_confirmation=confirmation, email_required_first=notifications.verification_required(),
         can_confirm_email=can_confirm and confirmation in ("unsent", "sent", "expired"),
         merges=merges.for_account(current["id"]),
-        show_wiki_signins=sso.enabled(), show_developer_apps=sso.enabled() and (
-            sso_apps.enabled() or bool(sso_apps.for_owner(current["id"]))), **extra,
+        show_wiki_signins=oauth.enabled(), show_developer_apps=oauth.enabled() and (
+            oauth_apps.enabled() or bool(oauth_apps.for_owner(current["id"]))), **extra,
     )
 
 
@@ -209,7 +209,7 @@ def logout_everywhere():
     _no_impersonation()
     version = accounts.bump_session_version(current["id"])
     auth.keep_current_session(current["id"], version)
-    sso.sign_out_everywhere(current["id"])
+    oauth.sign_out_everywhere(current["id"])
     flash(t("hosting.account.sessions.everywhere"), "success")
     return redirect(url_for("account.account") + "#sessions")
 
@@ -218,7 +218,7 @@ def logout_everywhere():
 
 
 def _platform_sign_in() -> None:
-    if not sso.enabled():
+    if not oauth.enabled():
         abort(404)
 
 
@@ -228,8 +228,8 @@ def wiki_signins():
     """The wikis and apps this account signs in to with the portal: open, sign out, withdraw consent."""
     _platform_sign_in()
     current = account()
-    return render_template("hosting/account/wikis.html", wikis=sso.connected_wikis(current["id"]),
-                           apps=sso_apps.connected(current["id"]), can_act=not auth.impersonating())
+    return render_template("hosting/account/wikis.html", wikis=oauth.connected_wikis(current["id"]),
+                           apps=oauth_apps.connected(current["id"]), can_act=not auth.impersonating())
 
 
 @bp.post("/account/wikis/<instance_id>/sign-out")
@@ -238,7 +238,7 @@ def wiki_signins():
 def wiki_sign_out(instance_id: str):
     _platform_sign_in()
     _no_impersonation()
-    if sso.sign_out_of(account()["id"], instance_id[:64]):
+    if oauth.sign_out_of(account()["id"], instance_id[:64]):
         flash(t("hosting.wikis.signed_out"), "success")
     else:
         flash(t("hosting.wikis.not_signed_in"), "info")
@@ -251,7 +251,7 @@ def wiki_sign_out(instance_id: str):
 def wiki_remove_access(instance_id: str):
     _platform_sign_in()
     _no_impersonation()
-    if sso.remove_access(account()["id"], instance_id[:64]):
+    if oauth.remove_access(account()["id"], instance_id[:64]):
         flash(t("hosting.wikis.removed"), "success")
     else:
         flash(t("hosting.wikis.not_signed_in"), "info")
@@ -264,7 +264,7 @@ def wiki_remove_access(instance_id: str):
 def app_remove_access(app_id: str):
     _platform_sign_in()
     _no_impersonation()
-    if sso_apps.remove_access(account()["id"], app_id[:64]):
+    if oauth_apps.remove_access(account()["id"], app_id[:64]):
         flash(t("hosting.apps.access_removed"), "success")
     else:
         flash(t("hosting.apps.not_connected"), "info")
@@ -284,7 +284,7 @@ def _developer_apps() -> dict:
 
 
 def _app_or_404(current: dict, app_id: str) -> dict:
-    app = sso_apps.owned(current["id"], app_id)
+    app = oauth_apps.owned(current["id"], app_id)
     if app is None:
         abort(404)
     return app
@@ -292,16 +292,16 @@ def _app_or_404(current: dict, app_id: str) -> dict:
 
 def _endpoints() -> dict[str, str]:
     base = urls.portal_base_url().rstrip("/")
-    return {"authorize": f"{base}/sso/authorize", "token": f"{base}/sso/token",
-            "userinfo": f"{base}/sso/userinfo", "metadata": f"{base}/.well-known/oauth-authorization-server"}
+    return {"authorize": f"{base}/oauth/authorize", "token": f"{base}/oauth/token",
+            "userinfo": f"{base}/oauth/userinfo", "metadata": f"{base}/.well-known/oauth-authorization-server"}
 
 
 def _render_apps(current: dict, status: int = 200, **extra):
     nonce = session.get(APP_NONCE_KEY) or secrets.token_urlsafe(24)
     session[APP_NONCE_KEY] = nonce
-    can_create = sso_apps.enabled() or bool(current.get("is_admin"))
-    return render_template("hosting/account/apps.html", apps=sso_apps.for_owner(current["id"]), form_nonce=nonce,
-                           can_create=can_create and not auth.impersonating(), limit=sso_apps.per_account_limit(),
+    can_create = oauth_apps.enabled() or bool(current.get("is_admin"))
+    return render_template("hosting/account/apps.html", apps=oauth_apps.for_owner(current["id"]), form_nonce=nonce,
+                           can_create=can_create and not auth.impersonating(), limit=oauth_apps.per_account_limit(),
                            is_admin=bool(current.get("is_admin")), form=extra.pop("form", {}), **extra), status
 
 
@@ -322,7 +322,7 @@ def developer_apps():
 def create_developer_app():
     current = _developer_apps()
     _no_impersonation()
-    if not sso_apps.enabled() and not current.get("is_admin"):
+    if not oauth_apps.enabled() and not current.get("is_admin"):
         abort(404)
     form = {key: request.form.get(key) or "" for key in ("name", "description", "homepage_url", "redirect_uris")}
     expected = session.get(APP_NONCE_KEY) or ""
@@ -330,7 +330,7 @@ def create_developer_app():
         flash(t("hosting.apps.form_used"), "info")
         return redirect(url_for("account.developer_apps"))
     try:
-        app, secret = sso_apps.create(current, form["name"], form["description"], form["homepage_url"],
+        app, secret = oauth_apps.create(current, form["name"], form["description"], form["homepage_url"],
                                         form["redirect_uris"], actor_id=current["id"])
     except ServiceError as error:
         flash_error(error)
@@ -354,7 +354,7 @@ def edit_developer_app(app_id: str):
     _no_impersonation()
     app = _app_or_404(current, app_id)
     try:
-        updated = sso_apps.update(app, request.form.get("name") or "", request.form.get("description") or "",
+        updated = oauth_apps.update(app, request.form.get("name") or "", request.form.get("description") or "",
                                     request.form.get("homepage_url") or "", request.form.get("redirect_uris") or "",
                                     actor=current)
     except ServiceError as error:
@@ -376,9 +376,9 @@ def rotate_developer_app_secret(app_id: str):
     if not confirm_password(current, request.form.get("current_password") or ""):
         flash(t("hosting.account.wrong_password"), "error")
         return redirect(url_for("account.developer_app", app_id=app_id))
-    secret = sso_apps.rotate_secret(app, actor_id=current["id"])
+    secret = oauth_apps.rotate_secret(app, actor_id=current["id"])
     flash(t("hosting.apps.secret_rotated"), "success")
-    return _render_app(current, sso_apps.get(app_id), new_secret=secret)  # type: ignore[arg-type]
+    return _render_app(current, oauth_apps.get(app_id), new_secret=secret)  # type: ignore[arg-type]
 
 
 @bp.post("/account/developer-apps/<app_id>/delete")
@@ -392,7 +392,7 @@ def delete_developer_app(app_id: str):
     if not confirm_password(current, request.form.get("current_password") or ""):
         flash(t("hosting.account.wrong_password"), "error")
         return redirect(url_for("account.developer_app", app_id=app_id))
-    sso_apps.delete(app, actor_id=current["id"])
+    oauth_apps.delete(app, actor_id=current["id"])
     flash(t("hosting.apps.deleted", app=app["name"]), "success")
     return redirect(url_for("account.developer_apps"))
 

@@ -1,17 +1,15 @@
-"""Single sign-on (SSO): the OAuth 2.0 endpoints hosted wikis (``BW_PLATFORM_SSO_*`` URLs) and apps use.
+"""OAuth 2.0 provider endpoints used by hosted wikis (``BW_PLATFORM_OAUTH_*`` URLs) and apps.
 
-Each endpoint answers under ``/sso/`` and, for wikis and apps set up before the rename, under ``/oauth/``.
-
-Apps (:mod:`..sso_apps`) use ``/sso/authorize``, ``/sso/token``,
-``/sso/userinfo`` and ``/sso/verify``, always with PKCE, and find them
+Apps (:mod:`..oauth_apps`) use ``/oauth/authorize``, ``/oauth/token``,
+``/oauth/userinfo`` and ``/oauth/verify``, always with PKCE, and find them
 in ``/.well-known/oauth-authorization-server`` (RFC 8414). The wiki-only
 endpoints refuse their credentials.
 
-Browser-facing: ``/sso/authorize`` (consent) and ``/sso/revoke``.
+Browser-facing: ``/oauth/authorize`` (consent) and ``/oauth/revoke``.
 Server-to-server (called by the wiki, CSRF-exempt, never using the portal
-session): ``/sso/token``, ``/sso/userinfo`` (alias ``/sso/me``),
-``/sso/verify``, ``/sso/link``, ``/sso/unlink``, ``/sso/link-status``
-and ``/sso/signouts``.
+session): ``/oauth/token``, ``/oauth/userinfo`` (alias ``/oauth/me``),
+``/oauth/verify``, ``/oauth/link``, ``/oauth/unlink``, ``/oauth/link-status``
+and ``/oauth/signouts``.
 
 ``prompt=create`` (OpenID "Initiating User Registration") without a portal session shows the portal's
 sign-up form (every rule of ``/signup``; the sign-in form with a note while sign-up is closed), naming the
@@ -69,33 +67,17 @@ from flask import Blueprint, abort, g, jsonify, redirect, render_template, reque
 from ...core.numbers import ascii_int
 from ...core.timeutil import sql_in
 from ...core.web import allow_form_action, csrf_exempt, safe_next
-from .. import accounts, acting, auth, events, limits, signouts, sso, sso_apps, urls
+from .. import accounts, acting, auth, events, limits, oauth, oauth_apps, signouts, urls
 from ..db import db
 from ..limits import rate_limit
 
-bp = Blueprint("sso", __name__)
-
-
-def _route(path: str, *, methods: list[str]) -> Callable:
-    """Serve a view at ``/sso<path>`` and at ``/oauth<path>``, its address before the rename.
-
-    The old one answers by itself instead of redirecting: wikis and apps send their credentials there and
-    follow no redirect, and apps registered before the rename keep the address in their configuration.
-    ``url_for`` gives the new one (the first added).
-    """
-
-    def decorate(view: Callable) -> Callable:
-        for prefix in (sso.PATH, sso.LEGACY_PATH):
-            bp.add_url_rule(f"{prefix}{path}", view_func=view, methods=methods)
-        return view
-
-    return decorate
+bp = Blueprint("oauth", __name__)
 
 
 def _enabled(view: Callable) -> Callable:
     @functools.wraps(view)
     def wrapper(*args: Any, **kwargs: Any):
-        if not sso.enabled():
+        if not oauth.enabled():
             abort(404)
         return view(*args, **kwargs)
 
@@ -126,7 +108,7 @@ def _authenticated_instance(data: dict[str, Any]) -> dict[str, Any] | None:
     client_id, secret = _client_credentials(data)
     if not client_id and data.get("instance_id"):
         client_id = db.scalar("SELECT oauth_client_id FROM instances WHERE id = ?", (str(data["instance_id"]),)) or ""
-    inst = sso.authenticate_client(client_id, secret) if client_id and secret else None
+    inst = oauth.authenticate_client(client_id, secret) if client_id and secret else None
     if inst and data.get("instance_id") and str(data["instance_id"]) != inst["id"]:
         inst = None
     if inst is None:
@@ -137,9 +119,9 @@ def _authenticated_instance(data: dict[str, Any]) -> dict[str, Any] | None:
 def _authenticated_client(data: dict[str, Any]) -> dict[str, Any] | None:
     """The wiki or the app whose credentials the request carries (wrong ones count like :func:`_authenticated_instance`)."""
     client_id, secret = _client_credentials(data)
-    if not client_id.startswith(sso_apps.CLIENT_PREFIX):
+    if not client_id.startswith(oauth_apps.CLIENT_PREFIX):
         return _authenticated_instance(data)
-    app = sso_apps.authenticate(client_id, secret) if secret else None
+    app = oauth_apps.authenticate(client_id, secret) if secret else None
     if app is None:
         limits.record(limits.BAD_CLIENT)
     return app
@@ -166,7 +148,7 @@ def _any_client(data: dict[str, Any], status: int, error: str) -> tuple[dict[str
 
 
 def _is_app(client: dict[str, Any]) -> bool:
-    return str(client.get("client_id") or "").startswith(sso_apps.CLIENT_PREFIX)
+    return str(client.get("client_id") or "").startswith(oauth_apps.CLIENT_PREFIX)
 
 
 def _json_error(code: int, error: str):
@@ -183,11 +165,11 @@ def _json_error(code: int, error: str):
 def metadata():
     """Where apps find the endpoints (RFC 8414), and whether sign-up is ``open``, ``invite`` or ``closed``
     (``signup``; ``prompt=create`` is listed while it is not closed)."""
-    signup = sso.signup_state()
+    signup = oauth.signup_state()
     base = urls.portal_base_url().rstrip("/")
     response = jsonify({
-        "issuer": base, "authorization_endpoint": f"{base}/sso/authorize", "token_endpoint": f"{base}/sso/token",
-        "userinfo_endpoint": f"{base}/sso/userinfo", "scopes_supported": list(sso_apps.SCOPES),
+        "issuer": base, "authorization_endpoint": f"{base}/oauth/authorize", "token_endpoint": f"{base}/oauth/token",
+        "userinfo_endpoint": f"{base}/oauth/userinfo", "scopes_supported": list(oauth_apps.SCOPES),
         "response_types_supported": ["code"], "grant_types_supported": ["authorization_code"],
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
@@ -223,7 +205,7 @@ def _max_age() -> int | None:
     if raw is None:
         return None
     value = ascii_int(raw.strip(), 5) if raw.strip() else None
-    if value is None or not 0 <= value <= sso.MAX_AGE_LIMIT:
+    if value is None or not 0 <= value <= oauth.MAX_AGE_LIMIT:
         abort(400)
     return value
 
@@ -236,7 +218,7 @@ def _sign_in_age() -> float | None:
     return (utcnow() - started).total_seconds() if started is not None else None
 
 
-@_route("/authorize", methods=["GET", "POST"])
+@bp.route("/oauth/authorize", methods=["GET", "POST"])
 @auth.public
 @_enabled
 @rate_limit(20)
@@ -247,16 +229,16 @@ def authorize():
     state = (args.get("state") or "")[:512]
     challenge = (args.get("code_challenge") or "").strip()
     method = (args.get("code_challenge_method") or "S256").strip()
-    inst = sso.instance_for_client(client_id)
-    app = sso_apps.for_client(client_id) if inst is None else None
+    inst = oauth.instance_for_client(client_id)
+    app = oauth_apps.for_client(client_id) if inst is None else None
     if args.get("response_type") != "code" or (inst is None and app is None):
         abort(400)
-    if inst is not None and not sso.redirect_allowed(inst, redirect_uri):
+    if inst is not None and not oauth.redirect_allowed(inst, redirect_uri):
         abort(400)
-    if app is not None and not sso_apps.redirect_allowed(app, redirect_uri):
+    if app is not None and not oauth_apps.redirect_allowed(app, redirect_uri):
         abort(400)
     # Wikis and apps must use PKCE: a code that leaks through their own pages is useless without the verifier.
-    if method != "S256" or not sso.valid_pkce_challenge(challenge):
+    if method != "S256" or not oauth.valid_pkce_challenge(challenge):
         abort(400)
     prompts = set((args.get("prompt") or "").split())
     max_age = _max_age()
@@ -269,11 +251,11 @@ def authorize():
     acting_row = auth.acting_log()
     if auth.impersonating() and (acting_row is None or not acting.app_signin_enabled()):
         abort(403)
-    if auth.pending_gate(current, None) or not sso.account_may_sign_in(current):
+    if auth.pending_gate(current, None) or not oauth.account_may_sign_in(current):
         abort(403)
-    if app is not None and not sso_apps.usable_by(app, current):
-        return render_template("hosting/sso_unavailable.html", app=app), 403
-    scope = sso_apps.requested_scopes(args.get("scope")) if app is not None else ""
+    if app is not None and not oauth_apps.usable_by(app, current):
+        return render_template("hosting/oauth_unavailable.html", app=app), 403
+    scope = oauth_apps.requested_scopes(args.get("scope")) if app is not None else ""
 
     def answer(query: dict[str, str]):
         query = {**query, **({"state": state} if state else {})}
@@ -292,14 +274,14 @@ def authorize():
             events.record("account", current["id"], "account.acting_signin", acting_row["admin_account_id"],
                           app["name"] if app is not None else inst["subdomain"])  # type: ignore[index]
         elif app is not None:
-            sso_apps.remember_consent(current["id"], app["id"], scope)
+            oauth_apps.remember_consent(current["id"], app["id"], scope)
         else:
-            sso.remember_consent(current["id"], inst["id"])  # type: ignore[index]
-        auth_time, amr = sso.sign_in_facts(g.get("auth_session"))
-        return answer({"code": sso.issue_code(client_id, current["id"], redirect_uri, challenge,
+            oauth.remember_consent(current["id"], inst["id"])  # type: ignore[index]
+        auth_time, amr = oauth.sign_in_facts(g.get("auth_session"))
+        return answer({"code": oauth.issue_code(client_id, current["id"], redirect_uri, challenge,
                                                 "S256", scope, auth_time=auth_time, amr=amr,
                                                 act=acting_row,
-                                                keep_signed_in=sso.keeps_signed_in(g.get("auth_session")))})
+                                                keep_signed_in=oauth.keeps_signed_in(g.get("auth_session")))})
 
     if request.method == "POST":
         action = request.form.get("action")
@@ -314,20 +296,20 @@ def authorize():
         return issue()
     # While acting the consent page is skipped (the short "Continue" page still needs the click).
     remembered = acting_row is not None or ("consent" not in prompts and (
-        sso_apps.consent_covers(current["id"], app["id"], scope) if app is not None
-        else sso.consent_remembered(current, inst)))  # type: ignore[arg-type]
+        oauth_apps.consent_covers(current["id"], app["id"], scope) if app is not None
+        else oauth.consent_remembered(current, inst)))  # type: ignore[arg-type]
     # The page is answered with a redirect to the wiki or app checked above.
     allow_form_action(redirect_uri)
     if app is not None:
         owner = accounts.get(app["account_id"])
-        return render_template("hosting/sso_consent.html", instance=None, app=app, scopes=scope.split(),
+        return render_template("hosting/oauth_consent.html", instance=None, app=app, scopes=scope.split(),
                                owner_name=owner["username"] if owner else "", remembered=remembered, acting=acting_row,
-                               email_shared=bool("email" in scope.split() and sso_apps.verified_email(current)))
-    return render_template("hosting/sso_consent.html", instance=inst, app=None, remembered=remembered,
+                               email_shared=bool("email" in scope.split() and oauth_apps.verified_email(current)))
+    return render_template("hosting/oauth_consent.html", instance=inst, app=None, remembered=remembered,
                            acting=acting_row)
 
 
-@_route("/token", methods=["POST"])
+@bp.post("/oauth/token")
 @auth.public
 @auth.exempt(*auth.GATES)
 @csrf_exempt
@@ -350,16 +332,16 @@ def token():
     if inst is None:
         return jsonify({"error": "invalid_client"}), 401
     code = (data.get("code") or "").strip()
-    raw = sso.redeem_code(code, client_id, (data.get("redirect_uri") or "").strip(),
+    raw = oauth.redeem_code(code, client_id, (data.get("redirect_uri") or "").strip(),
                             (data.get("code_verifier") or "").strip()) if code else None
     if raw is None:
         error = "invalid_grant" if code else "invalid_request"
         if not limits.failure(limits.BAD_GRANT, limits.BAD_GRANT_PER_MINUTE, key=inst["id"]):
             return jsonify({"error": error}), 429
         return jsonify({"error": error}), 400
-    issued = sso.token_row(raw) or {}
+    issued = oauth.token_row(raw) or {}
     response = jsonify({"access_token": raw, "token_type": "Bearer", "expires_in": _expires_in(issued),
-                        "scope": issued.get("scope") or sso.SCOPE, **sso.sign_in_claims(issued)})
+                        "scope": issued.get("scope") or oauth.SCOPE, **oauth.sign_in_claims(issued)})
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -370,13 +352,13 @@ def _expires_in(row: dict[str, Any]) -> int:
 
     expires = parse(row.get("expires_at")) if row.get("act_expires_at") else None
     if expires is None:
-        return sso.TOKEN_SECONDS
-    return max(0, min(sso.TOKEN_SECONDS, int((expires - utcnow()).total_seconds())))
+        return oauth.TOKEN_SECONDS
+    return max(0, min(oauth.TOKEN_SECONDS, int((expires - utcnow()).total_seconds())))
 
 
 def _bearer() -> tuple[dict[str, Any] | None, Any]:
     scheme, _, value = request.headers.get("Authorization", "").partition(" ")
-    row = sso.token_row(value.strip()) if scheme.lower() == "bearer" else None
+    row = oauth.token_row(value.strip()) if scheme.lower() == "bearer" else None
     if row is None:
         # Expired tokens are ordinary (1.4 wikis verify theirs): a valid one is never refused for them. Over the
         # limit, a refusal costs a read only.
@@ -393,18 +375,18 @@ def _token_account(row: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str
     account = accounts.get(row["account_id"])
     if account is None or account["deleted_at"]:
         return None, None, (jsonify({"error": "account_not_found"}), 404)
-    if not sso.account_may_sign_in(account):
-        return None, None, (jsonify({"error": sso.refusal(account)}), 403)
+    if not oauth.account_may_sign_in(account):
+        return None, None, (jsonify({"error": oauth.refusal(account)}), 403)
     if not acting.sign_in_valid(row):
         return None, None, (jsonify({"error": "invalid_token"}), 401)  # the acting it was issued in ended
-    app = sso_apps.for_client(row["client_id"])
-    if app is not None and not sso_apps.token_usable(app, account):
+    app = oauth_apps.for_client(row["client_id"])
+    if app is not None and not oauth_apps.token_usable(app, account):
         return None, None, (jsonify({"error": "invalid_token"}), 401)  # suspended since, or its owner was
     return account, app, None
 
 
-@_route("/me", methods=["GET"])
-@_route("/userinfo", methods=["GET"])
+@bp.get("/oauth/userinfo")
+@bp.get("/oauth/me")
 @auth.public
 @auth.exempt(*auth.GATES)
 @_enabled
@@ -419,21 +401,21 @@ def userinfo():
     if app is None:
         response = jsonify({"sub": account["id"], "username": account["username"],
                             "preferred_username": account["username"],
-                            "created_at": account["created_at"], **sso.sign_in_claims(row)})
+                            "created_at": account["created_at"], **oauth.sign_in_claims(row)})
         response.headers["Cache-Control"] = "no-store"
         return response
     # Wikis and apps are never told who administers the platform. Apps get an address only when they asked for it.
     info = {"sub": account["id"], "username": account["username"], "preferred_username": account["username"],
             "name": account["username"], "created_at": account["created_at"]}
-    email = sso_apps.verified_email(account) if "email" in (row["scope"] or "").split() else ""
+    email = oauth_apps.verified_email(account) if "email" in (row["scope"] or "").split() else ""
     if email:
         info.update(email=email, email_verified=True)
-    response = jsonify({**info, **sso.sign_in_claims(row)})
+    response = jsonify({**info, **oauth.sign_in_claims(row)})
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
-@_route("/verify", methods=["GET"])
+@bp.get("/oauth/verify")
 @auth.public
 @auth.exempt(*auth.GATES)
 @_enabled
@@ -449,7 +431,7 @@ def verify():
                     "exp": row["expires_at"], "scope": row["scope"]})
 
 
-@_route("/link-status", methods=["GET"])
+@bp.get("/oauth/link-status")
 @auth.public
 @auth.exempt(*auth.GATES)
 @_enabled
@@ -474,7 +456,7 @@ def link_status():
                     "wiki_user_id": row["wiki_user_id"]})
 
 
-@_route("/link", methods=["POST"])
+@bp.post("/oauth/link")
 @auth.public
 @auth.exempt(*auth.GATES)
 @csrf_exempt
@@ -487,7 +469,7 @@ def link():
         return refusal
     wiki_user_id = str(data.get("wiki_user_id") or "").strip()[:128]
     wiki_username = str(data.get("wiki_username") or "").strip()[:200]
-    access = sso.token_row(str(data.get("access_token") or "").strip()) if data.get("access_token") else None
+    access = oauth.token_row(str(data.get("access_token") or "").strip()) if data.get("access_token") else None
     if access and access.get("act_account_id"):
         return _json_error(403, "acting_administrator")  # links are the person's own, never made while acting
     account_id = access["account_id"] if access and access["client_id"] == inst["oauth_client_id"] else \
@@ -495,7 +477,7 @@ def link():
     if not account_id or not wiki_user_id:
         return _json_error(400, "missing_parameters")
     with db.transaction():
-        if not sso.account_authorized_client(account_id, inst["oauth_client_id"]):
+        if not oauth.account_authorized_client(account_id, inst["oauth_client_id"]):
             return _json_error(403, "account_not_authorized")
         linked = db.scalar("SELECT wiki_user_id FROM hosting_oauth_account_links WHERE instance_id = ? "
                            "AND account_id = ?", (inst["id"], account_id))
@@ -516,7 +498,7 @@ def link():
     return jsonify({"ok": True})
 
 
-@_route("/unlink", methods=["POST"])
+@bp.post("/oauth/unlink")
 @auth.public
 @auth.exempt(*auth.GATES)
 @csrf_exempt
@@ -538,7 +520,7 @@ def unlink():
     return jsonify({"ok": True})
 
 
-@_route("/signouts", methods=["GET"])
+@bp.get("/oauth/signouts")
 @auth.public
 @auth.exempt(*auth.GATES)
 @_enabled
@@ -567,7 +549,7 @@ def signout_events():
     return response
 
 
-@_route("/signout", methods=["POST"])
+@bp.post("/oauth/signout")
 @auth.public
 @auth.exempt(*auth.GATES)
 @csrf_exempt
@@ -578,7 +560,7 @@ def back_channel_signout():
 
     Server to server, with the client's credentials (HTTP Basic); ``account_id`` is the ``sub`` the client
     got for the account. The portal ends the account's portal sessions, drops its access tokens and
-    queues a sign-out for every wiki and app it uses (they fetch it from ``GET /sso/signouts`` within a
+    queues a sign-out for every wiki and app it uses (they fetch it from ``GET /oauth/signouts`` within a
     minute). A client may sign out only accounts that signed in to it; for any other the answer is the
     same, so it tells nothing about accounts elsewhere.
     """
@@ -591,7 +573,7 @@ def back_channel_signout():
         return _json_error(400, "missing_parameters")
     if signouts.known_to(client, account_id):
         with db.transaction():
-            sso.sign_out_everywhere(account_id)
+            oauth.sign_out_everywhere(account_id)
             auth.revoke_all(account_id)
         events.record("account", account_id, "account.signed_out_everywhere", None,
                       client.get("name") or client.get("subdomain") or "")
@@ -600,7 +582,7 @@ def back_channel_signout():
     return response
 
 
-@_route("/revoke", methods=["POST"])
+@bp.post("/oauth/revoke")
 @auth.exempt(*auth.GATES)  # revoking only takes access away: never held up by an account state
 @_enabled
 @rate_limit(10)
@@ -609,8 +591,8 @@ def revoke():
     current = auth.current_account()
     if auth.impersonating():
         abort(403)
-    sso.sign_out_everywhere(current["id"])  # type: ignore[index]
-    auth.flash_t("hosting.sso.revoked", "success")
+    oauth.sign_out_everywhere(current["id"])  # type: ignore[index]
+    auth.flash_t("hosting.oauth.revoked", "success")
     return redirect(safe_next(url_for("account.account"), request.form.get("next")))
 
 

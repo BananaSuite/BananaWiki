@@ -96,20 +96,20 @@ def make_wiki(portal):
 
 
 @pytest.fixture
-def sso_on(query):
+def oauth_on(query):
     query("UPDATE hosting_settings SET platform_oauth_enabled = 1 WHERE id = 1")
 
 
 @pytest.fixture
-def make_app(portal, sso_on):
+def make_app(portal, oauth_on):
     def make(owner, name="BananaGit", *, status=None, redirects=REDIRECT, description="", homepage=""):
         with portal.test_request_context("/"), connection_scope():
-            from bananawiki.hosting import sso_apps
+            from bananawiki.hosting import oauth_apps
 
-            app, secret = sso_apps.create(owner, name, description, homepage, redirects, actor_id=owner["id"],
+            app, secret = oauth_apps.create(owner, name, description, homepage, redirects, actor_id=owner["id"],
                                             approved=None if status is None else status == "approved")
             if status in ("denied", "suspended"):
-                app = sso_apps.review(app, "deny" if status == "denied" else "suspend", actor_id=None)
+                app = oauth_apps.review(app, "deny" if status == "denied" else "suspend", actor_id=None)
             return {**app, "secret": secret}
 
     return make

@@ -7,7 +7,7 @@ sign-in is closed. While such accounts exist the sign-in page links here:
 
 * ``/login/password`` sends the person to the portal to prove who they are,
   with a state of its own purpose (``password``);
-* ``/platform-sso/password-callback`` accepts the answer only for a wiki
+* ``/platform-oauth/password-callback`` accepts the answer only for a wiki
   account connected to that portal account (and still confirmed by the
   portal) that has no password, never from a hosting administrator acting as
   someone, and remembers it in the session for ``PENDING_SECONDS``;
@@ -36,8 +36,8 @@ from ...db import db
 from ...i18n import t
 from ..audit.service import record
 from . import hosting_passwords, signin_modes
-from . import platform_sso as sso
-from .blueprint import SIGN_IN_GATES, bp, sso_route
+from . import platform_oauth as oauth
+from .blueprint import SIGN_IN_GATES, bp
 
 PENDING_KEY = "_password_setup"
 PENDING_SECONDS = 900
@@ -48,7 +48,7 @@ REFUSED = "auth.password.setup.error.no_account"
 
 def _open() -> bool:
     """The pages exist only while the wiki signs in with its own accounts and can reach the portal."""
-    return sso.config() is not None and signin_modes.current() == signin_modes.LOCAL
+    return oauth.config() is not None and signin_modes.current() == signin_modes.LOCAL
 
 
 def _within_limit() -> bool:
@@ -74,7 +74,7 @@ def _pending() -> tuple[dict[str, Any], dict[str, Any]] | None:
     user = accounts.by_id(pending.get("uid")) if fresh else None
     if user is None or user.get("password_set", 1):
         return None
-    link = sso.link_of(user["id"])
+    link = oauth.link_of(user["id"])
     if link is None or link["account_id"] != pending.get("sub"):
         return None
     return pending, user
@@ -90,10 +90,10 @@ def password_setup():
         return _to_sign_in()
     if not _within_limit():
         abort(429)
-    return redirect(sso.authorize_url("password"))
+    return redirect(oauth.authorize_url("password"))
 
 
-@sso_route("/password-callback", methods=["GET"])
+@bp.get("/platform-oauth/password-callback")
 @auth.public
 @auth.exempt(*SIGN_IN_GATES)
 def password_setup_callback():
@@ -103,19 +103,19 @@ def password_setup_callback():
         abort(429)
     state = request.args.get("state", "")
     try:
-        sso.consume_state(state, "password")
+        oauth.consume_state(state, "password")
         if request.args.get("error"):
-            raise sso.SSOError("auth.sso.error.cancelled")
+            raise oauth.OAuthError("auth.oauth.error.cancelled")
         code = request.args.get("code", "")
         if not code:
-            raise sso.SSOError("auth.sso.error.portal", "callback without a code")
-        identity = sso.fetch_identity(sso.exchange_code(code, state, "password"))
+            raise oauth.OAuthError("auth.oauth.error.portal", "callback without a code")
+        identity = oauth.fetch_identity(oauth.exchange_code(code, state, "password"))
         # Passwords are chosen by the people themselves, never by someone acting as them.
         user = None if identity.act is not None else hosting_passwords.setup_account(identity.sub)
         if user is None:
-            raise sso.SSOError(REFUSED, "no connected account without a password")
-    except sso.SSOError as error:
-        sso.log.warning("Password set-up refused: %s", error)
+            raise oauth.OAuthError(REFUSED, "no connected account without a password")
+    except oauth.OAuthError as error:
+        oauth.log.warning("Password set-up refused: %s", error)
         return _to_sign_in(error.key)
     session[PENDING_KEY] = {"uid": user["id"], "sub": identity.sub, "at": time.time()}
     return redirect(url_for("auth.password_setup_new"))
@@ -127,7 +127,7 @@ def password_setup_callback():
 def password_setup_new():
     found = _pending() if _open() else None
     if found is None:
-        return _to_sign_in("auth.sso.error.expired")
+        return _to_sign_in("auth.oauth.error.expired")
     _pending_state, user = found
     error = ""
     if request.method == "POST":

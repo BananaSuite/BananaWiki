@@ -93,7 +93,7 @@ def allow_form_action(url: str) -> None:
 
     Chromium also checks ``form-action`` against the redirects that follow a
     form submission, under the policy of the page holding the form. A page
-    whose form is answered with a redirect to another site (the SSO consent
+    whose form is answered with a redirect to another site (the OAuth consent
     and account-linking steps) must therefore list that site. Only the origin
     is added, never a path; a URL without a plain http(s) origin is ignored.
     """
@@ -210,6 +210,23 @@ def client_network() -> str:
     :func:`client_ip` for what is shown or stored about the client.
     """
     return network_key(client_ip())
+
+
+class FormerPath:
+    """WSGI wrapper that serves every address under *former* as the same one under *present*.
+
+    A redirect would not do: wikis and apps send their credentials to these
+    addresses and follow none. Views, limits and links only see the present one.
+    """
+
+    def __init__(self, wsgi_app: Any, former: str, present: str):
+        self.wsgi_app, self.former, self.present = wsgi_app, former, present
+
+    def __call__(self, environ: dict[str, Any], start_response: Any) -> Iterable[bytes]:
+        path = environ.get("PATH_INFO") or ""
+        if path.startswith(self.former):
+            environ = {**environ, "PATH_INFO": self.present + path[len(self.former):]}
+        return self.wsgi_app(environ, start_response)
 
 
 class HeadAsGet:

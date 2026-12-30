@@ -437,13 +437,13 @@ def remove_email(account: dict[str, Any], *, actor_id: str | None) -> str:
 
 def set_password(account_id: str, password: str, *, actor_id: str | None, reason: str,
                  keep_session_id: str | None = None) -> int:
-    """Replace the password and end sessions, API/SSO tokens and grants and any pending reset link, on
+    """Replace the password and end sessions, API/OAuth tokens and grants and any pending reset link, on
     the portal and on the wikis the account signed in to. Returns the session version.
 
     *keep_session_id*: the session that changed its own password stays (the
     caller moves it to the new version with :func:`.auth.keep_current_session`).
     """
-    from . import sso
+    from . import oauth
 
     password_hash = hash_password(password)
     with db.transaction():
@@ -455,7 +455,7 @@ def set_password(account_id: str, password: str, *, actor_id: str | None, reason
                    "AND id != ?", (now_sql(), account_id, keep_session_id or ""))
         api_tokens.revoke_all(account_id, actor_id, reason)
         signouts.queue(account_id, "password_changed")
-        sso.revoke_account_credentials(account_id)
+        oauth.revoke_account_credentials(account_id)
         return int(db.scalar("SELECT session_version FROM accounts WHERE id = ?", (account_id,), default=0))
 
 
@@ -821,9 +821,9 @@ def delete(account_id: str, *, linked: str = "keep") -> None:
             db.execute("DELETE FROM hosting_oauth_grants WHERE account_id = ?", (account_id,))
             db.execute("DELETE FROM hosting_api_tokens WHERE account_id = ?", (account_id,))
             db.execute("DELETE FROM hosting_oauth_access_tokens WHERE account_id = ?", (account_id,))
-            from . import sso_apps  # imports this module
+            from . import oauth_apps  # imports this module
 
-            sso_apps.forget_account(account_id)
+            oauth_apps.forget_account(account_id)
             db.execute("DELETE FROM instance_collaborators WHERE account_id = ?", (account_id,))
             db.update("accounts", {
                 "username": tombstone_name(account_id), "email": "", "password": "!", "suspended": 1,
@@ -846,7 +846,7 @@ def schedule_deletion(account_id: str, seconds: int, reason: str, actor_id: str,
                                "pending_deletion_seconds": seconds,
                                "pending_deletion_reason": (reason or "")[:REASON_MAX_LENGTH],
                                "pending_deletion_linked": linked_choice(linked)}, "id = ?", (account_id,))
-        # Platform sign-in refuses the account from now on (sso.account_may_sign_in): end its wiki sessions too.
+        # Platform sign-in refuses the account from now on (oauth.account_may_sign_in): end its wiki sessions too.
         signouts.queue(account_id, "deletion_scheduled")
         cancel_transfers(account_id)
         events.record("account", account_id, "account.deletion_scheduled", actor_id, reason)

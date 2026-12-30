@@ -25,7 +25,7 @@ from typing import Any
 from flask import current_app
 
 from ... import auth, settings
-from . import platform_sso
+from . import platform_oauth
 
 LOCAL, BOTH, PLATFORM = "local", "both", "platform"
 MODES = (LOCAL, BOTH, PLATFORM)
@@ -45,7 +45,7 @@ def stored() -> str:
 
 
 def configured() -> bool:
-    return platform_sso.config() is not None
+    return platform_oauth.config() is not None
 
 
 def current() -> str:
@@ -73,6 +73,6 @@ def platform_refusal(user: dict[str, Any] | None) -> str | None:
     """
     if not configured():
         return "auth.signin_mode.error.not_configured"
-    if user is None or auth.on_behalf() or platform_sso.link_of(user["id"]) is None:
+    if user is None or auth.on_behalf() or platform_oauth.link_of(user["id"]) is None:
         return "auth.signin_mode.error.link_yours_first"
     return None

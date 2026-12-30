@@ -63,7 +63,7 @@ Behaviour that changes:
   code, the sign-in mode of a wiki (`instances.platform_signin_mode`, empty:
   the wiki's administrators decide) and two settings (`oauth_apps_enabled`,
   `oauth_apps_per_account`). Accounts can register apps as soon as platform
-  sign-in is on; switch that off under **Admin → Settings → Single sign-on (SSO)**
+  sign-in is on; switch that off under **Admin → Settings → Platform sign-in**
   if you do not want it. New apps wait for an administrator. Afterwards 1.8.0
   cannot open the portal database, so back it up first.
 * **Account → Wiki sign-ins** is now **Connected wikis and apps**, and its
@@ -220,20 +220,6 @@ Behaviour that changes:
   accounts sign in** (`site_settings.platform_removes_passwords`). When such
   a wiki later takes passwords again, those members set one at their next
   sign-in (see [security](docs/security.md#sign-in-modes)).
-* **OAuth is now called SSO** (single sign-on). Update the portal first, then
-  BananaChat and BananaGit. Nothing needs to be changed by hand:
-  * The portal's endpoints are under `/sso/` and a wiki's sign-in pages under
-    `/platform-sso/`. The former addresses (`/oauth/…`, `/platform-oauth/…`)
-    still answer, so registered apps, BananaChat, BananaGit and bookmarks keep
-    working. Point apps you configure from now on at `/sso/…`.
-  * `BW_PLATFORM_SSO_*` replaces `BW_PLATFORM_OAUTH_*`, and
-    `HOSTING_SSO_CLIENT_RATE` replaces `HOSTING_OAUTH_CLIENT_RATE`. The former
-    names are read when the new ones are not set.
-  * Uploaded language files keep their texts (`auth.oauth.*` is now
-    `auth.sso.*`).
-  * The server metadata stays at `/.well-known/oauth-authorization-server`, the
-    address the OAuth 2.0 standard gives it. Tables, columns and
-    moderation-log entries keep their names, so this needs no migration.
 * **E-PEEL.** Signing in to a wiki or an app through the portal is now called
   E-PEEL (Electronic Pass for Entry, Enrolment and Login) in that flow: on the
   sign-in button, on the portal's pages of the flow and in the messages about
@@ -241,7 +227,7 @@ Behaviour that changes:
   portal and its accounts keep their name. A portal that sets
   `HOSTING_SERVICE_NAME` shows its own name in the flow instead.
 * **Sign-in with E-PEEL** (wiki schema 25, portal schema 15; the
-  BananaSuite sign-in round 3, see [hosting](docs/hosting.md#single-sign-on-sso)):
+  BananaSuite sign-in round 3, see [hosting](docs/hosting.md#platform-sign-in)):
   * Wiki accounts made through the portal's sign-in get `password_set = 0`;
     existing ones are found once (linked within a minute of being created,
     never signed in with a password, never given one). They confirm sensitive

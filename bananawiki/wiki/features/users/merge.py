@@ -38,7 +38,7 @@ from ... import accounts, attention, auth
 from ...db import db
 from ...registry import emit
 from ..admin.service import clear_overrides, protection_error
-from ..auth import platform_sso
+from ..auth import platform_oauth
 from ..chat import dms as chat_dms
 from ..chat import store as chat_store
 from ..pages import service as pages
@@ -361,7 +361,7 @@ def _uploads_left_behind(source: dict[str, Any], target_id: str) -> list[str]:
 
 def _drop_platform_link(source_id: str) -> dict[str, Any] | None:
     """Remove the locked source's hosting-portal link here; return it so the portal can be told."""
-    link = platform_sso.link_of(source_id)
+    link = platform_oauth.link_of(source_id)
     if link is not None:
         db.execute("DELETE FROM platform_oauth_links WHERE user_id = ?", (source_id,))
     return link
@@ -374,11 +374,11 @@ def _tell_portal_unlinked(link: dict[str, Any], source_id: str) -> None:
     portal account adopts it again (``realign_portal_link``) and reaches the
     locked account, as before this change.
     """
-    if platform_sso.config() is None:
+    if platform_oauth.config() is None:
         return
     try:
-        platform_sso.portal_unlink(link["account_id"], source_id)
-    except platform_sso.SSOError as error:
+        platform_oauth.portal_unlink(link["account_id"], source_id)
+    except platform_oauth.OAuthError as error:
         log.warning("The portal could not drop the link of merged account %s: %s", source_id, error)
 
 

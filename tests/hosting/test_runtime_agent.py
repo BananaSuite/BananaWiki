@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from bananawiki.hosting.runtime import RuntimeFailure, SSOClient, TenantPolicy, TtsGpu, load_runtime
+from bananawiki.hosting.runtime import OAuthClient, RuntimeFailure, TenantPolicy, TtsGpu, load_runtime
 from bananawiki.hosting.runtime.agent import AgentRuntime, tenant_environment
 from bananawiki.ops.runtime_agent import AgentError, TenantRuntime
 
@@ -176,7 +176,7 @@ def test_environment_maps_the_policy_and_keeps_portal_secrets_out(tmp_path):
         forbid_public_mode=False, storage_limit_bytes=5 * 1024 * 1024, upload_max_bytes=32 * 1024 ** 2,
         max_request_bytes=16 * 1024 ** 2, blocked_extensions=("exe", "bat"), expires_at="2027-01-01 00:00:00",
         tts_gpu=TtsGpu("https://gpu.example", "gpu-token", 90), plugin_denylist=("evil",),
-        sso=SSOClient("bw_client", "client-secret", "https://portal.example", "inst1"),
+        oauth=OAuthClient("bw_client", "client-secret", "https://portal.example", "inst1"),
     )
     env = tenant_environment(make_spec(policy=policy), runtime._cfg(), quarantined=False)
     assert env["BW_FORBID_PUBLIC_MODE"] == "0"
@@ -184,8 +184,8 @@ def test_environment_maps_the_policy_and_keeps_portal_secrets_out(tmp_path):
     assert env["BW_MAX_CONTENT_LENGTH_BYTES"] == str(32 * 1024 ** 2)
     assert env["BW_PLATFORM_UPLOAD_BLACKLIST"] == "exe,bat"
     assert env["BW_TTS_BACKEND"] == "remote-gpu" and env["BW_TTS_REMOTE_GPU_AUTH_TOKEN"] == "gpu-token"
-    assert env["BW_PLATFORM_SSO_LINK_STATUS_URL"] == "https://portal.example/sso/link-status"
-    assert env["BW_PLATFORM_SSO_CLIENT_SECRET"] == "client-secret" and env["BW_PLATFORM_INSTANCE_ID"] == "inst1"
+    assert env["BW_PLATFORM_OAUTH_LINK_STATUS_URL"] == "https://portal.example/oauth/link-status"
+    assert env["BW_PLATFORM_OAUTH_CLIENT_SECRET"] == "client-secret" and env["BW_PLATFORM_INSTANCE_ID"] == "inst1"
     assert env["BW_PLATFORM_SERVICE_NAME"] == runtime._cfg().service_name == "BananaWiki Hosting"
     assert env["BW_ALLOW_EXTERNAL_PLUGINS"] == "1" and env["BW_SESSION_COOKIE_NAME"] == "bw_session_acme"
     assert all(key.startswith("BW_") for key in env)

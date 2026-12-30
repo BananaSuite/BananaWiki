@@ -1,6 +1,6 @@
 """Sign-up from a wiki or an app (``prompt=create``): the portal's own sign-up form and rules, then the
 authorize request continues; the pages a new account may have to pass first lead back to the wiki or app;
-the SSO metadata says whether sign-up is open."""
+the OAuth metadata says whether sign-up is open."""
 
 from __future__ import annotations
 
@@ -25,16 +25,16 @@ def wiki(portal, make_account, make_wiki, query):
     make_account("chief", admin=True)
     inst = make_wiki(make_account(), "garden")
     with portal.test_request_context("/"), connection_scope():
-        from bananawiki.hosting import sso, urls
+        from bananawiki.hosting import oauth, urls
 
-        client_id, _secret = sso.rotate_credentials(inst["id"])
-        redirect_uri = urls.instance_url(inst) + "/platform-sso/callback"
-        signin = sso.signin_url({**inst, "oauth_client_id": client_id})
+        client_id, _secret = oauth.rotate_credentials(inst["id"])
+        redirect_uri = urls.instance_url(inst) + "/platform-oauth/callback"
+        signin = oauth.signin_url({**inst, "oauth_client_id": client_id})
     return {"id": client_id, "redirect_uri": redirect_uri, "signin": signin}
 
 
 def _url(wiki, **extra) -> str:
-    return "/sso/authorize?" + urlencode({
+    return "/oauth/authorize?" + urlencode({
         "response_type": "code", "client_id": wiki["id"], "redirect_uri": wiki["redirect_uri"], "state": "st",
         "code_challenge": CHALLENGE, "code_challenge_method": "S256", **extra})
 
@@ -156,7 +156,7 @@ def test_an_address_confirmed_in_the_same_browser_continues_the_request(web, wik
 def test_an_app_is_named_and_linked_from_its_registration(web, make_app, make_account, query):
     _settings(query, hosting_activation_required=1)
     app = make_app(make_account("owner", admin=True), "BananaChat", homepage="https://chat.example.org/")
-    url = "/sso/authorize?" + urlencode({
+    url = "/oauth/authorize?" + urlencode({
         "response_type": "code", "client_id": app["client_id"], "redirect_uri": app["redirect_uris"][0],
         "state": "st", "code_challenge": CHALLENGE, "code_challenge_method": "S256", "prompt": "create",
         "homepage": "https://evil.example/"})
