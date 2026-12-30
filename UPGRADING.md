@@ -4,14 +4,36 @@ Updates keep the database, files, secret key and addresses. This page lists
 what needs a decision or an action; the [changelog](CHANGELOG.md) lists every
 change.
 
-## Upgrading from 1.8.0 to 1.9.7
+## Upgrading from 1.9.7 to 1.9.8
+
+Nothing has to be changed by hand. Update the hosting portal first, then
+BananaChat and BananaGit.
+
+* **"Sign in with E-PEEL" is now "Sign in with SSO".** To keep the old name or
+  use another one, set `HOSTING_SIGNIN_NAME` on the portal, or for a single
+  wiki **Admin → Site settings → Security → Name of the sign-in with hosting
+  accounts**.
+* **The addresses and settings that 1.9.7 renamed to SSO are OAuth again:**
+  `/oauth/…`, `/platform-oauth/…`, `BW_PLATFORM_OAUTH_*` and
+  `HOSTING_OAUTH_CLIENT_RATE`. If you set anything up under the names of
+  1.9.7, it keeps working: `/sso/…` and `/platform-sso/…` still answer, and
+  `BW_PLATFORM_SSO_*` and `HOSTING_SSO_CLIENT_RATE` are read when the others
+  are not set.
+* **One sign-out ends password sessions too.** Somebody whose wiki account is
+  connected to the portal and who signs out of the portal, another wiki or an
+  app is signed out of the wiki, also when they signed in with the wiki's
+  password. Accounts that are not connected are not affected.
+* The wiki database moves from schema 29 to 30 (one new setting). 1.9.7 cannot
+  open it afterwards.
+
+## Upgrading from 1.8.0 to 1.9.8
 
 **Start from 1.8.0** (or 1.7.6, which has the same database schema). Started
 on an older database this release stops with a message saying so, and
 changes nothing. See [Starting from a release before
 1.8.0](#starting-from-a-release-before-180).
 
-The first start migrates the wiki database from schema 19 to 29 and the
+The first start migrates the wiki database from schema 19 to 30 and the
 hosting portal's from 11 to 21 (the steps are listed in
 `bananawiki/wiki/migrations/__init__.py` and
 `bananawiki/hosting/migrations/__init__.py`). Afterwards 1.8.0 cannot open
@@ -220,13 +242,13 @@ Behaviour that changes:
   accounts sign in** (`site_settings.platform_removes_passwords`). When such
   a wiki later takes passwords again, those members set one at their next
   sign-in (see [security](docs/security.md#sign-in-modes)).
-* **E-PEEL.** Signing in to a wiki or an app through the portal is now called
-  E-PEEL (Electronic Pass for Entry, Enrolment and Login) in that flow: on the
-  sign-in button, on the portal's pages of the flow and in the messages about
-  it. There is nothing to do: no setting, address or database changes, and the
-  portal and its accounts keep their name. A portal that sets
+* **SSO.** Signing in to a wiki or an app through the portal is now called
+  SSO in that flow: on the sign-in button, on the portal's pages of the flow
+  and in the messages about it. There is nothing to do: no address changes,
+  and the portal and its accounts keep their name. `HOSTING_SIGNIN_NAME` and
+  each wiki's site settings can give it another name. A portal that sets
   `HOSTING_SERVICE_NAME` shows its own name in the flow instead.
-* **Sign-in with E-PEEL** (wiki schema 25, portal schema 15; the
+* **Sign-in with SSO** (wiki schema 25, portal schema 15; the
   BananaSuite sign-in round 3, see [hosting](docs/hosting.md#platform-sign-in)):
   * Wiki accounts made through the portal's sign-in get `password_set = 0`;
     existing ones are found once (linked within a minute of being created,
@@ -241,7 +263,7 @@ Behaviour that changes:
     **Require two-step verification for administrators** if wiki
     administrators must always pass a second factor.
   * Every form that asks for the password before a change also offers
-    **Confirm with E-PEEL** to connected accounts. It needs a
+    **Confirm with SSO** to connected accounts. It needs a
     portal that sends `auth_time` (this release): an older portal never
     confirms, and the password keeps working.
   * **Acting administrators** (portal operators). Starting to act as an

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.8 — 2026-12-30
+
+### Sign in with SSO
+
+* The sign-in with hosting accounts is called **SSO** instead of E-PEEL. The button reads **Sign in with SSO**, with "With your BananaWiki Hosting account" underneath.
+* The name can be changed. `HOSTING_SIGNIN_NAME` sets it for the portal and its wikis, and **Admin → Site settings → Security → Name of the sign-in with hosting accounts** for a single wiki (wiki schema 30). E-PEEL is still possible.
+
+### OAuth is called OAuth again
+
+* The addresses, variables and language keys that 1.9.7 renamed to SSO have their earlier names back: `/oauth/…` on the portal, `/platform-oauth/…` on wikis, `BW_PLATFORM_OAUTH_*`, `HOSTING_OAUTH_CLIENT_RATE` and `auth.oauth.*`.
+* What was set up with the names of 1.9.7 keeps working. `/sso/…` and `/platform-sso/…` still answer, and the `…_SSO_…` variables are read when the others are not set.
+
+### Security
+
+* **Signing out of the suite leaves nothing open.** A sign-out of the portal, a wiki or an app now also ends the sessions a connected account started with a wiki's own password, and it reaches a wiki in use within seconds instead of up to a minute.
+* **Fixed: "Remove access" did not sign out of apps.** Removing BananaChat's or BananaGit's access under **Your account → Connected wikis and apps** left the account signed in there. Wikis did sign out.
+* Signing out one device in the portal's list also ends what it opened on wikis and apps.
+* Disconnecting an account in a wiki or an app withdraws the consent on the portal, and a wiki ends the sessions the portal opened on other devices. `/oauth/unlink` now takes an app's credentials too.
+
 ## 1.9.7 — 2026-12-28
 
 ### Upgrading
