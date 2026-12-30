@@ -19,6 +19,10 @@
 * Signing out one device in the portal's list also ends what it opened on wikis and apps.
 * Disconnecting an account in a wiki or an app withdraws the consent on the portal, and a wiki ends the sessions the portal opened on other devices. `/oauth/unlink` now takes an app's credentials too.
 
+### Self-hosting
+
+* The portal has no version date of its own for the terms any more. It recorded 2026-07-22, a date that came with the release, for operators who had not set `HOSTING_TERMS_VERSION`. Without the setting only the date of the acceptance is recorded, and `HOSTING_TERMS_REQUIRED_VERSION` alone counts as the version.
+
 ## 1.9.7 — 2026-12-28
 
 ### Upgrading

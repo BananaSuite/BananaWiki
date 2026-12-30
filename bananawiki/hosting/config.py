@@ -175,8 +175,8 @@ class HostingConfig:
     # sizes its readiness timeout from the same variable.
     recovery_max_workers: int = 2
     # Version (YYYY-MM-DD) of the terms of service and privacy policy the operator publishes, as
-    # printed on them (HOSTING_TERMS_VERSION; default accounts.TERMS_VERSION): what sign-ups and
-    # /account/terms record as accepted.
+    # printed on them (HOSTING_TERMS_VERSION; default the required one below): what sign-ups and
+    # /account/terms record as accepted. "" = no version, only the date of the acceptance.
     terms_version: str = ""
     # Terms version every account must have accepted; older ones are asked to accept the current
     # terms before anything else. "" = nobody is asked (new sign-ups always accept them). Never later
@@ -235,9 +235,9 @@ def _warning_days(env: Env) -> tuple[int, ...]:
     return tuple(sorted(days, reverse=True))
 
 
-def _terms_version(env: Env, name: str, default: str = "") -> str:
+def _terms_version(env: Env, name: str) -> str:
     """A terms version: a real ``YYYY-MM-DD`` date, so that versions order as text (see accounts.terms_outdated)."""
-    value = env.str(name) or default
+    value = env.str(name)
     if value:
         try:
             valid = bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)) and date.fromisoformat(value) is not None
@@ -500,7 +500,6 @@ def valid_suffix(value: str) -> bool:
 
 def load_config(environ: dict[str, str] | None = None, **overrides: object) -> HostingConfig:
     """Build the configuration from the environment (plus test overrides)."""
-    from .accounts import TERMS_VERSION  # the default: the version this release ships with
     from .i18n import LANGUAGES
 
     env = Env(environ)
@@ -589,10 +588,11 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> H
         expiry_warning_days=_warning_days(env),
     )
     legal_urls = _legal_urls(env, tuple(language for language in LANGUAGES if language != FALLBACK))
-    if legal_urls and not env.str("HOSTING_TERMS_VERSION"):
+    terms_required = _terms_version(env, "HOSTING_TERMS_REQUIRED_VERSION")
+    terms_version = _terms_version(env, "HOSTING_TERMS_VERSION") or terms_required
+    if legal_urls and not terms_version:
         log.warning("HOSTING_TERMS_URL is set but HOSTING_TERMS_VERSION is not: accounts that accept your terms are "
-                    "recorded as accepting version %s, this release's default. Set HOSTING_TERMS_VERSION to the "
-                    "version date printed on your terms.", TERMS_VERSION)
+                    "recorded without their version. Set HOSTING_TERMS_VERSION to the version date printed on them.")
     default_signup = env.str("HOSTING_DEFAULT_SIGNUP_MODE", "open").lower()
     secret_key_path = env.path("HOSTING_SECRET_KEY_PATH", str(LEGACY_DATA_DIR / ".secret_key"))
     secret_key = str(overrides.pop("secret_key", "") or "") or _load_secret_key(env, secret_key_path, production)
@@ -649,8 +649,8 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> H
         oauth_client_rate=env.int("HOSTING_OAUTH_CLIENT_RATE", 600, minimum=60, aliases=("HOSTING_SSO_CLIENT_RATE",)),
         event_retention_days=env.int("HOSTING_EVENT_RETENTION_DAYS", 3650, minimum=0, maximum=36500),
         recovery_max_workers=_recovery_workers(env),
-        terms_version=_terms_version(env, "HOSTING_TERMS_VERSION", TERMS_VERSION),
-        terms_required_version=_terms_version(env, "HOSTING_TERMS_REQUIRED_VERSION"),
+        terms_version=terms_version,
+        terms_required_version=terms_required,
         testing=run_env == "test",
         custom_domain_allow_proxied=env.bool("HOSTING_CUSTOM_DOMAIN_ALLOW_PROXIED", True),
     )

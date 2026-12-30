@@ -80,7 +80,7 @@ def test_a_denied_account_is_not_told_it_is_waiting(portal, make_account, login)
 
 def test_an_account_with_new_terms_to_accept_gets_no_token_form(tmp_path):
     portal = build_portal(tmp_path, environ=portal_environ(
-        tmp_path, HOSTING_TERMS_REQUIRED_VERSION=accounts.TERMS_VERSION))
+        tmp_path, HOSTING_TERMS_REQUIRED_VERSION="2026-07-22"))
     with portal.app_context(), connection_scope(portal.extensions["bananawiki.hosting.database"]) as db:
         account = accounts.create("terms-user", PASSWORD)
         db.update("accounts", {"terms_version": ""}, "id = ?", (account["id"],))

@@ -45,7 +45,7 @@ def strict(tmp_path_factory):
     """Every gate switched on: email required and verified, two-step for admins, new terms."""
     tmp_path = tmp_path_factory.mktemp("gates")
     portal = build_portal(tmp_path, environ=portal_environ(
-        tmp_path, HOSTING_TERMS_REQUIRED_VERSION=accounts.TERMS_VERSION))
+        tmp_path, HOSTING_TERMS_REQUIRED_VERSION="2026-07-22"))
     with portal.app_context(), connection_scope(portal.extensions["bananawiki.hosting.database"]) as db:
         accounts.create("root", PASSWORD, is_admin=True)
         db.execute("UPDATE hosting_settings SET existing_email = 'required', "
@@ -58,7 +58,7 @@ def _account(portal, *, mail: str, approval: str = "approved", deletion: bool = 
              terms: bool = False, suspended: bool = False) -> dict:
     number = next(combinations)
     fields: dict = {"approval_status": approval, "is_admin": 1 if admin_mfa else 0,
-                    "terms_version": "" if terms else accounts.TERMS_VERSION}
+                    "terms_version": "" if terms else "2026-07-22"}
     if mail == "verified":
         fields.update(email=f"user{number}@example.org", email_verified_at="2026-01-01 00:00:00")
     elif mail == "unverified":
@@ -136,7 +136,7 @@ def _states():
 
 def _in_memory(row: dict, *, mail: str, approval: str, deletion: bool, admin_mfa: bool, terms: bool) -> dict:
     account = {**row, "approval_status": approval, "pending_deletion": int(deletion), "is_admin": int(admin_mfa),
-               "totp_enabled": 0, "terms_version": "" if terms else accounts.TERMS_VERSION,
+               "totp_enabled": 0, "terms_version": "" if terms else "2026-07-22",
                "email": "", "email_verified_at": None, "email_flagged_invalid": 0}
     if mail in ("verified", "unverified"):
         account.update(email="someone@example.org",

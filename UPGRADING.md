@@ -6,8 +6,8 @@ change.
 
 ## Upgrading from 1.9.7 to 1.9.8
 
-Nothing has to be changed by hand. Update the hosting portal first, then
-BananaChat and BananaGit.
+On a hosting portal, check `HOSTING_TERMS_VERSION` (below); nothing else has to
+be changed by hand. Update the portal first, then BananaChat and BananaGit.
 
 * **"Sign in with E-PEEL" is now "Sign in with SSO".** To keep the old name or
   use another one, set `HOSTING_SIGNIN_NAME` on the portal, or for a single
@@ -23,6 +23,10 @@ BananaChat and BananaGit.
   connected to the portal and who signs out of the portal, another wiki or an
   app is signed out of the wiki, also when they signed in with the wiki's
   password. Accounts that are not connected are not affected.
+* **Set `HOSTING_TERMS_VERSION` on the portal** to the version date printed on
+  your terms, if it is not set. The portal used to record a date of its own
+  (2026-07-22) for new accounts; without the setting it now records only when
+  they accepted the terms. Accounts that exist keep what was recorded.
 * The wiki database moves from schema 29 to 30 (one new setting). 1.9.7 cannot
   open it afterwards.
 
@@ -67,6 +71,8 @@ may want to go back.
 
 Behaviour that changes:
 
+* **Hosting portal:** set `HOSTING_TERMS_VERSION`, as described for 1.9.7
+  above.
 * **Hosting portal, schema 20 to 21** (portal operators). Confirming an email
   address becomes optional: the first start switches **Admin → Settings →
   Email → Require email verification** off, and accounts waiting at **Confirm

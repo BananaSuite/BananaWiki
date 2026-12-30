@@ -1,6 +1,6 @@
 """Asking existing accounts to accept new terms of service.
 
-``HOSTING_TERMS_VERSION`` (by default the release's ``accounts.TERMS_VERSION``)
+``HOSTING_TERMS_VERSION`` (by default the required one, else none)
 is the version new accounts accept on the sign-up form: the version date the
 operator's published terms carry, never guessed by the portal. When the
 operator publishes new terms, ``HOSTING_TERMS_REQUIRED_VERSION``
@@ -22,12 +22,13 @@ from bananawiki.hosting.db import connection_scope
 from .hosting_support import PASSWORD, build_portal, portal_environ
 
 OLD = "2020-01-01"
+TERMS = "2026-07-22"
 
 
 @pytest.fixture
 def strict(tmp_path):
     portal = build_portal(tmp_path, environ=portal_environ(
-        tmp_path, HOSTING_TERMS_REQUIRED_VERSION=accounts.TERMS_VERSION))
+        tmp_path, HOSTING_TERMS_REQUIRED_VERSION=TERMS))
     with portal.app_context(), connection_scope(portal.extensions["bananawiki.hosting.database"]):
         accounts.create("root", PASSWORD, is_admin=True)
     return portal
@@ -71,7 +72,7 @@ def test_nothing_is_asked_while_the_setting_is_off(portal, make_account, login, 
 
 def test_new_sign_ups_accept_the_current_version_and_are_not_asked_again(strict):
     client = _sign_up(strict, "fresh")
-    assert _row(strict, "fresh")["terms_version"] == accounts.TERMS_VERSION
+    assert _row(strict, "fresh")["terms_version"] == TERMS
     assert client.get("/dashboard").status_code == 200
 
 
@@ -82,16 +83,16 @@ def test_an_account_that_accepted_older_terms_must_accept_the_new_ones(strict):
         response = client.get(path)
         assert response.status_code == 302 and response.headers["Location"].endswith("/account/terms"), path
     page = client.get("/account/terms").get_data(as_text=True)
-    assert accounts.TERMS_VERSION in page and 'href="/terms"' in page and 'href="/privacy"' in page
+    assert TERMS in page and 'href="/terms"' in page and 'href="/privacy"' in page
     refused = client.post("/account/terms", data={})
     assert refused.status_code == 400 and _row(strict, "veteran")["terms_version"] == OLD
     accepted = client.post("/account/terms", data={"accept_terms": "1"})
     assert accepted.status_code == 302 and accepted.headers["Location"].endswith("/dashboard")
     row = _row(strict, "veteran")
-    assert row["terms_version"] == accounts.TERMS_VERSION and row["terms_accepted_at"] > "2020-01-01 00:00:00"
+    assert row["terms_version"] == TERMS and row["terms_accepted_at"] > "2020-01-01 00:00:00"
     with strict.app_context(), _scope(strict) as db:
         event = db.one("SELECT actor_id, reason FROM hosting_events WHERE action = 'account.terms_accepted'")
-    assert event == {"actor_id": row["id"], "reason": accounts.TERMS_VERSION}
+    assert event == {"actor_id": row["id"], "reason": TERMS}
     assert client.get("/dashboard").status_code == 200
 
 
@@ -102,7 +103,7 @@ def test_an_account_an_administrator_created_is_asked_too_without_becoming_a_new
     assert client.get("/dashboard").headers["Location"].endswith("/account/terms")
     client.post("/account/terms", data={"accept_terms": "1"})
     row = _row(strict, "handmade")
-    assert row["terms_version"] == accounts.TERMS_VERSION
+    assert row["terms_version"] == TERMS
     assert row["terms_accepted_at"] is None, "it did not come from the sign-up form, so it is not a new account"
     with strict.test_request_context("/"), _scope(strict):
         assert not instances.on_probation(row)
@@ -127,8 +128,9 @@ def test_a_required_version_later_than_the_recorded_terms_refuses_to_start(tmp_p
     """Asking for terms the portal cannot record would lock everyone out; it is a configuration error,
     not something to correct silently (accounts would never be asked to accept the new terms)."""
     with pytest.raises(ConfigError) as caught:
-        load_config(portal_environ(tmp_path, HOSTING_TERMS_REQUIRED_VERSION="2999-01-01"), secret_key="k" * 40)
-    assert "HOSTING_TERMS_VERSION" in str(caught.value) and accounts.TERMS_VERSION in str(caught.value)
+        load_config(portal_environ(tmp_path, HOSTING_TERMS_VERSION=TERMS, HOSTING_TERMS_REQUIRED_VERSION="2999-01-01"),
+                    secret_key="k" * 40)
+    assert "HOSTING_TERMS_VERSION" in str(caught.value) and TERMS in str(caught.value)
 
 
 def test_the_operator_names_the_version_of_the_terms_it_publishes(tmp_path):
@@ -140,7 +142,7 @@ def test_the_operator_names_the_version_of_the_terms_it_publishes(tmp_path):
     client = _sign_up(portal, "newcomer")
     assert _row(portal, "newcomer")["terms_version"] == published
     assert client.get("/dashboard").status_code == 200
-    _set(portal, "newcomer", terms_version=accounts.TERMS_VERSION)
+    _set(portal, "newcomer", terms_version=TERMS)
     assert client.get("/dashboard").headers["Location"].endswith("/account/terms")
     assert published in client.get("/account/terms").get_data(as_text=True)
     client.post("/account/terms", data={"accept_terms": "1"})
@@ -148,11 +150,21 @@ def test_the_operator_names_the_version_of_the_terms_it_publishes(tmp_path):
     assert client.get("/dashboard").status_code == 200
 
 
-def test_without_a_version_the_release_s_own_is_recorded(tmp_path):
-    cfg = load_config(portal_environ(tmp_path), secret_key="k" * 40)
-    assert cfg.terms_version == accounts.TERMS_VERSION and cfg.terms_required_version == ""
-    earlier = load_config(portal_environ(tmp_path, HOSTING_TERMS_VERSION="2026-01-01"), secret_key="k" * 40)
-    assert earlier.terms_version == "2026-01-01", "an operator may still publish older terms"
+def test_without_a_version_only_the_date_of_the_acceptance_is_recorded(tmp_path):
+    """The portal has no terms of its own: a version nobody configured would be the date of somebody else's."""
+    portal = build_portal(tmp_path, environ=portal_environ(tmp_path))
+    cfg = portal.config["HOSTING"]
+    assert (cfg.terms_version, cfg.terms_required_version) == ("", "")
+    with portal.app_context(), _scope(portal):
+        accounts.create("root", PASSWORD, is_admin=True)
+    assert _sign_up(portal, "newcomer").get("/dashboard").status_code == 200
+    row = _row(portal, "newcomer")
+    assert row["terms_version"] == "" and row["terms_accepted_at"] > "2020-01-01 00:00:00"
+
+
+def test_a_required_version_alone_is_the_one_recorded(tmp_path):
+    cfg = load_config(portal_environ(tmp_path, HOSTING_TERMS_REQUIRED_VERSION=TERMS), secret_key="k" * 40)
+    assert (cfg.terms_version, cfg.terms_required_version) == (TERMS, TERMS)
 
 
 def test_the_required_version_is_a_date(tmp_path):
@@ -185,12 +197,12 @@ OWN_PAGES = {"HOSTING_TERMS_URL": "https://legal.example.org/terms",
 
 
 def test_own_legal_pages_without_their_version_are_reported(tmp_path, caplog):
-    """Accounts would be recorded as accepting the release's default version, not the operator's pages."""
+    """Accounts would be recorded as accepting the operator's pages without saying which version."""
     with caplog.at_level("WARNING", logger="bananawiki.hosting.config"):
         cfg = load_config(portal_environ(tmp_path, **OWN_PAGES), secret_key="k" * 40)
     warnings = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
-    assert any("HOSTING_TERMS_VERSION" in text and accounts.TERMS_VERSION in text for text in warnings), warnings
-    assert cfg.terms_version == accounts.TERMS_VERSION and cfg.terms_required_version == ""
+    assert any("HOSTING_TERMS_VERSION" in text for text in warnings), warnings
+    assert cfg.terms_version == "" and cfg.terms_required_version == ""
 
 
 @pytest.mark.parametrize("extra", [{}, {**OWN_PAGES, "HOSTING_TERMS_VERSION": "2026-10-09"}])

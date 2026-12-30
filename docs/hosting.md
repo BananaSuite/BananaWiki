@@ -1445,14 +1445,12 @@ naming the software and its version next to the source link.
 
 The sign-up form records the version of the terms each account accepted:
 `HOSTING_TERMS_VERSION`, the version date printed on the terms and privacy
-pages you publish. Unset, it is the version this release ships with
-(`TERMS_VERSION` in `bananawiki/hosting/accounts.py`); the portal never
-guesses which pages, or which effective date, you publish. Set it together
-with `HOSTING_TERMS_URL`: with your own addresses and no version, the portal
-logs a warning at start, because accounts would be recorded as accepting the
-release's default version rather than yours. Neither setting asks accounts to
-accept anything again; only `HOSTING_TERMS_REQUIRED_VERSION` does (below). To
-publish new terms:
+pages you publish. Unset, only the date of the acceptance is recorded: the
+portal never guesses which pages, or which effective date, you publish. Set
+it together with `HOSTING_TERMS_URL`: with your own addresses and no version,
+the portal logs a warning at start. Neither setting asks accounts to accept
+anything again; only `HOSTING_TERMS_REQUIRED_VERSION` does (below). To publish
+new terms:
 
 1. Publish the new pages with their version and effective dates, and
    set `HOSTING_TERMS_VERSION` to the new version date in `config/app.env`

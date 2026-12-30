@@ -26,11 +26,6 @@ from .errors import ServiceError
 USERNAME = re.compile(r"^[a-zA-Z0-9_-]{3,30}$")
 EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 PASSWORD_MAX_LENGTH = 1000
-# The version (date) of the terms of service and privacy policy that accounts accept when the
-# operator does not name one: HOSTING_TERMS_VERSION overrides it with the version printed on the
-# pages the operator publishes (see terms_version). Existing accounts are asked to accept that
-# version too once HOSTING_TERMS_REQUIRED_VERSION names it (see terms_outdated).
-TERMS_VERSION = "2026-07-22"
 # Addresses an account takes within CLAIM_WINDOW_DAYS (signing up counts) that each hold the new
 # address for a verification link's lifetime; later ones count from the first (see email_claim).
 CLAIM_WINDOW_DAYS = 30
@@ -330,8 +325,11 @@ def signup(username: str, password: str, *, email: str = "", invite_code: str = 
 
 
 def terms_version() -> str:
-    """The version of the terms the operator publishes, which accepting them records (``HOSTING_TERMS_VERSION``)."""
-    return current_app.config["HOSTING"].terms_version or TERMS_VERSION
+    """The version of the terms the operator publishes, which accepting them records (``HOSTING_TERMS_VERSION``).
+
+    "" when the operator names none: then only the date of the acceptance is recorded.
+    """
+    return current_app.config["HOSTING"].terms_version
 
 
 def required_terms_version() -> str:
