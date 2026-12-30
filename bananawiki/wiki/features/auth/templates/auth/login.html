@@ -13,7 +13,7 @@
     {% include "auth/_login_form.html" %}
   {% endwith %}
   {% endif %}
-  {#- The same card as BananaChat's sign-in: the form, "or", then the E-PEEL button. -#}
+  {#- The same card as BananaChat's sign-in: the form, "or", then the SSO button. -#}
   {% set platform = slot('auth.login.below_form', next_url=next_url) %}
   {% if password_sign_in and platform|trim %}<p class="auth-or">{{ t('auth.login.or') }}</p>{% endif %}
   {{ platform }}

@@ -204,13 +204,13 @@ With hosting accounts only:
   sign-in (the hash is replaced by that of a random value nobody knows, and
   the audit log says so). An account that is not connected yet keeps its
   password until it connects, which asks for it once. Members confirm
-  changes in the settings with **Confirm with E-PEEL**. Administrators keep
+  changes in the settings with **Confirm with SSO**. Administrators keep
   their password, for the recovery page. API tokens, device cookies and the
   userbot key are not affected. With the option off, passwords stay and can
   be set as before.
 * **When the wiki takes passwords again**, the members whose password was
   removed are asked to set one at their next sign-in. With both ways open,
-  the sign-in with E-PEEL opens **Settings → Security** with a note, once.
+  the sign-in with SSO opens **Settings → Security** with a note, once.
   With wiki accounts only, the sign-in page links to `/login/password` while
   such accounts exist: the person signs in at the portal once more, and only
   a wiki account connected to that portal account (and still confirmed by
@@ -237,13 +237,13 @@ With hosting accounts only:
   the portal is asked to drop it after the merge), so its hosting account can
   connect another account on its next sign-in.
 
-### Confirming with E-PEEL and acting administrators
+### Confirming with SSO and acting administrators
 
 * **Instead of the password.** Every form that asks for the account's own
   password before a change (the password, two-step verification, the user
   name, the owner role, deleting the account, merges, plugins, the site
   export and import, connecting and disconnecting the portal) also offers
-  **Confirm with E-PEEL** to a connected account. The wiki asks
+  **Confirm with SSO** to a connected account. The wiki asks
   the portal for a fresh sign-in (`prompt=login`, `max_age=0`) with a state
   bound to this session, the account and the page; it accepts only the
   linked portal account, only an `auth_time` from after the confirmation
@@ -353,7 +353,7 @@ Chromium-based browsers also apply `form-action` to the redirect that follows
 a form submission. Two pages answer their form with a redirect to another
 site, so their own response adds that origin (never a path) to `form-action`:
 the wiki's **Settings → Security** (Connect) and every page offering
-**Confirm with E-PEEL** add the portal's (from
+**Confirm with SSO** add the portal's (from
 `BW_PLATFORM_OAUTH_AUTHORIZE_URL`), and the portal's OAuth consent page adds
 the wiki's, taken from a redirect URI already checked against the wiki's
 address and verified domain. Every other page keeps `form-action 'self'`.

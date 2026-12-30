@@ -837,8 +837,7 @@ in to their wikis with their portal account (`/platform-oauth/login` on the
 wiki). Only wikis on the same platform take part; there is no sign-in across
 platforms.
 
-Signing in this way is called **E-PEEL**, short for Electronic Pass for Entry,
-Enrolment and Login. E-PEEL is the authentication service behind the portal's
+Signing in this way is called **SSO** (single sign-on). It is the portal's
 OAuth 2.0 sign-in, and it is optional: the portal offers it while **Admin →
 Settings → Wiki sign-in with platform accounts** is on, and each wiki and app
 chooses whether to use it. It has no accounts of its own. It works with the
@@ -846,12 +845,22 @@ hosting platform's accounts, passwords, two-step codes and database
 (`hosting.db`), so people sign in with the credentials they use on the portal,
 and the wiki or app never sees the password.
 
-The name appears only in that flow: on the **Sign in with E-PEEL** button, on
-the portal's sign-in, sign-up and permission pages when a wiki or an app sent
-the person there (each with the long name underneath), and in the messages
-about such sign-ins. The portal keeps its own name (`HOSTING_SERVICE_NAME`),
-and so do its accounts. A portal with a name of its own shows that name in
-the flow instead, and no "E-PEEL".
+The name appears only in that flow: on the **Sign in with SSO** button, on the
+portal's sign-in, sign-up and permission pages when a wiki or an app sent the
+person there, and in the messages about such sign-ins. Everyone can use the
+name they prefer:
+
+* The portal's operator sets `HOSTING_SIGNIN_NAME`. The portal shows it, and
+  hosted wikis use it too.
+* A wiki's administrators set **Admin → Site settings → Security → Name of the
+  sign-in with hosting accounts**, for their wiki only.
+* BananaChat and BananaGit have a setting of their own.
+
+A portal with a name of its own (`HOSTING_SERVICE_NAME`) shows that name
+instead of "SSO" unless `HOSTING_SIGNIN_NAME` is set.
+
+Release 1.9.7 had these endpoints under `/sso/…` (on wikis `/platform-sso/…`).
+Those addresses still answer, for wikis and apps set up with it.
 
 * **Consent**: the portal asks once per wiki and remembers the answer. A
   wiki's owner is not asked. Collaborators are asked, since they are added
@@ -879,7 +888,7 @@ the flow instead, and no "E-PEEL".
   connection (connected as, since; **Connect**, or **Disconnect**, which needs
   a password of the account's own and a wiki that also takes passwords), the
   password (set or change), two-step codes and the email address.
-* **Confirm with E-PEEL**: wherever the wiki asks for the password
+* **Confirm with SSO**: wherever the wiki asks for the password
   before a change, a connected account may sign in again at the portal
   instead (`prompt=login`, `max_age=0`). The wiki accepts only the connected
   portal account and an `auth_time` from after the confirmation started, then
@@ -1144,7 +1153,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   and a password change revoke app tokens too. Deleting an account deletes its
   apps; a merge moves them to the account that remains and keeps the widest
   consent.
-* **BananaGit** (a Gitea fork) has an "E-PEEL" login source, and
+* **BananaGit** (a Gitea fork) has an "SSO" login source, and
   **BananaChat** a hosting sign-in mode of its own (`local`, `both`,
   `hosting`); both are apps like any other.
 

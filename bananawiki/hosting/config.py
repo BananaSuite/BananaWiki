@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 
 from filelock import FileLock
 
-from ..core import epeel
+from ..core import signin_name
 from ..core.env import ConfigError, Env
 from ..core.i18n import FALLBACK
 
@@ -42,7 +42,7 @@ LEGACY_DATA_DIR = REPO_ROOT / "hosting" / "data"
 DEFAULT_SOURCE_URL = "https://github.com/BananaSuite/BananaWiki"
 CONTACT_EMAIL_PLACEHOLDER = "contact@localhost"
 # The name the platform goes by in its pages, emails and authenticator apps (HOSTING_SERVICE_NAME).
-DEFAULT_SERVICE_NAME = epeel.PORTAL_NAME
+DEFAULT_SERVICE_NAME = signin_name.PORTAL_NAME
 SERVICE_NAME_MAX_LENGTH = 60
 # The pages /terms and /privacy lead to (HOSTING_TERMS_URL, HOSTING_PRIVACY_URL; /compliance is the terms).
 LEGAL_PAGES = ("terms", "privacy")
@@ -184,6 +184,7 @@ class HostingConfig:
     terms_required_version: str = ""
     # The name the platform goes by: page titles and top bar, emails, the authenticator label.
     service_name: str = DEFAULT_SERVICE_NAME
+    signin_name: str = ""  # what signing in to wikis and apps is called; "": see core/signin_name.py
     # The operator's own legal pages as (page, language, https URL); language "" is the page for every
     # interface language without its own. Empty: /terms and /privacy lead to the static site on the base
     # domain (see routes.public). Read through legal_url().
@@ -399,13 +400,13 @@ def _legal_urls(env: Env, languages: tuple[str, ...]) -> tuple[tuple[str, str, s
     return tuple(urls)
 
 
-def _service_name(env: Env) -> str:
-    """``HOSTING_SERVICE_NAME``: one short line, shown escaped; braces would read as translation placeholders."""
-    value = env.str("HOSTING_SERVICE_NAME") or DEFAULT_SERVICE_NAME
-    if (len(value) > SERVICE_NAME_MAX_LENGTH or "{" in value or "}" in value
+def _name(env: Env, variable: str, default: str, max_length: int) -> str:
+    """A name shown in pages: one short line, shown escaped; braces would read as translation placeholders."""
+    value = env.str(variable) or default
+    if (len(value) > max_length or "{" in value or "}" in value
             or any(unicodedata.category(char)[0] == "C" or unicodedata.category(char) in ("Zl", "Zp")
                    for char in value)):
-        raise ConfigError(f"HOSTING_SERVICE_NAME must be at most {SERVICE_NAME_MAX_LENGTH} characters on one line, "
+        raise ConfigError(f"{variable} must be at most {max_length} characters on one line, "
                           "without braces or control characters.")
     return value
 
@@ -634,7 +635,8 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> H
         contact_email=_contact_email(env, reply_to, hosting_mode, base_domain),
         status_url=_http_url("HOSTING_STATUS_URL", env.str("HOSTING_STATUS_URL")),
         source_url=_http_url("BW_SOURCE_URL", env.str("BW_SOURCE_URL", DEFAULT_SOURCE_URL)) or DEFAULT_SOURCE_URL,
-        service_name=_service_name(env),
+        service_name=_name(env, "HOSTING_SERVICE_NAME", DEFAULT_SERVICE_NAME, SERVICE_NAME_MAX_LENGTH),
+        signin_name=_name(env, "HOSTING_SIGNIN_NAME", "", signin_name.MAX_LENGTH),
         legal_urls=legal_urls,
         archives=archives,
         default_signup_mode=default_signup if default_signup in ("open", "invite", "approval", "closed") else "open",

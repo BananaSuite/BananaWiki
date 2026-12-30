@@ -7,7 +7,7 @@ key 1.4 used, so the choice survives the upgrade), then ``Accept-Language``
 Every string may name the platform with ``{service}``: ``t()`` fills it with
 ``HOSTING_SERVICE_NAME`` unless the caller passes its own value. Strings about
 signing in to a wiki or an app through the platform say ``{signin}`` instead:
-E-PEEL, or a renamed platform's own name (:mod:`bananawiki.core.epeel`).
+SSO, or the name its operator chose (:mod:`bananawiki.core.signin_name`).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any
 
 from flask import current_app, g, has_request_context, request, session
 
-from ..core import epeel
+from ..core import signin_name as names
 from ..core.i18n import FALLBACK, Catalog
 
 LANGUAGES = {"de": "Deutsch", "en": "English", "it": "Italiano"}
@@ -46,13 +46,13 @@ def service_name() -> str:
 
 
 def signin_name() -> str:
-    """What signing in to a wiki or an app through the platform is called: E-PEEL, or a renamed platform's name."""
-    return epeel.signin_name(service_name())
+    """What signing in to a wiki or an app through the platform is called (``HOSTING_SIGNIN_NAME``, or SSO)."""
+    return names.signin_name(service_name(), current_app.config["HOSTING"].signin_name)
 
 
 def signin_long_name() -> str:
-    """The line under "E-PEEL" (never translated); empty for a renamed platform."""
-    return epeel.signin_long_name(service_name())
+    """The line under that name (never translated); empty when it is the platform's own name."""
+    return names.signin_long_name(service_name(), current_app.config["HOSTING"].signin_name)
 
 
 def _names() -> dict[str, str]:

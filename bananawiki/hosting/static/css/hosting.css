@@ -304,8 +304,8 @@ html:has(.page-header--save) .account-index { top: 5.5rem; }
 .card--danger > h1:first-child, .card--danger > h2:first-child { color: var(--danger); border-bottom-color: var(--danger-border); }
 .card--narrow { max-width: 27.5rem; margin: 6vh auto 1.5rem; padding: 1.5rem; }
 .card--narrow > h1:first-child { margin: 0 0 1rem; font-size: 1.25rem; }
-/* Signing in to a wiki or an app (the sign-in, sign-up and permission pages of that flow): "E-PEEL" with what
-   it stands for underneath. */
+/* Signing in to a wiki or an app (the sign-in, sign-up and permission pages of that flow): what it is called,
+   above the heading. */
 .signin-brand { display: grid; gap: .15rem; margin: 0 0 1rem; padding-bottom: .85rem; border-bottom: 1px solid var(--border); }
 .signin-brand__name { font-size: 1.125rem; letter-spacing: .04em; }
 .signin-brand__long { color: var(--muted); font-size: .8125rem; }

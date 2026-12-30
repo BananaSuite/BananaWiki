@@ -12,7 +12,7 @@ from typing import Any
 
 from flask import current_app, g, has_request_context, request, session
 
-from ..core import epeel
+from ..core import signin_name as names
 from ..core.i18n import FALLBACK, Catalog, valid_code
 
 BUILTIN_LANGUAGES = {"de": "Deutsch", "en": "English", "it": "Italiano"}
@@ -109,25 +109,39 @@ def current_language() -> str:
 def portal_name() -> str:
     """The hosting portal's name, which strings use as ``{portal}`` ("your {portal} account")."""
     cfg = current_app.config.get("BW")
-    return getattr(cfg, "platform_service_name", "") or epeel.PORTAL_NAME
+    return getattr(cfg, "platform_service_name", "") or names.PORTAL_NAME
+
+
+def _chosen_signin_name() -> str:
+    """The name the wiki's administrators gave the sign-in, or else the portal's operator; "" for neither."""
+    from . import settings
+
+    return str(settings.get("platform_signin_name") or current_app.config["BW"].platform_signin_name)
 
 
 def signin_name() -> str:
     """What signing in through the portal is called, ``{signin}`` in strings ("Sign in with {signin}"):
-    E-PEEL, or the portal's own name when its operator renamed it (:mod:`bananawiki.core.epeel`)."""
-    return epeel.signin_name(portal_name())
+    SSO unless somebody chose another name (:mod:`bananawiki.core.signin_name`)."""
+    return names.signin_name(portal_name(), _chosen_signin_name())
 
 
 def signin_long_name() -> str:
-    """The line under "E-PEEL" (never translated); empty for a renamed portal."""
-    return epeel.signin_long_name(portal_name())
+    """What the name stands for (never translated); empty when it is the portal's own name."""
+    return names.signin_long_name(portal_name(), _chosen_signin_name())
+
+
+class _SignInName:
+    """``{signin}`` for :func:`t`: a site setting, so only the strings that use it look it up."""
+
+    def __str__(self) -> str:
+        return signin_name()
 
 
 def t(key: str, default: str | None = None, /, **values: Any) -> str:
     """Translate *key* into the current language (``{name}`` placeholders; ``{portal}`` and ``{signin}`` are
     filled in)."""
     values.setdefault("portal", portal_name())
-    values.setdefault("signin", signin_name())
+    values.setdefault("signin", _SignInName())
     return catalog().translate(current_language(), key, default, **values)
 
 
@@ -139,7 +153,7 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
     """
     values.setdefault("count", count)
     values.setdefault("portal", portal_name())
-    values.setdefault("signin", signin_name())
+    values.setdefault("signin", _SignInName())
     try:
         single = int(count) == 1
     except (TypeError, ValueError):
@@ -157,7 +171,7 @@ def tn(key: str, count: Any, /, **values: Any) -> str:
 
 def t_lang(lang: str, key: str, default: str | None = None, /, **values: Any) -> str:
     values.setdefault("portal", portal_name())
-    values.setdefault("signin", signin_name())
+    values.setdefault("signin", _SignInName())
     return catalog().translate(lang, key, default, **values)
 
 

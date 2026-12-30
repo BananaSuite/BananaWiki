@@ -128,20 +128,20 @@ def test_routes_404_when_not_configured(client):
 def test_login_page_shows_portal_button(oauth_client):
     page = oauth_client.get("/login").get_data(as_text=True)
     assert "/platform-oauth/login" in page
-    # Signing in through the portal is called E-PEEL, as on BananaChat's and BananaGit's buttons, with what the
-    # name stands for underneath (in English in every language). The portal itself keeps its name.
-    assert "Sign in with E-PEEL" in page and "Sign in with BananaWiki Hosting" not in page
-    assert '<p class="auth-platform__long small muted" lang="en">Electronic Pass for Entry, Enrolment and Login</p>' in page
+    # Signing in through the portal is called SSO, as on BananaChat's and BananaGit's buttons, with whose account
+    # it takes underneath. The portal itself keeps its name.
+    assert "Sign in with SSO" in page and "Sign in with BananaWiki Hosting" not in page
+    assert '<p class="auth-platform__hint small muted">With your BananaWiki Hosting account</p>' in page
     german = oauth_client.get("/login?lang=de").get_data(as_text=True)
-    assert "Mit E-PEEL anmelden" in german and "Electronic Pass for Entry, Enrolment and Login" in german
+    assert "Mit SSO anmelden" in german and "Mit deinem BananaWiki Hosting-Konto" in german
 
 
 def test_the_portal_button_takes_the_portals_own_name(app_factory):
     client = app_factory(environ={**OAUTH_ENV, "BW_PLATFORM_SERVICE_NAME": " Officina\x07 Accounts "}).test_client()
     page = client.get("/login").get_data(as_text=True)
     assert "Sign in with Officina Accounts" in page and "BananaWiki Hosting" not in page
-    # E-PEEL is the default only: a renamed portal's sign-in takes the portal's name and has no long name.
-    assert "E-PEEL" not in page and "Electronic Pass" not in page and "auth-platform__long" not in page
+    # SSO is the default only: a renamed portal's sign-in takes the portal's name, which says whose account it is.
+    assert "SSO" not in page and "auth-platform__hint" not in page
 
 
 def test_the_portal_name_is_bounded_and_falls_back(tmp_path):
@@ -400,7 +400,7 @@ def test_link_page_lets_its_form_redirect_to_the_portal_only(oauth_client, porta
     response = oauth_client.post("/settings/link-platform-account", data={"password": PASSWORD})
     _callback(oauth_client, parse_qs(urlsplit(response.headers["Location"]).query), "/platform-oauth/link-callback")
     linked = oauth_client.get("/settings/security")
-    # Connected: Disconnect, and "Confirm with E-PEEL" (which redirects to the portal) on its forms.
+    # Connected: Disconnect, and "Confirm with SSO" (which redirects to the portal) on its forms.
     assert b"/settings/unlink-platform-account" in linked.data and _form_action(linked) == f"'self' {PORTAL}"
 
 

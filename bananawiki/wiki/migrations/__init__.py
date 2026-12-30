@@ -17,12 +17,13 @@ Add new ones at the end of :data:`MIGRATIONS`; never edit a released one.
 22     The site icon is always the one selected (``favicon_enabled`` retired).
 23     One permission model for pages, boards and canvases.
 24     Fewer settings: the rest keep a fixed value (``settings.FIXED``).
-25     Sign-in through the hosting portal (E-PEEL).
+25     Sign-in through the hosting portal.
 26     A person's own permissions are changes to their role's; members ask
        for edit access.
 27     Edits by a deleted account say so.
 28     No member passwords while a wiki takes hosting accounts only.
 29     Unused tables, settings and columns removed (:mod:`.v29_cleanup`).
+30     What signing in through the portal is called.
 =====  =====================================================================
 
 Each module's docstring has the details.
@@ -47,6 +48,7 @@ from . import (
     v27_deleted_authors,
     v28_hosting_only_passwords,
     v29_cleanup,
+    v30_signin_name,
 )
 
 APPLICATION_ID = 0x42574B49  # "BWKI"
@@ -62,6 +64,7 @@ MIGRATIONS = (
     v27_deleted_authors.upgrade,  # 26 -> 27
     v28_hosting_only_passwords.upgrade,  # 27 -> 28
     v29_cleanup.upgrade,  # 28 -> 29
+    v30_signin_name.upgrade,  # 29 -> 30
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SCHEMA_VERSION = 29  # the version schema.sql describes

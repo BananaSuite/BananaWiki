@@ -120,7 +120,8 @@ class OAuthClient:
     ``BW_PLATFORM_INSTANCE_ID``. ``signin_mode`` (how members sign in, set by
     a portal administrator over the wiki's own choice: ``local``, ``both`` or
     ``platform``) becomes ``BW_PLATFORM_SIGNIN_MODE`` when set, and the portal's name
-    (``HOSTING_SERVICE_NAME``) ``BW_PLATFORM_SERVICE_NAME``. Without an
+    (``HOSTING_SERVICE_NAME``) ``BW_PLATFORM_SERVICE_NAME``, as its sign-in's
+    (``HOSTING_SIGNIN_NAME``) becomes ``BW_PLATFORM_SIGNIN_NAME``. Without an
     ``OAuthClient`` the tenant gets ``BW_PLATFORM_OAUTH_ENABLED=0``.
     """
 

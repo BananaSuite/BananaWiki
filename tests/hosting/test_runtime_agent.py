@@ -187,6 +187,7 @@ def test_environment_maps_the_policy_and_keeps_portal_secrets_out(tmp_path):
     assert env["BW_PLATFORM_OAUTH_LINK_STATUS_URL"] == "https://portal.example/oauth/link-status"
     assert env["BW_PLATFORM_OAUTH_CLIENT_SECRET"] == "client-secret" and env["BW_PLATFORM_INSTANCE_ID"] == "inst1"
     assert env["BW_PLATFORM_SERVICE_NAME"] == runtime._cfg().service_name == "BananaWiki Hosting"
+    assert env["BW_PLATFORM_SIGNIN_NAME"] == runtime._cfg().signin_name == ""
     assert env["BW_ALLOW_EXTERNAL_PLUGINS"] == "1" and env["BW_SESSION_COOKIE_NAME"] == "bw_session_acme"
     assert all(key.startswith("BW_") for key in env)
     assert runtime._cfg().secret_key not in env.values()

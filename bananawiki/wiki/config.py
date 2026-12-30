@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 from filelock import FileLock
 
-from ..core import epeel
+from ..core import signin_name
 from ..core.env import ConfigError, Env
 from ..core.mail import MailSettings, settings_from_env
 
@@ -122,8 +122,10 @@ class Config:
     # How members sign in, chosen by the host (BW_PLATFORM_SIGNIN_MODE); "" lets the wiki decide.
     platform_signin_mode: str = ""
     # What the hosting portal is called ({portal} in the interface; BW_PLATFORM_SERVICE_NAME, set by the portal).
-    # Signing in through it is called E-PEEL ({signin}) unless the portal was renamed (core/epeel.py).
-    platform_service_name: str = epeel.PORTAL_NAME
+    platform_service_name: str = signin_name.PORTAL_NAME
+    # What the portal calls signing in through it ({signin}; BW_PLATFORM_SIGNIN_NAME). The administrators can choose
+    # another name (site_settings.platform_signin_name); without either it is SSO (core/signin_name.py).
+    platform_signin_name: str = ""
     # Database tuning
     db_busy_timeout_ms: int = 5000
     db_cache_kib: int = 4096
@@ -248,16 +250,19 @@ def _platform_signin_mode(env: Env) -> str:
     return value
 
 
-PLATFORM_SERVICE_NAME = epeel.PORTAL_NAME
+PLATFORM_SERVICE_NAME = signin_name.PORTAL_NAME
 PLATFORM_SERVICE_NAME_MAX_LENGTH = 60
+
+
+def _printable(value: str, max_length: int) -> str:
+    return "".join(ch for ch in value if ch.isprintable()).strip()[:max_length].strip()
 
 
 def _platform_service_name(env: Env) -> str:
     """``BW_PLATFORM_SERVICE_NAME``: the portal's ``HOSTING_SERVICE_NAME``, so "Sign in with …" names the portal
     as its own pages do (and as BananaChat and BananaGit do). Control characters are dropped; empty or unset
     gives the default name."""
-    value = "".join(ch for ch in env.str("BW_PLATFORM_SERVICE_NAME") if ch.isprintable()).strip()
-    return value[:PLATFORM_SERVICE_NAME_MAX_LENGTH].strip() or PLATFORM_SERVICE_NAME
+    return _printable(env.str("BW_PLATFORM_SERVICE_NAME"), PLATFORM_SERVICE_NAME_MAX_LENGTH) or PLATFORM_SERVICE_NAME
 
 
 def load_config(environ: dict[str, str] | None = None, **overrides: object) -> Config:
@@ -364,6 +369,7 @@ def load_config(environ: dict[str, str] | None = None, **overrides: object) -> C
         platform_oauth=platform_oauth,
         platform_signin_mode=_platform_signin_mode(env),
         platform_service_name=_platform_service_name(env),
+        platform_signin_name=_printable(env.str("BW_PLATFORM_SIGNIN_NAME"), signin_name.MAX_LENGTH),
         db_busy_timeout_ms=env.int("BW_DB_BUSY_TIMEOUT_MS", 5000, minimum=100, maximum=30000),
         db_cache_kib=env.int("BW_DB_CACHE_KIB", 4096, minimum=256, maximum=65536),
         db_synchronous=env.choice("BW_DB_SYNCHRONOUS", "full", frozenset({"full", "normal"})).upper(),

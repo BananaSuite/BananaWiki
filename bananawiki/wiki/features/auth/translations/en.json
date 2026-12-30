@@ -67,6 +67,7 @@
   "auth.oauth.merge_submit": "Link and sign in",
   "auth.oauth.merge_title": "Link your accounts",
   "auth.oauth.sign_in": "Sign in with {signin}",
+  "auth.oauth.sign_in_hint": "With your {portal} account",
   "auth.oauth.unlinked": "Hosting account unlinked.",
   "auth.oauth.connect.name_taken": "An account named {name} already exists here. If it is yours, connect it below. Otherwise choose another name.",
   "auth.oauth.connect.name_not_allowed": "The name {name} can't be used on this wiki. {reason} Choose another name.",

@@ -67,6 +67,7 @@
   "auth.oauth.merge_submit": "Verknüpfen und anmelden",
   "auth.oauth.merge_title": "Konten verknüpfen",
   "auth.oauth.sign_in": "Mit {signin} anmelden",
+  "auth.oauth.sign_in_hint": "Mit deinem {portal}-Konto",
   "auth.oauth.unlinked": "Verknüpfung mit dem Hosting-Konto gelöst.",
   "auth.oauth.connect.name_taken": "Hier gibt es bereits ein Konto namens {name}. Wenn es deins ist, verbinde es unten. Sonst wähle einen anderen Namen.",
   "auth.oauth.connect.name_not_allowed": "Der Name {name} kann in diesem Wiki nicht verwendet werden. {reason} Wähle einen anderen Namen.",

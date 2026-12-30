@@ -15,7 +15,7 @@ In that mode nobody signs in with a wiki password, so by default members have no
 When the wiki takes passwords again, the accounts whose password was removed (``users.password_prompt``)
 are asked to set one at their next sign-in:
 
-* with both ways in (``both``), right after signing in with E-PEEL: Settings → Security opens with a
+* with both ways in (``both``), right after signing in with SSO: Settings → Security opens with a
   note (:func:`prompt_after_sign_in`). Asked once; setting one stays possible later;
 * with wiki accounts only (``local``), the sign-in page links to ``/login/password`` while accounts
   wait (:func:`setup_offered`): the person proves who they are at the portal one more time, for an

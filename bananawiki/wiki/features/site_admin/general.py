@@ -14,6 +14,7 @@ from zoneinfo import available_timezones
 
 from flask import abort, current_app, redirect, render_template, request, url_for
 
+from ....core import signin_name
 from ... import auth, registry, settings
 from ...i18n import t
 from ..audit import record
@@ -95,6 +96,8 @@ SECTIONS: list[tuple[str, list[Field]]] = [
     ("security", [
         Field("signin_mode", "choice", options=signin_modes.MODES, locked=_signin_mode_locked,
               visible=signin_modes.configured, check=_signin_mode_check, optional=True),
+        Field("platform_signin_name", "text", max_length=signin_name.MAX_LENGTH, empty="",
+              visible=signin_modes.configured, optional=True),
         Field("platform_allow_acting", "flag", visible=signin_modes.configured),
         Field("platform_removes_passwords", "flag", visible=signin_modes.configured),
         Field("login_app_selector", "flag"),

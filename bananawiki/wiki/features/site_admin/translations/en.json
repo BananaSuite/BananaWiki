@@ -280,6 +280,8 @@
   "site_admin.settings.signin_mode.hint": "With hosting accounts only, members sign in and sign up through {portal} and connect an existing account once with its password. Link your own account first.",
   "site_admin.settings.signin_mode.recovery": "If {portal} is down, administrators can sign in with their wiki password at {url}. That page is not linked anywhere, and every attempt is logged.",
   "site_admin.settings.signin_mode.about": "{signin} ({long}) is the authentication service behind sign-in with hosting accounts: the OAuth 2.0 sign-in of {portal}. Using it is your choice. It has no accounts of its own: it works with the accounts, passwords, two-step codes and database of {portal}.",
+  "site_admin.settings.platform_signin_name": "Name of the sign-in with hosting accounts",
+  "site_admin.settings.platform_signin_name.hint": "What the button and the messages call it. Empty: the name your hosting provider uses, usually SSO.",
   "site_admin.settings.platform_allow_acting": "Allow hosting administrators to sign in as users",
   "site_admin.settings.platform_allow_acting.hint": "Only if {portal} allows it too. A banner shows it, the password, two-step codes, email and sign-in methods stay locked, and the audit log names the administrator.",
   "site_admin.settings.platform_removes_passwords": "No passwords while only hosting accounts sign in",

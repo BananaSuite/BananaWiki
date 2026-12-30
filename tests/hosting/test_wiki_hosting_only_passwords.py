@@ -3,7 +3,7 @@
 By default members then have no password: none can be set (in the settings, by an administrator, through the
 API) and a connected account loses the one it had, at the switch or at its next sign-in. Administrators keep
 theirs for the recovery page. When the wiki takes passwords again, those members are asked to set one at their
-next sign-in: after signing in with E-PEEL when both ways are open, through ``/login/password`` when the wiki
+next sign-in: after signing in with SSO when both ways are open, through ``/login/password`` when the wiki
 signs in with its own accounts only. The option can be turned off.
 """
 
@@ -27,7 +27,7 @@ from tests.hosting.test_wiki_signin_modes import (
 )
 
 NEW_PASSWORD = "a brand new passphrase 42"
-CLOSED = "This wiki only takes E-PEEL sign-ins, so accounts have no password here."
+CLOSED = "This wiki only takes SSO sign-ins, so accounts have no password here."
 REFUSED = "No account here is waiting for a password with that BananaWiki Hosting account."
 SETUP = "/platform-oauth/password-callback"
 
@@ -242,7 +242,7 @@ def test_with_wiki_accounts_only_the_member_sets_a_password_through_the_portal(b
     switch(wiki, "local")
     client = wiki.test_client()
     page = client.get("/login").get_data(as_text=True)
-    assert 'href="/login/password"' in page and "Set one with E-PEEL" in page
+    assert 'href="/login/password"' in page and "Set one with SSO" in page
     assert "/platform-oauth/login" not in page, "the portal's sign-in itself stays closed"
     portal.profile = {"sub": "acct-bob", "username": "bob"}
     query = _start(client, "/login/password")

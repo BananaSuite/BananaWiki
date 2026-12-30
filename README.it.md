@@ -51,7 +51,7 @@ wiki.
   Windows, macOS e Linux.
 * **Piattaforma di hosting**: registrazione, una wiki per ogni cliente nel
   proprio container, domini personalizzati, collaboratori, quote e scadenze,
-  accesso con l'account della piattaforma (E-PEEL, il suo servizio di
+  accesso con l'account della piattaforma (SSO, il suo servizio di
   autenticazione OAuth 2.0, facoltativo), un'API dedicata e backup su Google
   Drive. Le nuove wiki ottengono subito un certificato HTTPS, anche dietro
   Cloudflare, e le wiki ferme vengono riavviate automaticamente.
