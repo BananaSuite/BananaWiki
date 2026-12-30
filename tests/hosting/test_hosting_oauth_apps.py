@@ -468,8 +468,25 @@ def test_app_credentials_do_not_open_the_wiki_endpoints(portal, web, make_app, m
     assert signed_out.status_code == 200 and signed_out.get_json()["events"] == []
     assert client.post("/oauth/link", headers=basic, json={"account_id": owner["id"], "wiki_user_id": "1",
                                                            "access_token": token}).status_code == 403
-    assert client.post("/oauth/unlink", headers=basic, json={"account_id": owner["id"]}).status_code == 403
     assert _count(query, "hosting_oauth_account_links") == 0
+
+
+def test_disconnecting_in_an_app_withdraws_the_consent(portal, web, make_app, make_account, login, query):
+    owner = make_account(admin=True)
+    chat, git = make_app(owner, "BananaChat"), make_app(owner, "BananaGit")
+    _sign_in_to(web, chat, owner, login)
+    _token(web, git, _allow(web, git)["code"][0])
+
+    def unlink(app, secret=None, **data):
+        basic = base64.b64encode(f"{app['client_id']}:{secret or app['secret']}".encode()).decode()
+        return portal.test_client().post("/oauth/unlink", headers={"Authorization": f"Basic {basic}"}, json=data)
+
+    assert unlink(chat, "wrong", account_id=owner["id"]).status_code == 403
+    assert unlink(chat).status_code == 400
+    assert unlink(chat, account_id=owner["id"]).get_json() == {"ok": True}
+    assert [row["app_id"] for row in query("SELECT app_id FROM hosting_oauth_app_grants")] == [git["id"]]
+    assert [row["client_id"] for row in query("SELECT client_id FROM hosting_oauth_access_tokens")] == [git["client_id"]]
+    assert _count(query, "hosting_oauth_app_signouts") == 0, "the app ends its own sessions"
 
 
 def test_wiki_credentials_still_work(portal, web, make_account, make_wiki, login, oauth_on):

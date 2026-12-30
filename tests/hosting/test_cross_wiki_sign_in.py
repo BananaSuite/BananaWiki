@@ -174,8 +174,8 @@ def test_a_new_portal_password_ends_the_wiki_session(platform, make_account, log
     assert not _signed_in(platform, wiki)
 
 
-def test_the_wiki_password_sessions_of_the_same_person_stay(platform, make_account, login):
-    """Someone who also signs in with the wiki's own password keeps that session: it is the wiki's business."""
+def test_the_wiki_password_sessions_of_the_same_person_end_too(platform, make_account, login):
+    """The account is connected: signing out of the portal leaves no session of it behind, however it began."""
     _wiki_sql(platform, "INSERT INTO users (id, username, password, role) VALUES ('m1', 'member', ?, 'user')",
               (_hash(platform),))
     member, browser, wiki = make_account("member"), platform["portal"].test_client(), platform["wiki"].test_client()
@@ -190,6 +190,6 @@ def test_the_wiki_password_sessions_of_the_same_person_stay(platform, make_accou
                                    base_url=platform["url"])
     assert signed.status_code == 302
     browser.post("/oauth/revoke")
-    assert _run_signouts(platform) == 1
+    assert _run_signouts(platform) == 2
     assert not _signed_in(platform, wiki)
-    assert password_browser.get("/_probe/private", base_url=platform["url"]).data == b"private"
+    assert password_browser.get("/_probe/private", base_url=platform["url"]).status_code == 302

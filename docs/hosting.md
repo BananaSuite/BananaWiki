@@ -905,15 +905,15 @@ Those addresses still answer, for wikis and apps set up with it.
   are queued as sign-out events
   (`hosting_oauth_signouts`, kept 30 days; a repeated event replaces the
   identical older one, so signing out again and again never grows the queue).
-  Each wiki reads its own events
-  every minute (`GET /oauth/signouts` with its client credentials, job
-  `auth.platform_signouts`) and ends that account's sessions which were signed
-  in through the portal before the event. Sessions signed in with a wiki
-  password are left alone. After the account's deletion the wiki also drops
+  Each wiki reads its own events (`GET /oauth/signouts` with its client
+  credentials, job `auth.platform_signouts`), every 5 seconds while somebody
+  with a connected account uses it and every minute otherwise, and ends the
+  sessions of the connected wiki account that started before the event, also
+  those signed in with a wiki password. After the account's deletion the wiki also drops
   its link, or deletes the wiki account when the administrator chose so
   (see [Deleting an account](#deleting-an-account)). After a change of owner the wiki also drops its
   link between the previous owner's portal account and the wiki account, and
-  ends every portal sign-in session of that wiki account up to that moment.
+  ends every session of that wiki account up to that moment.
   The wiki does not wait for the event to stop using the link: each sign-in
   through the portal first asks the portal (`/oauth/link-status`) whether it
   still links the two accounts, and drops a link the portal no longer has.
@@ -922,7 +922,8 @@ Those addresses still answer, for wikis and apps set up with it.
   *Sign out everywhere*, *Sign out other devices*
   and a password change also drop the account's access tokens at once. Wiki
   sessions cannot be told apart by the portal device that opened them, so
-  *Sign out other devices* ends those of the current device too: a stolen
+  *Sign out other devices*, and signing out one device in that list, ends those
+  of the current device too: a stolen
   portal session leaves nothing behind on the wikis it reached.
 * **One sign-out for the suite.** Signing out of the portal (**Sign out**)
   signs the account out of every wiki and app as above, and ends its portal
@@ -932,7 +933,11 @@ Those addresses still answer, for wikis and apps set up with it.
   client gets the same answer and nothing happens). Apps fetch their own
   sign-outs from `GET /oauth/signouts` with their credentials
   (`hosting_oauth_app_signouts`, events without `wiki_user_id`), so
-  BananaChat and BananaGit end their sessions within a minute too.
+  BananaChat and BananaGit end their sessions within seconds too.
+  **Remove access** signs the account out of that wiki or app.
+* **Disconnecting in a wiki or an app** (`POST /oauth/unlink` with its client
+  credentials and `account_id`) withdraws the consent here, so the portal no
+  longer lists it. The wiki or app ends what the portal opened on other devices.
 * **Stay signed in.** The portal's sign-in page has the box: a kept session
   lasts 30 days across browser restarts, any other ends with the browser (and
   after 7 days). Codes and tokens carry the choice (`keep_signed_in` in the
@@ -1221,7 +1226,7 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
 * its **accounts in the wikis and apps**, when the portal links it to a wiki
   account or it allowed an app (BananaChat, BananaGit, …), listed by name:
   * **Keep them, unlinked** (the default): each wiki and app ends the
-    account's sessions and drops the link within a minute; its account there
+    account's sessions and drops the link shortly after; its account there
     stays as an ordinary account (its own password, if it has one, still
     works). Event reason `deleted`.
   * **Delete them too**: each wiki and app deletes its account within a

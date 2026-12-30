@@ -24,10 +24,9 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   has here, proven with its password and two-step code. Nothing is matched by
   user name alone.
 * Single sign-out: the ``auth.platform_signouts`` job fetches the portal's
-  sign-outs (``/oauth/signouts``) and ends the platform sessions (those with
-  ``auth_method`` ``platform_oauth…``) of the linked wiki account that
-  started before each sign-out. Sessions started with the wiki's own password
-  are the wiki's business and stay. A sign-out because the portal account no
+  sign-outs (``/oauth/signouts``) and ends the sessions of the linked wiki
+  account that started before each sign-out, whether the portal or the wiki's
+  own password started them. A sign-out because the portal account no
   longer owns this wiki (``owner_changed``) also drops its link here, unless
   the link was made after it, and then ends every platform session of the
   linked account up to the time it is applied (they all came through it).
@@ -79,10 +78,10 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from flask import current_app, session, url_for
+from flask import current_app, g, session, url_for
 
 from ....core import crypto, http
-from ....core.timeutil import now_sql, parse, to_sql
+from ....core.timeutil import now_sql, parse, sql_in, to_sql
 from ... import accounts
 from ...db import db
 from ...registry import emit
@@ -449,7 +448,7 @@ def confirm_link(account_id: str, user: dict[str, Any]) -> bool:
         return True
     with db.transaction():
         db.execute("DELETE FROM platform_oauth_links WHERE account_id = ? AND user_id = ?", (account_id, user["id"]))
-        end_platform_sessions(user["id"], now_sql())
+        end_sessions(user["id"], now_sql())
     log.info("Platform link of portal account %s to wiki account %s dropped: the portal no longer has it",
              account_id, user["id"])
     return False
@@ -476,6 +475,10 @@ def unlink(user: dict[str, Any]) -> None:
         return
     portal_unlink(existing["account_id"], user["id"])
     db.execute("DELETE FROM platform_oauth_links WHERE user_id = ?", (user["id"],))
+    # What the portal opened on other devices ends with the connection; the person stays signed in here.
+    db.execute("UPDATE user_sessions SET revoked_at = ?, revoked_reason = ? WHERE user_id = ? AND revoked_at IS NULL "
+               "AND auth_method LIKE 'platform_oauth%' AND id != ?",
+               (now_sql(), SIGNOUT_REASON, user["id"], (g.get("auth_session") or {}).get("id") or ""))
 
 
 # Choosing a wiki user name
@@ -511,6 +514,7 @@ def suggest_username(portal_username: str) -> str:
 # Single sign-out
 
 SIGNOUT_PAGES_PER_RUN = 10
+ACTIVE_MINUTES = 15
 SIGNOUT_REASON = "platform_signout"
 # Portal sign-out reasons after which the portal account may no longer use its link to a wiki account.
 UNLINKING_REASONS = frozenset({"owner_changed", "deleted", "deleted_everywhere"})
@@ -537,13 +541,24 @@ def _save_signout_cursor(cursor: int) -> None:
     )
 
 
-def end_platform_sessions(user_id: str, started_before: str) -> int:
-    """End *user_id*'s sessions that began through platform sign-in at or before *started_before*."""
+def end_sessions(user_id: str, started_before: str) -> int:
+    """End *user_id*'s sessions that began at or before *started_before*.
+
+    The ones that began with the wiki's password too: the account is connected, and signing out of it here
+    signs the person out of the portal and of every other tool as well.
+    """
     return db.execute(
         "UPDATE user_sessions SET revoked_at = ?, revoked_reason = ? WHERE user_id = ? AND revoked_at IS NULL "
-        "AND auth_method LIKE 'platform_oauth%' AND created_at <= ?",
-        (now_sql(), SIGNOUT_REASON, user_id, started_before),
+        "AND created_at <= ?", (now_sql(), SIGNOUT_REASON, user_id, started_before),
     ).rowcount
+
+
+def linked_account_active() -> bool:
+    """Whether somebody with a connected account used the wiki lately: then the portal's sign-outs are read every
+    few seconds, so that leaving one tool ends the session here before the next page."""
+    return bool(config() is not None and db.scalar(
+        "SELECT 1 FROM user_sessions s JOIN platform_oauth_links l ON l.user_id = s.user_id "
+        "WHERE s.revoked_at IS NULL AND s.last_seen_at >= ? LIMIT 1", (sql_in(minutes=-ACTIVE_MINUTES),)))
 
 
 def drop_link(account_id: str, linked_before: str) -> str | None:
@@ -648,12 +663,12 @@ def apply_signouts() -> int:
             for event_id, account_id, wiki_user_id, at, reason in sorted(events):  # type: ignore[type-var]
                 user_id = _signed_out_user(account_id, wiki_user_id)
                 if user_id is not None:
-                    ended += end_platform_sessions(user_id, at)
+                    ended += end_sessions(user_id, at)
                 dropped = drop_link(account_id, at) if reason in UNLINKING_REASONS else None
                 if dropped is not None:
                     # Every platform session of that account up to now came through the dropped link,
                     # including one started after the event and before this run.
-                    ended += end_platform_sessions(dropped, now_sql())
+                    ended += end_sessions(dropped, now_sql())
                     log.info("Platform link of portal account %s dropped (%s)", account_id, reason)
                     # Only an account this wiki links (and linked before the event) is ever deleted: never
                     # one named by the portal alone, nor one linked again after a restored portal's replay.

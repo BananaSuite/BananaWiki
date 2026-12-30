@@ -51,7 +51,7 @@ from flask import current_app, session
 from ..core import crypto
 from ..core.crypto import sha256_hex
 from ..core.timeutil import now_sql, sql_in
-from . import accounts, settings, signouts, urls
+from . import accounts, auth, settings, signouts, urls
 from .db import db
 from .runtime import OAuthClient
 
@@ -316,12 +316,19 @@ def revoke_account_tokens(account_id: str) -> int:
 
 
 def sign_out_everywhere(account_id: str) -> int:
-    """End the account's platform sessions on every wiki and drop its access tokens and unused sign-in codes;
+    """End the account's sessions on every wiki and app and drop its access tokens and unused sign-in codes;
     returns how many wikis."""
     with db.transaction():
         asked = signouts.queue(account_id, "signed_out")
         revoke_account_credentials(account_id)
     return asked
+
+
+def sign_out_of_suite(account_id: str) -> None:
+    """One sign-out for everything: every wiki and app, and the portal on every device."""
+    with db.transaction():
+        sign_out_everywhere(account_id)
+        auth.revoke_all(account_id)
 
 
 def revoke_account_credentials(account_id: str) -> None:
@@ -369,6 +376,15 @@ def sign_out_of(account_id: str, instance_id: str) -> bool:
     with db.transaction():
         inst = db.one("SELECT * FROM instances WHERE id = ?", (instance_id,))
         return inst is not None and _end_wiki_access(account_id, inst, "signed_out") > 0
+
+
+def forget_consent(account_id: str, inst: dict[str, Any]) -> None:
+    """The person disconnected the account in the wiki itself: its consent and tokens go, no sign-out is queued."""
+    with db.transaction():
+        for table, column, value in (("hosting_oauth_grants", "instance_id", inst["id"]),
+                                     ("hosting_oauth_access_tokens", "client_id", inst.get("oauth_client_id") or ""),
+                                     ("hosting_oauth_authorization_codes", "client_id", inst.get("oauth_client_id") or "")):
+            db.execute(f"DELETE FROM {table} WHERE account_id = ? AND {column} = ?", (account_id, value))
 
 
 def remove_access(account_id: str, instance_id: str) -> bool:

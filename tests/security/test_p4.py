@@ -50,17 +50,18 @@ def test_pw4_1_link_loop_records_one_event_a_day(portal, web, make_account, make
         from bananawiki.hosting import oauth
 
         client_id, secret = oauth.rotate_credentials(wiki["id"])
-        code = oauth.issue_code(client_id, owner["id"], redirect, challenge, "S256")
-    answer = web.post("/oauth/token", data={"grant_type": "authorization_code", "code": code, "client_id": client_id,
-                                            "client_secret": secret, "redirect_uri": redirect,
-                                            "code_verifier": verifier})
-    assert answer.status_code == 200
-    token = answer.get_json()["access_token"]
     credentials = {"client_id": client_id, "client_secret": secret}
     for _ in range(20):
-        assert web.post("/oauth/link", json={**credentials, "access_token": token, "wiki_user_id": "7"}).status_code \
-            == 200
+        # disconnecting withdraws the access token, so every round signs in again
+        with _services(portal):
+            code = oauth.issue_code(client_id, owner["id"], redirect, challenge, "S256")
+        answer = web.post("/oauth/token", data={**credentials, "grant_type": "authorization_code", "code": code,
+                                                "redirect_uri": redirect, "code_verifier": verifier})
+        assert answer.status_code == 200
+        link = {**credentials, "access_token": answer.get_json()["access_token"], "wiki_user_id": "7"}
+        assert web.post("/oauth/link", json=link).status_code == 200
         assert web.post("/oauth/unlink", json={**credentials, "account_id": owner["id"]}).status_code == 200
+        assert web.post("/oauth/link", json=link).status_code == 400
     linked = query("SELECT COUNT(*) AS n FROM hosting_events WHERE action = 'oauth.linked'", one=True)["n"]
     assert linked == 1, "relinking the same account to the same wiki is logged once a day"
 

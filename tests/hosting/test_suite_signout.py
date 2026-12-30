@@ -79,6 +79,37 @@ def test_an_app_signs_the_account_out_of_the_portal_and_every_other_app(portal, 
                  (owner["id"],), one=True)["n"] == 0
 
 
+def _reasons(portal, app):
+    events = portal.test_client().get("/oauth/signouts?after=0", headers=_basic(app)).get_json()["events"]
+    return [event["reason"] for event in events]
+
+
+def test_removing_an_app_s_access_signs_out_there(portal, make_app, make_account):
+    owner = make_account(admin=True)
+    chat, git = make_app(owner, "BananaChat"), make_app(owner, "BananaGit")
+    web = portal.test_client()
+    _sign_in(web, chat, owner)
+    _token(web, git, _allow(web, git)["code"][0])
+    web.post(f"/account/apps/{chat['id']}/remove")
+    assert _reasons(portal, chat) == ["access_removed"] and _reasons(portal, git) == []
+    web.post(f"/account/apps/{chat['id']}/remove")
+    assert _reasons(portal, chat) == ["access_removed"], "nothing is left to remove"
+
+
+def test_ending_a_device_from_the_list_reaches_the_apps(portal, make_app, make_account, query):
+    owner = make_account(admin=True)
+    app = make_app(owner)
+    laptop, phone = portal.test_client(), portal.test_client()
+    _sign_in(laptop, app, owner)
+    phone.post("/login", data={"username": owner["username"], "password": PASSWORD})
+    first, second = (row["id"] for row in query("SELECT id FROM hosting_account_sessions ORDER BY rowid"))
+    phone.post(f"/account/sessions/{first}/revoke")
+    assert _reasons(portal, app) == ["signed_out"] and len(_live_sessions(query, owner)) == 1
+    laptop.post("/login", data={"username": owner["username"], "password": PASSWORD})
+    phone.post(f"/account/sessions/{second}/revoke")
+    assert _live_sessions(query, owner) == [], "ending the session one is in is an ordinary sign-out"
+
+
 def test_an_app_cannot_sign_out_an_account_that_never_used_it(portal, make_app, make_account, query):
     owner, stranger = make_account(admin=True), make_account()
     app = make_app(owner)

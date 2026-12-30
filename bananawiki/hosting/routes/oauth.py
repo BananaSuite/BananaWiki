@@ -505,18 +505,30 @@ def link():
 @_enabled
 @limits.server_to_server
 def unlink():
+    """A person disconnected their account in a wiki or an app: forget the link and the consent.
+
+    An app keeps its own link, so for it only ``account_id`` counts. Nothing is signed out here: the wiki or app
+    that asks ends its other sessions itself.
+    """
     data = _payload()
-    inst, refusal = _client(data, 403, "invalid_client_secret")
-    if inst is None:
+    client, refusal = _any_client(data, 403, "invalid_client_secret")
+    if client is None:
         return refusal
-    account_id = str(data.get("account_id") or "").strip()
+    account_id = str(data.get("account_id") or "").strip()[:64]
     wiki_user_id = str(data.get("wiki_user_id") or "").strip()[:128]
+    if _is_app(client):
+        if not account_id:
+            return _json_error(400, "missing_parameters")
+        oauth_apps.remove_access(account_id, client["id"], sign_out=False)
+        return jsonify({"ok": True})
     if not account_id and not wiki_user_id:
         return _json_error(400, "missing_parameters")
     for column, value in (("account_id", account_id), ("wiki_user_id", wiki_user_id)):
         if value:
             db.execute(f"DELETE FROM hosting_oauth_account_links WHERE instance_id = ? AND {column} = ?",
-                       (inst["id"], value))
+                       (client["id"], value))
+    if account_id:
+        oauth.forget_consent(account_id, client)
     return jsonify({"ok": True})
 
 
@@ -560,8 +572,8 @@ def back_channel_signout():
 
     Server to server, with the client's credentials (HTTP Basic); ``account_id`` is the ``sub`` the client
     got for the account. The portal ends the account's portal sessions, drops its access tokens and
-    queues a sign-out for every wiki and app it uses (they fetch it from ``GET /oauth/signouts`` within a
-    minute). A client may sign out only accounts that signed in to it; for any other the answer is the
+    queues a sign-out for every wiki and app it uses (they fetch it from ``GET /oauth/signouts`` within
+    seconds). A client may sign out only accounts that signed in to it; for any other the answer is the
     same, so it tells nothing about accounts elsewhere.
     """
     data = _payload()
@@ -572,9 +584,7 @@ def back_channel_signout():
     if not account_id:
         return _json_error(400, "missing_parameters")
     if signouts.known_to(client, account_id):
-        with db.transaction():
-            oauth.sign_out_everywhere(account_id)
-            auth.revoke_all(account_id)
+        oauth.sign_out_of_suite(account_id)
         events.record("account", account_id, "account.signed_out_everywhere", None,
                       client.get("name") or client.get("subdomain") or "")
     response = jsonify({"ok": True})

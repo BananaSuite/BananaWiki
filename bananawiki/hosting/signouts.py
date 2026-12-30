@@ -18,9 +18,10 @@ account out of all of them (``POST /oauth/signout``), and signing out of the
 portal does too: one sign-out ends the account's sessions across the suite.
 
 Wikis fetch their rows with their client credentials
-(``GET /oauth/signouts?after=<id>``, see :mod:`.routes.oauth`) every minute
-and end the sessions that the linked wiki account started through platform
-sign-in *before* the row was written. Fetching a row twice, or every row
+(``GET /oauth/signouts?after=<id>``, see :mod:`.routes.oauth`), every few
+seconds while a linked account uses the wiki and every minute otherwise, and
+end the sessions that the linked wiki account started *before* the row was
+written, with whatever it signed in. Fetching a row twice, or every row
 again after the portal was restored from a backup, therefore never ends a
 session that started later. For ``owner_changed`` (the account no longer owns
 the wiki) the wiki also drops its own link to the wiki account when that link
@@ -105,13 +106,18 @@ def queue(account_id: str, reason: str, *, instance_id: str | None = None) -> in
                        "AND wiki_user_id = ? AND reason = ?", (row["instance_id"], account_id, wiki_user_id, reason))
             db.insert("hosting_oauth_signouts", {"instance_id": row["instance_id"], "account_id": account_id,
                                                  "wiki_user_id": wiki_user_id, "reason": reason, "created_at": now})
-        apps = [] if instance_id else _apps_of(account_id)
-        for app_id in apps:
-            db.execute("DELETE FROM hosting_oauth_app_signouts WHERE app_id = ? AND account_id = ? AND reason = ?",
-                       (app_id, account_id, reason))
-            db.insert("hosting_oauth_app_signouts", {"app_id": app_id, "account_id": account_id, "reason": reason,
-                                                     "created_at": now})
+        for app_id in [] if instance_id else _apps_of(account_id):
+            queue_for_app(account_id, app_id, reason)
     return len(rows)
+
+
+def queue_for_app(account_id: str, app_id: str, reason: str) -> None:
+    """Ask the app *app_id* to sign *account_id* out."""
+    with db.transaction():
+        db.execute("DELETE FROM hosting_oauth_app_signouts WHERE app_id = ? AND account_id = ? AND reason = ?",
+                   (app_id, account_id, reason))
+        db.insert("hosting_oauth_app_signouts", {"app_id": app_id, "account_id": account_id, "reason": reason,
+                                                 "created_at": now_sql()})
 
 
 def pending(instance_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[dict[str, Any]], int]:

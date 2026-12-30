@@ -188,9 +188,12 @@ def revoke_session(session_id: str):
     is_current = session_id == auth.current_session_id()
     if not auth.revoke_session(current["id"], session_id[:128]):
         abort(404)
-    if is_current:
+    if is_current:  # an ordinary sign-out
+        oauth.sign_out_of_suite(current["id"])
         auth.end_session()
         return redirect(url_for("auth.login"))
+    # What that device opened on the wikis and apps cannot be told apart from the rest, so all of it ends.
+    oauth.sign_out_everywhere(current["id"])
     flash(t("hosting.account.sessions.revoked"), "success")
     return redirect(url_for("account.account") + "#sessions")
 
@@ -201,7 +204,7 @@ def revoke_session(session_id: str):
 def logout_everywhere():
     """"Sign out other devices": every other session ends, this one stays signed in.
 
-    Wiki sessions opened through platform sign-in end too, with the access
+    Its sessions on the wikis and apps end too, with the access
     tokens: they cannot be told apart by device, and a stolen portal session
     must not leave sessions behind on the wikis it reached.
     """

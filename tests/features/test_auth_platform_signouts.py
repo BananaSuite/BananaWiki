@@ -6,6 +6,7 @@ import json
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import PASSWORD
 
 from bananawiki.core import http
 from bananawiki.core.timeutil import now_sql, sql_in
@@ -86,7 +87,7 @@ def _run(app):
         return platform_oauth.apply_signouts()
 
 
-def test_only_platform_sessions_that_started_before_the_sign_out_end(oauth_app, wiki_db, portal, make_user):
+def test_every_session_that_started_before_the_sign_out_ends(oauth_app, wiki_db, portal, make_user):
     user = make_user("member")
     _link(wiki_db, user)
     old_platform = _session(wiki_db, user, created=sql_in(minutes=-30))
@@ -95,10 +96,12 @@ def test_only_platform_sessions_that_started_before_the_sign_out_end(oauth_app, 
     portal.events = [{"id": 7, "account_id": "acct-1", "wiki_user_id": user["id"], "reason": "password_changed",
                       "at": str(sql_in(minutes=-5))}]
     later = _session(wiki_db, user, created=sql_in(minutes=-1))
-    assert _run(oauth_app) == 2
+    other = _session(wiki_db, make_user("other"), method="password", created=sql_in(minutes=-30))
+    assert _run(oauth_app) == 3
     assert _revoked(wiki_db, old_platform)["revoked_reason"] == "platform_signout"
     assert _revoked(wiki_db, old_with_code)["revoked_at"]
-    assert _revoked(wiki_db, password)["revoked_at"] is None, "the wiki's own password sessions stay"
+    assert _revoked(wiki_db, password)["revoked_at"], "one that began with the wiki's password too"
+    assert _revoked(wiki_db, other)["revoked_at"] is None, "an account that is not connected is not concerned"
     assert _revoked(wiki_db, later)["revoked_at"] is None, "a sign-in after the sign-out stays"
     assert wiki_db.scalar("SELECT signout_cursor FROM platform_oauth_state") == 7
     assert portal.asked[0]["query"] == {"after": "0", "instance_id": "inst-1"}
@@ -209,6 +212,41 @@ def test_nothing_happens_without_platform_sign_in(app, portal):
     with app.app_context(), connection_scope():
         assert platform_oauth.apply_signouts() == 0
     assert portal.asked == []
+
+
+def test_sign_outs_are_read_every_few_seconds_while_a_connected_account_is_active(oauth_app, wiki_db, portal,
+                                                                                  make_user):
+    scheduler = oauth_app.extensions["bananawiki.scheduler"]
+    scheduler._started_at -= 3600  # past the start-up delays
+    user, stranger = make_user("member"), make_user("stranger")
+    _link(wiki_db, user)
+    _session(wiki_db, stranger, method="password")
+
+    def tick(*, last_run: int) -> list[str]:
+        wiki_db.execute("INSERT INTO job_runs (name, last_run_at) VALUES ('auth.platform_signouts', ?) "
+                        "ON CONFLICT(name) DO UPDATE SET last_run_at = excluded.last_run_at", (sql_in(seconds=-last_run),))
+        return scheduler.run_due(urgent_only=True)
+
+    assert tick(last_run=20) == [], "nobody with a connected account is here: once a minute is enough"
+    assert tick(last_run=70) == ["auth.platform_signouts"]
+    session = _session(wiki_db, user)
+    assert tick(last_run=20) == ["auth.platform_signouts"]
+    assert tick(last_run=2) == [], "one worker asks, not each of them"
+    wiki_db.execute("UPDATE user_sessions SET last_seen_at = ? WHERE id = ?", (sql_in(minutes=-20), session))
+    assert tick(last_run=20) == []
+
+
+def test_disconnecting_ends_what_the_portal_opened_elsewhere(oauth_app, wiki_db, portal, make_user, login):
+    user = make_user("member")
+    _link(wiki_db, user)
+    browser = oauth_app.test_client()
+    login(browser, user)
+    here = wiki_db.scalar("SELECT id FROM user_sessions WHERE user_id = ?", (user["id"],))
+    elsewhere, password = _session(wiki_db, user), _session(wiki_db, user, method="password")
+    browser.post("/settings/unlink-platform-account", data={"password": PASSWORD})
+    assert wiki_db.scalar("SELECT COUNT(*) FROM platform_oauth_links") == 0
+    assert _revoked(wiki_db, elsewhere)["revoked_at"]
+    assert _revoked(wiki_db, here)["revoked_at"] is None and _revoked(wiki_db, password)["revoked_at"] is None
 
 
 def test_the_job_runs_every_minute():

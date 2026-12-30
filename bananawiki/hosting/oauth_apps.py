@@ -37,7 +37,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..core.timeutil import now_sql, sql_in
-from . import accounts, attention, events, oauth, settings
+from . import accounts, attention, events, oauth, settings, signouts
 from .db import db
 from .errors import ServiceError
 
@@ -356,12 +356,15 @@ def connected(account_id: str) -> list[dict[str, Any]]:
     return [{**row, "scopes": row["scope"].split()} for row in rows]
 
 
-def remove_access(account_id: str, app_id: str) -> bool:
-    """Withdraw consent for one app and revoke what it holds for the account; False when nothing was allowed."""
+def remove_access(account_id: str, app_id: str, *, sign_out: bool = True) -> bool:
+    """Withdraw consent for one app, revoke what it holds for the account and sign the account out there; False
+    when nothing was allowed. Without *sign_out* the app asked for it itself (the person disconnected there)."""
     with db.transaction():
         app = get(app_id)
         if app is None:
             return False
+        if sign_out and signouts.known_to(app, account_id):  # while the grant still names the app
+            signouts.queue_for_app(account_id, app["id"], "access_removed")
         removed = db.execute("DELETE FROM hosting_oauth_app_grants WHERE account_id = ? AND app_id = ?",
                              (account_id, app["id"])).rowcount
         db.execute("DELETE FROM hosting_oauth_access_tokens WHERE account_id = ? AND client_id = ?",

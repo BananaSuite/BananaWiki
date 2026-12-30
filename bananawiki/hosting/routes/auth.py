@@ -280,15 +280,11 @@ def release_code_attempt(reservations: list[int]) -> None:
 @auth.exempt(*auth.GATES)
 def logout():
     """Sign out of the portal and, through it, of every wiki and app the account signed in to (they end
-    their sessions when they next fetch the portal's sign-outs, within a minute). An administrator acting
+    their sessions when they next fetch the portal's sign-outs, within seconds). An administrator acting
     as an account only stops acting."""
     account = auth.current_account()
     if account is not None and not auth.impersonating():
-        from ..db import db
-
-        with db.transaction():
-            oauth.sign_out_everywhere(account["id"])
-            auth.revoke_all(account["id"])
+        oauth.sign_out_of_suite(account["id"])
     auth.end_session()
     flash(t("hosting.auth.signed_out"), "info")
     return redirect(url_for("auth.login"))

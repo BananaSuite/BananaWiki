@@ -34,6 +34,7 @@ FEATURE = Feature(
         "admin.user_detail": slots.admin_user_detail,
     },
     jobs=[Job("auth.prune_rate_limits", 3600, jobs.prune_rate_limits),
-          Job("auth.platform_signouts", 60, platform_oauth.apply_signouts)],
+          Job("auth.platform_signouts", 60, platform_oauth.apply_signouts,
+              urgent=platform_oauth.linked_account_active)],
     order=0,
 )

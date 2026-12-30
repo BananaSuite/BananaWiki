@@ -64,6 +64,8 @@ class Job:
     interval: int  # seconds
     run: Callable[[], Any]
     initial_delay: int = 30
+    # While this returns True the job runs every Scheduler.URGENT_SECONDS instead (cheap: asked that often).
+    urgent: Callable[[], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -371,6 +373,7 @@ class Scheduler:
     """
 
     TICK = 15
+    URGENT_SECONDS = 5
 
     def __init__(self, app: Any):
         self.app = app
@@ -395,15 +398,21 @@ class Scheduler:
         self._stop.set()
 
     def _loop(self) -> None:
-        while not self._stop.wait(self.TICK):
+        waited = 0
+        while not self._stop.wait(self.URGENT_SECONDS):
+            waited += self.URGENT_SECONDS
             try:
-                self.run_due()
+                self.run_due(urgent_only=waited < self.TICK)
             except Exception:  # noqa: BLE001
                 log.exception("Job scheduler tick failed")
+            if waited >= self.TICK:
+                waited = 0
 
-    def run_due(self, *, force: bool = False, only: str | None = None, command: bool = False) -> list[str]:
+    def run_due(self, *, force: bool = False, only: str | None = None, command: bool = False,
+                urgent_only: bool = False) -> list[str]:
         """Run the jobs that are due (every job with *force*), each under its lease.
 
+        *urgent_only*: a tick in between, for the jobs that can be urgent.
         *command*: run from ``bananawiki jobs run`` (cron with ``BW_BACKGROUND_JOBS=0``), which starts
         no worker, so the start-up delays do not apply; intervals and leases still do.
         """
@@ -416,19 +425,20 @@ class Scheduler:
             for feature, job in self.jobs():
                 if self._stop.is_set() and not command:
                     break  # shutting down (the desktop app waits for this thread before releasing its folder)
-                if only and job.name != only:
+                if (only and job.name != only) or (urgent_only and job.urgent is None):
                     continue
                 if not force and not command and elapsed < job.initial_delay:
                     continue
                 if not is_enabled(feature.id):
                     continue
+                interval = self.URGENT_SECONDS if job.urgent is not None and job.urgent() else job.interval
                 with session.transaction():
                     row = session.one("SELECT lease_until, last_run_at FROM job_runs WHERE name = ?", (job.name,))
                     now = now_sql()
                     if row and not force:
                         if row["lease_until"] and row["lease_until"] > now:
                             continue
-                        if row["last_run_at"] and row["last_run_at"] > sql_in(seconds=-job.interval):
+                        if row["last_run_at"] and row["last_run_at"] > sql_in(seconds=-interval):
                             continue
                     session.execute(
                         "INSERT INTO job_runs (name, held_by, lease_until) VALUES (?, ?, ?) "
