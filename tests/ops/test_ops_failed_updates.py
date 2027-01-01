@@ -274,3 +274,24 @@ def test_nothing_is_removed_while_a_transaction_is_recorded(hosting):
     result = manager.discard(new)
     assert result == {"discarded": [f"releases/{new}", tag(new)]}
     assert not (root / "releases" / new).exists() and images.tags == {tag(hosting.old)}
+
+
+@pytest.mark.parametrize("step", ["stage", "save"])
+def test_an_interrupted_update_is_put_back_and_does_not_count_against_the_release(hosting, monkeypatch, step):
+    """Ctrl+C or a shutdown, while the release is prepared or once it has replaced the old one."""
+    manager, new = hosting.manager, hosting.upstream.commit("1.6.1")
+    original = getattr(manager, step)
+
+    def interrupt(settings, *arguments, **options):
+        if settings["revision"] == new:
+            raise KeyboardInterrupt
+        return original(settings, *arguments, **options)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(manager, step, interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            manager.update()
+    assert manager.settings()["revision"] == hosting.old and "failed_revision" not in manager.status()
+    assert_in_service(hosting.root, hosting.wikis)
+    enable_automatic_updates(hosting.root)
+    assert manager.update(automatic=True)["outcome"] == "complete"
