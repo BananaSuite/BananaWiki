@@ -25,3 +25,16 @@ def test_malformed_urls_are_refused_consistently(url):
     assert custom_pages.is_safe_link(url) is False
     # Stored links from an upgrade are validated again while rendering.
     assert custom_pages.parse_links('[{"title":"Bad","url":"' + url + '"}]') == []
+
+
+@pytest.mark.parametrize("name", ["a" * 300, "custom_" + "a" * 300 + ".png", "%00", "a%00.png", "%ff%fe"])
+def test_a_favicon_with_an_impossible_name_is_missing(client, name):
+    """The address is public, and a name longer than the file system allows was an error 500."""
+    assert client.get("/static/favicons/" + name).status_code == 404
+
+
+def test_an_address_to_go_back_to_is_always_checked():
+    from bananawiki.core.web import safe_next
+
+    with pytest.raises(TypeError):
+        safe_next("https://evil.example/")

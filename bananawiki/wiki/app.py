@@ -639,7 +639,11 @@ def _install_core_routes(app: Flask) -> None:
         from . import storage
 
         bundled = Path(app.static_folder or "") / "favicons"
-        if (bundled / filename).is_file() and "/" not in filename:
+        try:
+            found = "/" not in filename and (bundled / filename).is_file()
+        except (OSError, ValueError):  # a name longer than the file system allows, or with a null byte
+            found = False
+        if found:
             return send_from_directory(bundled, filename, max_age=86400)
         if filename.startswith("custom_"):
             return storage.send("favicons", filename, inline=True, max_age=86400)
