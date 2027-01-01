@@ -18,7 +18,7 @@ from flask import current_app
 
 from ..core import passwords
 from ..core.crypto import sha256_hex
-from ..core.timeutil import is_past, now_sql, parse, sql_in, utcnow
+from ..core.timeutil import is_past, now_sql, parse, recent, sql_in, utcnow
 from . import api_tokens, attention, events, invites, settings, signouts
 from .db import db
 from .errors import ServiceError
@@ -475,10 +475,10 @@ def set_admin(account_id: str, is_admin: bool) -> None:
 
 
 def cooldown_remaining(account: dict[str, Any]) -> int:
-    sent = parse(account.get("email_verification_sent_at"))
-    if sent is None:
+    sent, cooldown = parse(account.get("email_verification_sent_at")), settings.verification_cooldown()
+    if sent is None or not recent(sent, cooldown):
         return 0
-    return max(0, int(settings.verification_cooldown() - (utcnow() - sent).total_seconds()))
+    return min(cooldown, int(cooldown - (utcnow() - sent).total_seconds()))
 
 
 def confirmation_state(account: dict[str, Any]) -> str:

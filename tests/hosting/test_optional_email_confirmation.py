@@ -105,6 +105,13 @@ def test_an_expired_link_costs_nothing_and_another_one_can_be_asked_for(web, mem
     assert _verified(query, member)
 
 
+def test_a_link_sent_while_the_clock_was_wrong_does_not_block_the_next(web, member, query, outbox):
+    _ask(web)
+    query("UPDATE accounts SET email_verification_sent_at = '2099-01-01 00:00:00' WHERE id = ?", (member["id"],))
+    _ask(web)
+    assert len(outbox) == 2, "nobody waits until 2099 for another link"
+
+
 def test_a_new_address_waits_unconfirmed_and_retires_the_link_to_the_old_one(web, member, query, outbox):
     _ask(web)
     web.post("/account", data={"username": "member", "email": "new@example.org", "current_password": PASSWORD})

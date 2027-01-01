@@ -76,6 +76,10 @@ def test_restart_signals_gunicorn_once_per_cooldown(admin_client, monkeypatch, d
     db.execute("UPDATE site_settings SET last_server_restart_at = '2020-01-01T00:00:00+00:00'")
     admin_client.post("/admin/server/restart", data={"confirm": "1"}, environ_base=GUNICORN)
     assert len(sent) == 2 and db.scalar("SELECT last_server_restart_at FROM site_settings") <= now_sql()
+    # Recorded while the clock was wrong: nobody waits until that day.
+    db.execute("UPDATE site_settings SET last_server_restart_at = '2099-01-01 00:00:00'")
+    admin_client.post("/admin/server/restart", data={"confirm": "1"}, environ_base=GUNICORN)
+    assert len(sent) == 3 and db.scalar("SELECT last_server_restart_at FROM site_settings") <= now_sql()
 
 
 def test_gunicorn_detection_checks_the_parent(app):

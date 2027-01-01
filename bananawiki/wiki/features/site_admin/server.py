@@ -19,7 +19,7 @@ from pathlib import Path
 
 from flask import current_app, request
 
-from ....core.timeutil import now_sql, parse, utcnow
+from ....core.timeutil import now_sql, parse, recent, utcnow
 from ... import settings
 from ...db import db
 
@@ -57,17 +57,16 @@ def gunicorn_master_pid() -> int:
 
 def cooldown_remaining() -> int:
     last = parse(settings.get("last_server_restart_at"))
-    if last is None:
+    if last is None or not recent(last, COOLDOWN_SECONDS):
         return 0
-    return max(0, COOLDOWN_SECONDS - int((utcnow() - last).total_seconds()))
+    return min(COOLDOWN_SECONDS, COOLDOWN_SECONDS - int((utcnow() - last).total_seconds()))
 
 
 def claim_restart() -> bool:
     """Record a restart now unless one happened within the cooldown."""
     with db.transaction():
         row = db.one("SELECT last_server_restart_at FROM site_settings WHERE id = 1") or {}
-        last = parse(row.get("last_server_restart_at"))
-        if last is not None and (utcnow() - last).total_seconds() < COOLDOWN_SECONDS:
+        if recent(parse(row.get("last_server_restart_at")), COOLDOWN_SECONDS):
             return False
         db.execute("UPDATE site_settings SET last_server_restart_at = ? WHERE id = 1", (now_sql(),))
     settings.invalidate()
