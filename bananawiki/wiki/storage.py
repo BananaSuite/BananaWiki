@@ -229,6 +229,29 @@ TEMP_PREFIXES = (".upload-", ".write-", ".restore-")
 TEMP_MAX_AGE_SECONDS = 86400
 
 
+def older_files(folder: Path, cutoff: float) -> list[str]:
+    """Names of the files in *folder* last written before *cutoff*: what a clean-up job looks at.
+
+    Hidden files, which belong to uploads under way, are left out. Another
+    process may delete a file while the folder is being read: that one is
+    skipped, where it used to end the job and leave the others behind.
+    """
+    found: list[str] = []
+    try:
+        entries = os.scandir(folder)
+    except FileNotFoundError:
+        return found
+    with entries:
+        for entry in entries:
+            try:
+                if not entry.name.startswith(".") and entry.is_file(follow_symlinks=False) \
+                        and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                    found.append(entry.name)
+            except OSError:
+                continue
+    return found
+
+
 def sweep_stale_temp_files(max_age: int = TEMP_MAX_AGE_SECONDS) -> int:
     """Delete half-written files a worker left behind when it was killed mid-write; returns how many.
 
