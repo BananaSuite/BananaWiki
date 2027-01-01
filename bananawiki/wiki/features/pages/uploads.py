@@ -11,7 +11,6 @@ uploaded it seconds ago and not saved yet).
 from __future__ import annotations
 
 import logging
-import os
 import re
 import time
 from datetime import timedelta
@@ -172,14 +171,7 @@ def cleanup_unused(min_age_hours: float = MIN_AGE_HOURS) -> int:
     """Delete images in the uploads folder that nothing references (background job)."""
     folder = storage.folder_path("uploads")
     cutoff = time.time() - min_age_hours * 3600
-    candidates = []
-    with os.scandir(folder) as entries:
-        for entry in entries:
-            if entry.name.startswith(".") or not entry.is_file(follow_symlinks=False):
-                continue
-            if entry.stat(follow_symlinks=False).st_mtime > cutoff:
-                continue
-            candidates.append(entry.name)
+    candidates = storage.older_files(folder, cutoff)
     if not candidates:
         return 0
     referenced = referenced_names()
