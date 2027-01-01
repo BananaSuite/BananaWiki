@@ -6,7 +6,7 @@
     <span>{{ t('pages.nav.title') }}</span>
     {% if can_create %}<a class="btn btn--ghost btn--small nav-create" href="{{ url_for('pages.create', category_id=current.category_id if current and current.category_id else None) }}"><span aria-hidden="true">+</span> {{ t('pages.nav.new_page') }}</a>{% endif %}
   </div>
-  <form class="sidebar__search" role="search" method="get" action="{{ url_for('pages.search_page') }}"
+  <form class="sidebar__search" role="search" aria-label="{{ t('pages.nav.search_label') }}" method="get" action="{{ url_for('pages.search_page') }}"
         data-sidebar-search data-api="{{ url_for('pages.api_sidebar_search') }}">
     <div class="sidebar__search-field">
       {{ icon('search', 16) }}

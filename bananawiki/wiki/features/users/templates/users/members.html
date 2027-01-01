@@ -4,7 +4,7 @@
 {% block title %}{{ t('users.members.title') }}{% endblock %}
 {% block content %}
 <header class="page-header"><h1>{{ t('users.members.title') }}</h1></header>
-<form method="get" action="{{ url_for('users.members') }}" class="input-group users-search" role="search">
+<form method="get" action="{{ url_for('users.members') }}" class="input-group users-search" role="search" aria-label="{{ t('users.members.search') }}">
   <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="{{ t('users.members.search') }}" aria-label="{{ t('users.members.search') }}">
   <button class="btn" type="submit">{{ t('common.search') }}</button>
 </form>

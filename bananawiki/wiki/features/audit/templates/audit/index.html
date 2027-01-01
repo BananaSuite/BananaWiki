@@ -7,7 +7,7 @@
 </header>
 
 <section class="card">
-  <form method="get" action="{{ url_for('audit.index') }}" class="admin-filters" role="search">
+  <form method="get" action="{{ url_for('audit.index') }}" class="admin-filters" role="search" aria-label="{{ t('audit.title') }}">
     <div class="field">
       <label for="f-action">{{ t('audit.filter.action') }}</label>
       <select id="f-action" name="action">
