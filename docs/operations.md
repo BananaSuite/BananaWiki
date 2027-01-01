@@ -260,11 +260,10 @@ One wiki never keeps the platform in maintenance.
   quota policy of the release that will run them, and fails before stopping
   anything when they cannot.
 
-These checks are made by the **installed** controller. A controller from
-before 1.7 does not check BuildKit, does not run the new release's
-preflight, and may not check the storage either; run the update to 1.7 with
-the new controller (see
-[UPGRADING](../UPGRADING.md#updating-with-a-controller-from-before-17)).
+These checks are made by the **installed** controller. One from before 1.7
+does not check BuildKit, does not run the new release's preflight, and may
+not check the storage either. Such a server goes to 1.8.0 first (see
+[UPGRADING](../UPGRADING.md#starting-from-a-release-before-180)).
 
 #### Wikis that fail under a new release (hosting)
 

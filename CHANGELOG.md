@@ -242,7 +242,7 @@
 
 ### Upgrading
 
-* There are no database changes, so 1.7.6 can still open the wiki and portal databases. Some pages have moved and some labels have changed, as described in [UPGRADING.md](UPGRADING.md#upgrading-from-176-to-180).
+* There are no database changes, so 1.7.6 can still open the wiki and portal databases. Some pages have moved and some labels have changed, as described in UPGRADING.md of 1.8.0.
 
 ### Interface
 
@@ -281,7 +281,7 @@
 
 ### Upgrading
 
-* Wiki databases move to schema 19 (an index for the canvas lists, the list of built-in documentation pages, a list of the page slugs canvases link, amounts in the rate-limit counters); 1.7.3 cannot open them afterwards, so back up first if you may want to go back. Read [UPGRADING.md](UPGRADING.md#upgrading-from-173-to-176) first.
+* Wiki databases move to schema 19 (an index for the canvas lists, the list of built-in documentation pages, a list of the page slugs canvases link, amounts in the rate-limit counters); 1.7.3 cannot open them afterwards, so back up first if you may want to go back. Read UPGRADING.md of 1.7.6 first.
 
 ### Changes
 
