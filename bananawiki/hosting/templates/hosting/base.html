@@ -77,7 +77,7 @@
     </form>
     {#- The account menu: who is signed in, the interface language and Sign out ("Your account" is a section). -#}
     <details class="menu account-menu board-header__user">
-      <summary class="btn btn--ghost" aria-label="{{ t('hosting.nav.account_menu') }}">
+      <summary class="btn btn--ghost" aria-label="{{ current_account.username }}: {{ t('hosting.nav.account_menu') }}">
         <span class="avatar" aria-hidden="true">{{ current_account.username[:1]|upper }}</span>
         <span class="board-header__username">{{ current_account.username }}</span>
       </summary>

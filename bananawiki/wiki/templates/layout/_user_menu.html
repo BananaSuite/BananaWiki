@@ -7,7 +7,7 @@
 {% set items = nav_items('user') %}
 {% set profile = items|selectattr('id', 'equalto', 'users:users.my_profile')|first %}
 <details class="menu account-menu">
-  <summary class="btn btn--ghost" aria-label="{{ t('attention.menu.aria_one' if attention_total == 1 else 'attention.menu.aria_other', count=attention_total) if attention_total else t('nav.account_menu') }}">
+  <summary class="btn btn--ghost" aria-label="{{ current_user.username }}: {{ t('attention.menu.aria_one' if attention_total == 1 else 'attention.menu.aria_other', count=attention_total) if attention_total else t('nav.account_menu') }}">
     <span class="avatar-wrap" aria-hidden="true">
       <span class="avatar">{{ current_user.username[:1]|upper }}</span>
       {% if attention_total %}<span class="attention-dot" data-attention-count="{{ attention_total }}">{{ attention_total if attention_total < 100 else '99+' }}</span>{% endif %}

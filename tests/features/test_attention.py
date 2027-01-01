@@ -139,7 +139,7 @@ def test_avatar_dot_and_menu_section(app, client, login, people, make_user, page
     html = client.get("/attention").data.decode()
     dot = re.search(r'<span class="attention-dot" data-attention-count="(\d+)">', html)
     assert dot and dot.group(1) == "2"
-    assert 'aria-label="Account menu, 2 requests need your attention"' in html
+    assert ': Account menu, 2 requests need your attention"' in html
     assert "Sign-ups waiting for approval" in html and "Proposed edits to review" in html
     assert 'href="/admin/users?approval=pending"' in html
 
