@@ -41,8 +41,8 @@ MODES = ("auto", "required", "off")
 DEFAULT = "auto"
 INSTALL_DEFAULT = "auto"  # new hosting installations too: XFS is never required, unless the operator asks
 STATE_FILE = "allocations.sqlite3"  # in /var/lib/<service>-quotas: exists once a wiki was put under quota
-HOW_TO_ENABLE = ("put the wiki storage (INSTANCES_DIR) on an XFS filesystem mounted with prjquota (UPGRADING.md, "
-                 "\"Wiki storage and hard quotas\"): auto then uses them, and 'bananawiki config set tenant-quotas "
+HOW_TO_ENABLE = ("put the wiki storage (INSTANCES_DIR) on an XFS filesystem mounted with prjquota (docs/operations.md, "
+                 "\"Hard storage quotas\"): auto then uses them, and 'bananawiki config set tenant-quotas "
                  "required' keeps wikis from ever starting without them")
 LIMITS = ("Each wiki is held to its plan only by the application: its uploads are checked, and the portal's storage "
           "check every 5 minutes suspends a wiki above 110% of its plan, so one wiki can exceed its plan, and fill "

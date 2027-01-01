@@ -102,8 +102,8 @@ def parser() -> argparse.ArgumentParser:
     install.add_argument("--tenant-quotas", choices=tenant_quotas.MODES,
                          help="Hosting: hard per-wiki storage quotas (XFS project quotas). auto (the default) uses "
                               "them where the storage enforces them, and the application's own limits elsewhere; "
-                              "required refuses storage without them; off never uses them (see UPGRADING.md, "
-                              "\"Wiki storage and hard quotas\")")
+                              "required refuses storage without them; off never uses them (see docs/operations.md, "
+                              "\"Hard storage quotas\")")
     source_options(install)
     update = commands.add_parser("update", help="Back up, deploy, check readiness, and roll back on failure")
     update.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)

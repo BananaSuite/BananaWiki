@@ -772,8 +772,8 @@ class System:
             raise TenantStorageUnsupported(
                 f"Could not confirm that the wiki storage {instances} enforces XFS project quotas, which this release "
                 f"needs to start a wiki ({problem}), so nothing was changed: the running wikis would not start "
-                "again. Put the wiki storage on an XFS filesystem mounted with prjquota (see UPGRADING.md, "
-                "\"Wiki storage and hard quotas\"), then retry.")
+                "again. Put the wiki storage on an XFS filesystem mounted with prjquota (see docs/operations.md, "
+                "\"Hard storage quotas\"), then retry.")
         policy = self.tenant_storage(settings, configured=configured)
         if not policy.refused:
             return policy
