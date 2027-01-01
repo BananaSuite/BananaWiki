@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import MANAGED_MARKER, project_quota, tenant_quotas, units
+from . import MANAGED_MARKER, project_quota, suite, tenant_quotas, units
 from .caddy_blocks import parse_version
 from .files import (
     TENANT_DEPTH,
@@ -622,6 +622,8 @@ class System:
                 self._unit(name).unlink()
         for path, text in texts.items():
             atomic_write(path, text, 0o755 if path.parent == self.bin_dir else 0o644)
+        with contextlib.suppress(OSError):  # a convenience: never a reason to fail an update
+            suite.install_launcher(self.bin_dir)
         self.docker_access(settings, not features.runtime_agent)
         self.run(["systemctl", "daemon-reload"])
         self.run(["systemctl", "enable", *(service.name for service in services)])
@@ -1404,6 +1406,8 @@ class System:
         command = self.bin_dir / name
         if command.exists() and units.is_managed(command.read_text(encoding="utf-8", errors="replace"), root):
             command.unlink()
+        with contextlib.suppress(OSError):
+            suite.remove_launcher(self.bin_dir)
         self.docker_access(settings, False)
         self.remove_proxy(settings)
         self.run(["systemctl", "daemon-reload"])

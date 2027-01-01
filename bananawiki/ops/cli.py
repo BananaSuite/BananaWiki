@@ -23,7 +23,7 @@ from typing import Any
 
 from ..core import cloudflare
 from ..core.logformat import StderrHandler, printable
-from . import DEFAULT_ROOT, PRODUCT, caddy, caddy_blocks, firewall, profile, tenant_quotas
+from . import DEFAULT_ROOT, PRODUCT, caddy, caddy_blocks, firewall, profile, suite, tenant_quotas
 from .files import (
     atomic_write,
     digest_file,
@@ -161,6 +161,8 @@ def parser() -> argparse.ArgumentParser:
     proxy.add_argument("--origin-key", type=Path, metavar="PEM", help="Its private key")
     commands.add_parser("firewall", help="Print the host firewall for tenant containers, with this host's DNS "
                                          "resolvers filled in (sudo bananawiki firewall | sudo nft -f -)")
+    suite.add_arguments(commands.add_parser(
+        "suite", help="Check or update every BananaSuite program on this server (the same as the bananasuite command)"))
     uninstall = commands.add_parser("uninstall", help="Remove services and updater; keep files unless --purge")
     uninstall.add_argument("--purge", action="store_true")
     uninstall.add_argument("--confirm", default="", metavar="SERVICE_NAME")
@@ -585,6 +587,12 @@ def main(argv: list[str] | None = None) -> int:
     if os.geteuid() != 0:
         print("Server maintenance needs root. Run this command with sudo.", file=sys.stderr)
         return 1
+    if args.command == "suite":
+        try:
+            suite.install_launcher()
+        except OSError as error:
+            print(printable(f"Could not install {suite.BIN_DIR / suite.COMMAND}: {error}"), file=sys.stderr)
+        return suite.run(args)
     manager = Manager(args.root)
     if args.command == "preflight":
         from .preflight import run
