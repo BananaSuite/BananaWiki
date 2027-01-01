@@ -115,6 +115,14 @@
         } else {
           line = next;
         }
+        // A word longer than the line (a web address, say) goes on in the next one, as it does in the node.
+        while (line.trim() && ctx.measureText(line).width > width) {
+          var letters = Array.from(line), fits = letters.length - 1;
+          while (fits > 1 && ctx.measureText(letters.slice(0, fits).join("")).width > width) fits -= 1;
+          if (fits < 1) break;
+          lines.push(letters.slice(0, fits).join(""));
+          line = letters.slice(fits).join("");
+        }
       });
       lines.push(line);
     });
