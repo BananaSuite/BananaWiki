@@ -474,12 +474,9 @@ def collect_orphan_images(min_age_seconds: int = 3600) -> int:
     cutoff = utcnow().timestamp() - min_age_seconds
     removed = 0
     for subdir in (AVATAR_DIR, preferences.BACKGROUND_DIR):
-        folder = root / subdir
-        if not folder.is_dir():
-            continue
-        for path in folder.iterdir():
-            name = f"{subdir}/{path.name}"
-            if path.is_file() and name not in referenced and path.stat().st_mtime < cutoff:
+        for filename in storage.older_files(root / subdir, cutoff):
+            name = f"{subdir}/{filename}"
+            if name not in referenced:
                 storage.delete("uploads", name)
                 removed += 1
     if removed:
