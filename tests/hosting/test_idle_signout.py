@@ -47,6 +47,15 @@ def test_a_session_not_kept_ends_after_ten_minutes_without_activity(web, make_ac
     assert _last_seen(query, member) is None
 
 
+def test_a_session_last_used_in_the_future_ends_too(web, make_account, query):
+    """Recorded while the server's clock was wrong: it would otherwise stay open until that day."""
+    member = make_account()
+    _sign_in(web, member)
+    _age(query, member, -60 * 24 * 365)
+    assert web.get("/account", headers=NAVIGATION).status_code == 302
+    assert _last_seen(query, member) is None
+
+
 def test_a_session_kept_signed_in_is_not_affected(web, make_account, query):
     member = make_account()
     _sign_in(web, member, keep=True)

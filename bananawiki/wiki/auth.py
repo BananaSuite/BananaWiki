@@ -43,7 +43,7 @@ from flask import (
 )
 
 from ..core import crypto
-from ..core.timeutil import is_past, now_sql, parse, sql_in, utcnow
+from ..core.timeutil import is_past, now_sql, parse, recent, sql_in, utcnow
 from ..core.web import client_ip
 from . import permissions as perms
 from . import settings
@@ -206,9 +206,9 @@ def load_request_user() -> None:
         g.user = real
     last_seen = parse(row["last_seen_at"])
     idle = idle_seconds()
-    quiet = (utcnow() - last_seen).total_seconds() if last_seen is not None else None
-    if idle and quiet is not None and quiet > idle:
-        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here.
+    if idle and last_seen is not None and not recent(last_seen, idle + 1):
+        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here. So does
+        # one last used at a time still to come: the clock was wrong then, and how long it was quiet is unknown.
         db.execute("UPDATE user_sessions SET revoked_at = ?, revoked_reason = 'idle' WHERE id = ? AND revoked_at IS NULL",
                    (now_sql(), row["id"]))
         _end_impersonation_log()
@@ -218,7 +218,7 @@ def load_request_user() -> None:
         return
     if idle and not is_activity():
         return
-    if quiet is None or quiet >= (IDLE_TOUCH_INTERVAL_SECONDS if idle else TOUCH_INTERVAL_SECONDS):
+    if not recent(last_seen, IDLE_TOUCH_INTERVAL_SECONDS if idle else TOUCH_INTERVAL_SECONDS):
         db.execute(
             "UPDATE user_sessions SET last_seen_at = ?, last_ip = ? WHERE id = ?",
             (now_sql(), client_ip(), row["id"]),

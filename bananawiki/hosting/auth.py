@@ -34,7 +34,7 @@ from typing import Any
 from flask import abort, current_app, flash, g, jsonify, redirect, request, session, url_for
 
 from ..core.crypto import sha256_hex
-from ..core.timeutil import now_sql, parse, sql_in, utcnow
+from ..core.timeutil import now_sql, parse, recent, sql_in, utcnow
 from ..core.web import client_ip
 from . import accounts, settings
 from .db import db
@@ -195,16 +195,16 @@ def load() -> None:
     else:
         g.account = real
     seen = parse(row["last_seen_at"])
-    quiet = (utcnow() - seen).total_seconds() if seen is not None else None
     idle = idle_seconds()
-    if idle and quiet is not None and quiet > idle:
-        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here.
+    if idle and seen is not None and not recent(seen, idle + 1):
+        # Not kept signed in (a shared or public computer) and nobody used it: the session ends here. So does
+        # one last used at a time still to come: the clock was wrong then, and how long it was quiet is unknown.
         end_session()
         g.session_idle = True
         return
     if idle and not is_activity():
         return
-    if quiet is None or quiet >= (IDLE_TOUCH_INTERVAL if idle else TOUCH_INTERVAL):
+    if not recent(seen, IDLE_TOUCH_INTERVAL if idle else TOUCH_INTERVAL):
         db.execute("UPDATE hosting_account_sessions SET last_seen_at = ?, last_ip = ? WHERE id = ?",
                    (now_sql(), client_ip()[:45], row["id"]))
 

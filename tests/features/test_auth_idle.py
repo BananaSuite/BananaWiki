@@ -43,6 +43,16 @@ def test_a_session_not_kept_ends_after_ten_minutes_without_activity(client, make
     assert reason == "idle"
 
 
+def test_a_session_last_used_in_the_future_ends_too(client, make_user, login, db):
+    """Recorded while the server's clock was wrong: it would otherwise stay open until that day."""
+    user = _signed_in(client, make_user, login)
+    _age(db, user, -1)  # another server's clock a little ahead is fine
+    assert client.get("/_probe/private").data == b"private"
+    _age(db, user, -60 * 24 * 365)
+    assert client.get("/_probe/private", headers=NAVIGATION).status_code == 302
+    assert db.scalar("SELECT revoked_reason FROM user_sessions WHERE user_id = ?", (user["id"],)) == "idle"
+
+
 def test_a_session_that_stays_signed_in_is_not_affected(client, make_user, login, db):
     user = _signed_in(client, make_user, login, remember=True)
     _age(db, user, 600)
