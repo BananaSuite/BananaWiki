@@ -21,13 +21,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 
-from ....core.timeutil import utcnow
-from ...templating import site_timezone
 from . import fields
-from .fields import KanbanError
+from .fields import KanbanError, site_today
 
 FIELDS = ("q", "who", "label", "priority", "due")
 DUE_CHOICES = ("overdue", "soon", "week", "none")
@@ -36,11 +34,6 @@ WEEK_DAYS = 7  # kanban-filter.js
 MAX_QUERY = 200
 MAX_WORDS = 20
 MAX_WHO = 64
-
-
-def site_today() -> date:
-    """Today's date in the site's time zone (due dates are plain dates)."""
-    return datetime.fromtimestamp(utcnow().timestamp(), site_timezone()).date()
 
 
 @dataclass(frozen=True)

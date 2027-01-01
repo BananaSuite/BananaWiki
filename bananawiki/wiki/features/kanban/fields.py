@@ -14,10 +14,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from ....core.timeutil import utcnow
+from ...templating import site_timezone
 
 MAX_BOARD_TITLE = 200
 MAX_COLUMN_TITLE = 100
@@ -213,8 +214,13 @@ def encode_labels(values: list[str]) -> str:
     return json.dumps(values) if values else ""
 
 
+def site_today() -> date:
+    """Today's date in the site's time zone (due dates are plain dates)."""
+    return datetime.fromtimestamp(utcnow().timestamp(), site_timezone()).date()
+
+
 def _due_shorthand(value: str) -> str | None:
-    today = utcnow().date()
+    today = site_today()
     value = value.strip().lower()
     shortcuts = {"today": 0, "tomorrow": 1, "nextweek": 7, "next-week": 7, "next_week": 7}
     if value in shortcuts:

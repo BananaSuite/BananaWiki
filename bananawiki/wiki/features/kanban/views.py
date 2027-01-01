@@ -18,8 +18,7 @@ from ...registry import feature_blueprint
 from ..audit.service import record
 from ..pages.service import slugify
 from . import access, events, filters, guard, history, logtext, service, store, transfer
-from .fields import KanbanError
-from .filters import site_today
+from .fields import KanbanError, site_today
 
 bp = feature_blueprint("kanban", "kanban", __name__, template_folder="templates", static_folder="static",
                        static_url_path="/static/kanban")

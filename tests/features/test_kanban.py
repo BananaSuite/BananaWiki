@@ -446,3 +446,16 @@ def test_comment_permissions(app, admin_client, db, board, make_user, login):
     assert reader.put(f"/api/kanban/comments/{own.get_json()['id']}", json={"content": "edited"}).status_code == 200
     assert reader.post(f"/api/kanban/tickets/{ticket['id']}/comments", json={"content": "x" * 2001}).status_code == 400
     assert admin_client.delete(f"/api/kanban/comments/{own.get_json()['id']}").status_code == 200
+
+
+def test_due_today_is_today_where_the_site_is(app, db, monkeypatch):
+    """Just after midnight in Rome it is still yesterday in UTC: ``due:today`` made a ticket that was overdue at once."""
+    from datetime import UTC, datetime
+
+    from bananawiki.wiki.features.kanban import fields
+
+    db.execute("UPDATE site_settings SET timezone = 'Europe/Rome' WHERE id = 1")
+    monkeypatch.setattr(fields, "utcnow", lambda: datetime(2027, 1, 1, 23, 30, tzinfo=UTC))
+    with app.test_request_context(), connection_scope():
+        assert fields.parse_shorthand("Pay due:today").due_date == "2027-01-02"
+        assert fields.parse_shorthand("Pay due:tomorrow").due_date == "2027-01-03"

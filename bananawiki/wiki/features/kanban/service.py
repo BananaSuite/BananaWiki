@@ -914,7 +914,7 @@ def assigned_tickets(user: User, limit: int = MY_TICKETS_LIMIT,
     if not boards:
         return []
     limit = max(1, int(limit))
-    today = filters.site_today()
+    today = fields.site_today()
     flt = filters.TicketFilter(q=flt.q, label=flt.label, priority=flt.priority, due=flt.due) if flt else None
     conditions, params = filters.sql_conditions(flt, today) if flt else ([], [])
     extra = "".join(f" AND ({condition})" for condition in conditions)
