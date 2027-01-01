@@ -28,10 +28,10 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, tzinfo
 
 from .sqlite import Session
-from .timeutil import now_sql, parse, sql_in, to_sql
+from .timeutil import now_sql, parse, recent, sql_in, to_sql
 
 MODES = ("immediate", "digest", "daily")
 RETRY_MINUTES = 15
@@ -75,7 +75,7 @@ def fresh_sources(state: RecipientState, counts: dict[str, int], new_event_sourc
 def decide(policy: Policy, state: RecipientState, counts: dict[str, int], new_event_sources: set[str],
            now: datetime) -> Decision:
     fresh = fresh_sources(state, counts, new_event_sources)
-    if state.last_failed_at and now - state.last_failed_at < timedelta(minutes=RETRY_MINUTES):
+    if recent(state.last_failed_at, RETRY_MINUTES * 60, now):
         return Decision(False, fresh, False)
     if policy.mode == "daily":
         local = now.astimezone(policy.timezone)
@@ -84,9 +84,8 @@ def decide(policy: Policy, state: RecipientState, counts: dict[str, int], new_ev
         return Decision(due, fresh, True)
     if not fresh:
         return Decision(False, fresh, True)
-    if policy.mode == "digest" and state.last_sent_at is not None:
-        if now - state.last_sent_at < timedelta(minutes=max(1, policy.interval_minutes)):
-            return Decision(False, fresh, False)
+    if policy.mode == "digest" and recent(state.last_sent_at, max(1, policy.interval_minutes) * 60, now):
+        return Decision(False, fresh, False)
     return Decision(True, fresh, True)
 
 
@@ -164,7 +163,7 @@ class Store:
         marker = self.load(self.POLL_KEY)
         if always or self.max_event_id() > marker.last_event_id:
             return True
-        return marker.last_sent_at is None or (now - marker.last_sent_at).total_seconds() >= POLL_SECONDS
+        return not recent(marker.last_sent_at, POLL_SECONDS, now)
 
     def mark_polled(self, now: datetime, upto: int) -> None:
         self.save(self.POLL_KEY, RecipientState(last_event_id=upto, last_sent_at=now))

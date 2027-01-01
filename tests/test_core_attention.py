@@ -53,6 +53,17 @@ def test_daily_summary_timing_and_time_zone():
     assert not attention.decide(policy, state(), {"a": 0}, set(), morning + timedelta(hours=2)).send
 
 
+def test_a_time_still_to_come_does_not_hold_the_emails_back():
+    """The clock was wrong when the last email was sent (or failed), and has been put right."""
+    later = NOW + timedelta(days=900)
+    digest, immediate = attention.Policy(mode="digest"), attention.Policy(mode="immediate")
+    assert attention.decide(digest, state(last_sent_at=later), {"a": 1}, set(), NOW).send
+    assert attention.decide(immediate, state(last_failed_at=later), {"a": 1}, set(), NOW).send
+    # Another server's clock a few seconds ahead is no reason to send twice.
+    near = NOW + timedelta(seconds=20)
+    assert not attention.decide(digest, state(last_sent_at=near), {"a": 1}, set(), NOW).send
+
+
 def test_failures_back_off():
     policy = attention.Policy(mode="immediate")
     failed = state(last_failed_at=NOW - timedelta(minutes=5))

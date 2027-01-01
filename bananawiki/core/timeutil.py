@@ -20,6 +20,8 @@ from datetime import UTC, datetime, timedelta, tzinfo
 SQL_FORMAT = "%Y-%m-%d %H:%M:%S"
 MIN_YEAR = 1900
 MAX_YEAR = 9998
+# How far ahead a stored time may be (two servers' clocks differ a little) before it is a wrong clock's.
+CLOCK_SLACK = timedelta(minutes=5)
 
 
 def utcnow() -> datetime:
@@ -99,6 +101,15 @@ def normalize(value: str | None) -> str | None:
     """Return *value* in the canonical stored shape (or unchanged if unparseable)."""
     moment = parse(value)
     return to_sql(moment) if moment else value
+
+
+def recent(moment: datetime | None, seconds: float, now: datetime | None = None) -> bool:
+    """Whether *moment* is less than *seconds* ago.
+
+    A time still to come was written while the server's clock was wrong: it does not count, or
+    whatever waits for it (a cooldown, the next email) would wait until that day really comes.
+    """
+    return moment is not None and -CLOCK_SLACK <= (now or utcnow()) - moment < timedelta(seconds=seconds)
 
 
 def is_past(value: str | datetime | None) -> bool:
