@@ -112,3 +112,12 @@ def test_the_page_that_saw_nobody_signs_out_unless_another_tab_kept_it(web, make
 def test_the_sign_in_page_says_what_leaving_the_box_unticked_means(web):
     page = web.get("/login").get_data(as_text=True)
     assert "Leave this unticked on a shared or public computer." in page
+
+
+@pytest.mark.parametrize("target", ["https://evil.example/", "//evil.example", "/\\evil.example", "http://[::1", "\n\n"])
+def test_the_idle_page_never_leaves_the_portal(web, make_account, target):
+    """The address came from the query unchecked: a link to the portal could send people to a copy of its sign-in."""
+    from urllib.parse import quote
+
+    _sign_in(web, make_account())
+    assert web.get("/session/idle?next=" + quote(target)).headers["Location"] == "/dashboard"

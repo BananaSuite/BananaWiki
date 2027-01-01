@@ -307,7 +307,7 @@ def session_activity():
 def session_idle():
     """Where an open page goes once nobody used it for HOSTING_IDLE_MINUTES (bananawiki.js): the session ends
     and the sign-in page replaces what was on the screen. A session another tab kept in use goes back."""
-    next_url = safe_next(request.args.get("next")) or url_for("dashboard.dashboard")
+    next_url = safe_next(url_for("dashboard.dashboard"), request.args.get("next"))
     if auth.current_account() is not None:
         seconds = auth.idle_seconds()
         if not seconds or auth.idle_for(g.auth_session) < seconds - auth.IDLE_GRACE:
