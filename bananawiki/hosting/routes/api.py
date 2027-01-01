@@ -85,7 +85,7 @@ def token_required(scope: str) -> Callable[[Callable], Callable]:
                 return _error(403, "This account is not a platform administrator.")
             if scope in api_tokens.ADMIN_SCOPES and admin_mfa_missing(account):
                 return _error(403, "Platform administrators must turn on two-step verification in the portal first.")
-            api_tokens.touch(token["id"])
+            api_tokens.touch(token)
             return view(account, token, *args, **kwargs)
 
         return wrapper

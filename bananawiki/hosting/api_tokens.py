@@ -12,7 +12,7 @@ import secrets
 from typing import Any
 
 from ..core.crypto import sha256_hex
-from ..core.timeutil import is_past, now_sql, sql_in
+from ..core.timeutil import is_past, now_sql, parse, recent, sql_in
 from . import events
 from .db import db
 from .errors import ServiceError
@@ -25,6 +25,7 @@ MAX_ACTIVE = 10
 MAX_CREATED_PER_DAY = 20
 # Days a revoked or expired token row is kept (its events stay in the moderation log).
 RETENTION_DAYS = 90
+LAST_USED_RESOLUTION_SECONDS = 60
 SCOPES = ("account:read", "instances:read", "instances:manage", "admin:read", "accounts:lookup")
 # Offered to administrators only, and refused once the account is no longer one (or lacks two-step sign-in
 # where administrators must use it). accounts:lookup finds hosting accounts for the linking tools of apps.
@@ -96,8 +97,10 @@ def lookup(raw: str | None) -> dict[str, Any] | None:
     return row
 
 
-def touch(token_id: int) -> None:
-    db.execute("UPDATE hosting_api_tokens SET last_used_at = ? WHERE id = ?", (now_sql(), token_id))
+def touch(token: dict[str, Any]) -> None:
+    """Record use, at most once a minute per token: a script's every request need not write it."""
+    if not recent(parse(token["last_used_at"]), LAST_USED_RESOLUTION_SECONDS):
+        db.execute("UPDATE hosting_api_tokens SET last_used_at = ? WHERE id = ?", (now_sql(), token["id"]))
 
 
 def list_for(account_id: str) -> list[dict[str, Any]]:

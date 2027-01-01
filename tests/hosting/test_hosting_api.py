@@ -6,6 +6,8 @@ import re
 
 import pytest
 
+from bananawiki.core.timeutil import sql_in
+
 from .hosting_support import PASSWORD
 
 
@@ -140,3 +142,17 @@ def test_unicode_form_nonce_is_rejected_without_creating_a_token(web, make_accou
                                                   "name": "invalid", "expires_in": "30", "scopes": "account:read"})
     assert response.status_code == 302
     assert query("SELECT COUNT(*) AS n FROM hosting_api_tokens", one=True)["n"] == 0
+
+
+def test_use_of_a_token_is_written_once_a_minute(portal, web, make_account, login, query, api_on):
+    login(web, make_account())
+    headers, api = _bearer(_new_token(web, ["account:read"])), portal.test_client()
+
+    def used():
+        return query("SELECT last_used_at FROM hosting_api_tokens", one=True)["last_used_at"]
+
+    assert api.get("/api/v1/me", headers=headers).status_code == 200 and used()
+    for before, written in ((sql_in(seconds=-50), False), (sql_in(seconds=-70), True)):
+        query("UPDATE hosting_api_tokens SET last_used_at = ?", (before,))
+        assert api.get("/api/v1/me", headers=headers).status_code == 200
+        assert (used() != before) is written
