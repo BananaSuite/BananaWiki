@@ -34,6 +34,7 @@ from .files import (
     write_json,
 )
 from .manager import FAILED_CONVERGENCE, PROXY_ROLLBACK, Manager, tenant_names
+from .stopping import clean_stop
 from .system import SERVICE_PATH, TenantStorageUnsupported
 
 APP_COMMANDS = ("create-admin", "reset-password", "reset-two-step", "signin-mode", "db", "jobs", "config",
@@ -606,7 +607,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
         if args.command in APP_COMMANDS:
             return run_app_command(manager, args.command, args.arguments)
-        result = dispatch(manager, args)
+        with clean_stop():
+            result = dispatch(manager, args)
         if result is not None:
             print(json.dumps(result, indent=2, default=str))
         if args.command == "install":
@@ -622,3 +624,8 @@ def main(argv: list[str] | None = None) -> int:
         if manager.config_dir.exists():
             manager.event(args.command, "failed", reason=str(error))
         return 1
+    except KeyboardInterrupt:
+        print(f"{PRODUCT}: interrupted.", file=sys.stderr)
+        if manager.config_dir.exists():
+            manager.event(args.command, "interrupted")
+        return 130

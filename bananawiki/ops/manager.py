@@ -1114,7 +1114,8 @@ class Manager:
             try:
                 self.stage(candidate, allow_unpinned=allow_unpinned and not automatic, reprepare=True)
             except BaseException as error:
-                self.record_failed(sha, "preparation", f"Release preparation failed: {error}")
+                if isinstance(error, Exception):  # not an interruption, which says nothing about the release
+                    self.record_failed(sha, "preparation", f"Release preparation failed: {error}")
                 self.event("update", "failed", revision=sha,
                            reason="Release preparation failed; the running version was left in place.",
                            **self.discard(sha))
@@ -1194,7 +1195,8 @@ class Manager:
                 self.event("update", "failed", revision=sha, reason=str(error), **self.discard(sha))
                 raise
             except BaseException as error:
-                self.record_failed(sha, "rollback", f"Rolled back: {str(error) or type(error).__name__}")
+                if isinstance(error, Exception):
+                    self.record_failed(sha, "rollback", f"Rolled back: {str(error) or type(error).__name__}")
                 self.event("update", "rolled_back", revision=sha, restored_revision=settings["revision"],
                            **self.discard(sha))
                 raise

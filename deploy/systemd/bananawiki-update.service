@@ -10,6 +10,7 @@ UMask=0077
 WorkingDirectory=/opt/bananawiki/current
 ExecStart=/usr/bin/python3 /opt/bananawiki/current/banana --root /opt/bananawiki update --automatic
 TimeoutStartSec=3600
+TimeoutStopSec=1800
 PrivateTmp=true
 Nice=10
 IOSchedulingClass=best-effort

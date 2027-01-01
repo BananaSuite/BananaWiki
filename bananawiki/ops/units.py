@@ -151,7 +151,8 @@ def _oneshot(settings: dict[str, Any], description: str, arguments: str, timeout
         "After=network-online.target\nWants=network-online.target\n\n[Service]\nType=oneshot\nUMask=0077\n"
         f"WorkingDirectory={root / 'current'}\n"
         f"ExecStart=/usr/bin/python3 {root / 'current/banana'} --root {root} {arguments}\n"
-        f"TimeoutStartSec={timeout}\nPrivateTmp=true\nNice=10\nIOSchedulingClass=best-effort\nIOSchedulingPriority=7\n"
+        # Stopped at the limit, it puts the installed release back: give it the time.
+        f"TimeoutStartSec={timeout}\nTimeoutStopSec=1800\nPrivateTmp=true\nNice=10\nIOSchedulingClass=best-effort\nIOSchedulingPriority=7\n"
     )
 
 
