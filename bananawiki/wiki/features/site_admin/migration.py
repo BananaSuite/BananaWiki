@@ -123,7 +123,11 @@ def cleanup_stale() -> int:
     removed = storage.sweep_stale_temp_files()
     cutoff = time.time() - STALE_SECONDS
     for entry in work_root().iterdir():
-        if entry.name.startswith((EXPORT_PREFIX, IMPORT_PREFIX)) and entry.stat().st_mtime < cutoff:
+        try:
+            stale = entry.name.startswith((EXPORT_PREFIX, IMPORT_PREFIX)) and entry.stat().st_mtime < cutoff
+        except OSError:  # an export or import that ended meanwhile
+            continue
+        if stale:
             shutil.rmtree(entry, ignore_errors=True)
             removed += 1
     return removed
