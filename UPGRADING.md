@@ -4,15 +4,15 @@ Updates keep the database, files, secret key and addresses. This page lists
 what needs a decision or an action; the [changelog](CHANGELOG.md) lists every
 change.
 
-## Upgrading from 1.9.8 to the next release
+## Upgrading from 1.9.8 to 1.9.9-rev2
 
 On a hosting platform, in this order:
 
 1. **The runtime agent and the portal.** The portal creates and deletes wiki
    accounts with two new tenant tasks (`create_linked_user`,
-   `delete_linked_user`). The agent is
-   updated with the release (`banana update`); until it runs the new code, the
-   page says the runtime is unavailable.
+   `delete_linked_user`). The agent is updated with the release (`banana
+   update`); until it runs the new code, the page says the runtime is
+   unavailable.
 2. **The wikis**, as usual.
 3. **BananaChat and BananaGit.** Each then needs its own switch before the
    portal can manage its accounts:
@@ -35,6 +35,11 @@ What changes without doing anything:
   if you may want to go back.
 
 A wiki on its own, without a hosting portal, needs nothing.
+
+From the next update on, `sudo bananasuite update` updates every BananaSuite
+program of the server at once ([how](docs/operations.md#every-program-at-once)).
+Right after this one, run `sudo bananawiki suite update` once: it installs the
+command.
 
 ## Upgrading from 1.9.7 to 1.9.8
 
@@ -62,15 +67,15 @@ be changed by hand. Update the portal first, then BananaChat and BananaGit.
 * The wiki database moves from schema 29 to 30 (one new setting). 1.9.7 cannot
   open it afterwards.
 
-## Upgrading from 1.8.0 to 1.9.8
+## Upgrading from 1.8.0 to 1.9.9-rev2
 
 **Start from 1.8.0** (or 1.7.6, which has the same database schema). Started
 on an older database this release stops with a message saying so, and
 changes nothing. See [Starting from a release before
 1.8.0](#starting-from-a-release-before-180).
 
-The first start migrates the wiki database from schema 19 to 30 and the
-hosting portal's from 11 to 21 (the steps are listed in
+The first start migrates the wiki database from schema 19 to 31 and the
+hosting portal's from 11 to 22 (the steps are listed in
 `bananawiki/wiki/migrations/__init__.py` and
 `bananawiki/hosting/migrations/__init__.py`). Afterwards 1.8.0 cannot open
 them, so back up first (`sudo bananawiki backup` on a managed server) if you
