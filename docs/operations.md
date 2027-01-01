@@ -109,6 +109,10 @@ BananaVibe of the person who ran `sudo` (pipx).
   attention.
 * `--only NAME` updates one program. NAME is a product or the name of its
   command.
+* **Ctrl+C** stops after the program being updated has put its installed
+  release back, which can take a few minutes. The same happens when one updater
+  is stopped, by Ctrl+C, systemd or a shutdown; the new release does not count
+  as failed, so the next update tries it again.
 
 The command appears with the first install, update or restart run by a release
 that has it. Before that, `sudo bananawiki suite update` is the same command.

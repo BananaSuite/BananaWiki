@@ -15,6 +15,27 @@
 
 * **Accounts created from the portal stay without a password.** Their holders cannot set one; an administrator of the wiki or app who does makes it an ordinary account. Wiki administrators keep the right to one, for the recovery page.
 * **An account without a password no longer stays open when it loses its hosting account.** Disconnecting it, or deleting the hosting account and keeping it, now also ends the sessions and API tokens it had in a wiki, until an administrator gives it a password or connects it again.
+* **Fixed: two open redirects.** A link to the wiki's or the portal's "signed out after inactivity" page could send the person who opened it on to another site.
+* A session that was last used while the server's clock was wrong is signed out after inactivity like any other, instead of staying open until that date.
+
+### One command updates everything
+
+* **`sudo bananasuite update`** updates every BananaSuite program installed on the server: the hosting portal, wikis, BananaChat, BananaGit and BananaVibe, in that order. `sudo bananasuite check` shows what it would do and `sudo bananasuite list` what is installed.
+* Everything is checked before anything changes. Each program still runs its own updater, with its own backup, health check, rollback and signature rules. `--only`, `--skip`, `--keep-going` and `--json` are there when you need them. See [Every program at once](docs/operations.md#every-program-at-once).
+* **Stopping an update puts the installed release back.** Ctrl+C, systemd's time limit and a shutdown used to differ: the last two could leave the wiki switched off until the next run. The new release no longer counts as failed when its update was only interrupted.
+
+### Fixed
+
+* **Scheduled Google Drive backups could stop for good** after the server's clock had been wrong, or when the record of the last one was unreadable. Notification emails, rate limits, and the waits before a restart or another confirmation email had the same flaw.
+* The clean-up jobs for attachments, chat files, page images, profile pictures, Kanban files, site exports and plugin database copies failed when a file disappeared while they ran.
+* Kanban: `due:today` and `due:tomorrow` follow the site's time zone instead of UTC.
+* Search: equal results keep their order, so paging no longer repeats or skips one.
+* Canvas export: a long word or address goes on in the next line instead of being cut off.
+* `BW_API_RATE_LIMIT` and the other operator limits: a value that is not a number falls back to the default instead of breaking every page.
+* A favicon name the file system cannot hold answers 404 instead of an error page.
+* The storage quota messages and several guides pointed at documentation that had been removed; the steps to move the wiki storage to XFS are back in [operations](docs/operations.md).
+* Screen readers and voice control find the account menu and the search forms by the words on screen.
+* The portal's API writes down a token's last use once a minute instead of at every request.
 
 ## 1.9.8 — 2026-12-30
 
