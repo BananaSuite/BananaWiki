@@ -20,7 +20,7 @@ def test_no_file_names_the_hosted_service():
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             cwd=ROOT, capture_output=True, check=True).stdout
     files = [name for name in listed.decode().split("\0") if name and (ROOT / name).is_file()]
-    assert LINKS_TO_THE_WEBSITE <= set(files), "nothing was checked"
+    assert set(files) >= LINKS_TO_THE_WEBSITE, "nothing was checked"
     found = [name for name in files if name not in LINKS_TO_THE_WEBSITE
              and DOMAIN.encode() in (ROOT / name).read_bytes().lower()]
     assert found == []

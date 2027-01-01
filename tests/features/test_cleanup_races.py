@@ -6,7 +6,6 @@ import time
 import pytest
 
 from bananawiki.wiki import storage
-from bananawiki.wiki.db import connection_scope
 
 
 @pytest.fixture
