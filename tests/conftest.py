@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import itertools
+import logging
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -104,6 +105,25 @@ def _template_key(overrides: dict[str, Any]) -> str | None:
         return repr(sorted((key, repr(value)) for key, value in overrides.items()))
     except TypeError:
         return None
+
+
+@pytest.fixture(autouse=True)
+def _own_log_handlers():
+    """Undo the process-wide logging a test sets up (a wiki's own logger, the controller's last resort).
+
+    A handler left behind writes to the stream pytest captured for that test, closed since: every later test that
+    logs then gets "Logging error" on its stderr, and the ones that check it fail depending on the order.
+    """
+    last, loggers = logging.lastResort, [logging.getLogger(), logging.getLogger("bananawiki")]
+    before = [(logger, list(logger.handlers), logger.level, logger.propagate) for logger in loggers]
+    configured = getattr(loggers[1], "_bw_configured", False)
+    yield
+    for logger, handlers, level, propagate in before:
+        logger.handlers[:] = handlers
+        logger.propagate = propagate
+        logger.setLevel(level)
+    loggers[1]._bw_configured = configured
+    logging.lastResort = last
 
 
 @pytest.fixture
