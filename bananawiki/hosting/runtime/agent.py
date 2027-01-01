@@ -1263,9 +1263,12 @@ class AgentRuntime:
         now = datetime.now()
 
         def moment(key: str) -> datetime | None:
+            """When it happened; None for a time still to come, which a wrong clock wrote: waiting for it could
+            stop the backups for years. (Local time goes back an hour in autumn: that much is normal.)"""
             try:
-                return datetime.fromisoformat(state[key])
-            except (KeyError, ValueError):
+                at = datetime.fromisoformat(state[key])
+                return at if at - now <= timedelta(hours=2) else None
+            except (KeyError, TypeError, ValueError):
                 return None
 
         attempt = moment("last_attempt")

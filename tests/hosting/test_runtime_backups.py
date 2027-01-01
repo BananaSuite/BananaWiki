@@ -1270,6 +1270,24 @@ def test_scheduled_drive_backup_runs_once_per_day(tmp_path, monkeypatch):
     assert not list(Path(runtime._cfg().archives.export_temp_dir).iterdir())
 
 
+@pytest.mark.parametrize("state", [
+    {"last_attempt": "2099-01-01T03:00:00", "last_success": "2099-01-01T03:05:00"},  # the clock was wrong then
+    {"last_attempt": 5, "last_success": None},
+    {"last_attempt": "2026-01-01T03:00:00+00:00", "last_success": "2026-01-01T03:05:00+00:00"},
+])
+def test_an_unusable_record_of_the_last_drive_backup_does_not_stop_the_next(tmp_path, monkeypatch, state):
+    runtime, _agent = make_runtime(tmp_path)
+    monkeypatch.setattr(runtime, "_drive_settings",
+                        lambda: gdrive.DriveSettings(True, "/creds.json", "folder", 7, (0, 0)))
+    runs = []
+    monkeypatch.setattr(runtime, "gdrive_backup_now", lambda: runs.append(1) or "done")
+    path = runtime._drive_state_path(runtime._cfg())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state))
+    runtime._scheduled_drive_backup(runtime._cfg())
+    assert runs == [1]
+
+
 class TimedDrive(FakeDrive):
     """Drive's side of retention: files dated by Drive's own clock (*skew* from the portal's), listed by the
     query's createdTime cutoff."""
