@@ -173,10 +173,15 @@ def is_safe_redirect(target: str | None) -> bool:
     return resolved.scheme == base.scheme and resolved.netloc == base.netloc
 
 
-def safe_next(default: str, *candidates: str | None) -> str:
-    for candidate in candidates:
-        if is_safe_redirect(candidate):
-            return candidate  # type: ignore[return-value]
+def safe_next(default: str, candidate: str | None, *others: str | None) -> str:
+    """The first of the candidates that stays on this site, or *default*, which the caller vouches for.
+
+    One candidate is required: with the address of a request passed alone it
+    was taken for the default, and returned unchecked.
+    """
+    for target in (candidate, *others):
+        if is_safe_redirect(target):
+            return target  # type: ignore[return-value]
     return default
 
 
