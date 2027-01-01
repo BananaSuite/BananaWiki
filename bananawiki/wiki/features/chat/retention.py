@@ -15,7 +15,6 @@ Removing an attachment always removes its ``file_blobs`` copy too.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -114,15 +113,7 @@ def _orphan_files(min_age_seconds: int) -> list[str]:
     folder = storage.folder_path(store.FOLDER)
     known = set(db.column("SELECT filename FROM chat_attachments"))
     known.update(db.column("SELECT filename FROM group_attachments"))
-    cutoff = time.time() - min_age_seconds
-    orphans = []
-    with os.scandir(folder) as entries:
-        for entry in entries:
-            if entry.name.startswith(".") or entry.name in known or not entry.is_file(follow_symlinks=False):
-                continue
-            if entry.stat(follow_symlinks=False).st_mtime < cutoff:
-                orphans.append(entry.name)
-    return orphans
+    return [name for name in storage.older_files(folder, time.time() - min_age_seconds) if name not in known]
 
 
 def housekeeping(*, min_age_seconds: int = ORPHAN_MIN_AGE_SECONDS) -> dict[str, int]:
