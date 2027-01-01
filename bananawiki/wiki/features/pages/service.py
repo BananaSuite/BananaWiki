@@ -907,7 +907,7 @@ def search(query: str, *, user: dict[str, Any] | None = None, limit: int = 20, o
             rows = db.all(
                 f"SELECT p.id, p.title, p.slug, p.category_id, p.last_edited_at, bm25(pages_fts, 8.0, 1.0) AS score "
                 f"FROM pages_fts JOIN pages p ON p.id = pages_fts.rowid "
-                f"WHERE pages_fts MATCH ? AND {where} ORDER BY score LIMIT ? OFFSET ?",
+                f"WHERE pages_fts MATCH ? AND {where} ORDER BY score, p.id LIMIT ? OFFSET ?",
                 [match, *params, limit, offset],
             )
         snippets = excerpts([] if titles_only else phrases, [row["id"] for row in rows], 14)
@@ -923,6 +923,6 @@ def search(query: str, *, user: dict[str, Any] | None = None, limit: int = 20, o
         return db.all(
             f"SELECT p.id, p.title, p.slug, p.category_id, p.last_edited_at, substr(p.content, 1, 240) AS snippet, "
             f"0 AS score FROM pages p WHERE {field} AND {where} "
-            f"ORDER BY CASE WHEN p.title LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, p.title COLLATE NOCASE LIMIT ? OFFSET ?",
+            f"ORDER BY CASE WHEN p.title LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, p.title COLLATE NOCASE, p.id LIMIT ? OFFSET ?",
             [*like_params, *params, like, limit, offset],
         )
