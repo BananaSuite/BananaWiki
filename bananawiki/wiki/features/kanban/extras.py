@@ -189,11 +189,9 @@ def sweep_orphan_files(min_age_seconds: int = 3600) -> int:
     known = set(db.column("SELECT filename FROM kanban_ticket_attachments"))
     removed = 0
     cutoff = time.time() - min_age_seconds
-    for path in folder.iterdir():
-        if not path.is_file() or path.name.startswith(".") or path.name in known:
-            continue
-        if path.stat().st_mtime < cutoff:
-            storage.delete(store.FOLDER, path.name)
+    for name in storage.older_files(folder, cutoff):
+        if name not in known:
+            storage.delete(store.FOLDER, name)
             removed += 1
     return removed
 
