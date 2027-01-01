@@ -50,10 +50,11 @@ def test_new_installations_have_external_plugins_off(app_factory, tmp_path, make
     assert row(app, "uploaded") is None
 
 
-def test_an_upgraded_installation_with_plugins_keeps_them(app_factory, tmp_path, caplog):
+def test_an_upgraded_installation_with_plugins_keeps_them(app_factory, tmp_path, caplog, monkeypatch):
     install_folder(tmp_path, HELLO_PLUGIN)
     first = _build(app_factory, tmp_path, BW_ALLOW_EXTERNAL_PLUGINS="1")
     set_row(first, "hello_plugin", True)
+    monkeypatch.setattr(logging.getLogger("bananawiki"), "propagate", True)  # the first wiki of a process sets it off
     with caplog.at_level(logging.WARNING, logger="bananawiki.plugins"):
         app = _build(app_factory, tmp_path)
     assert app.extensions["bananawiki.plugins"].allowed is True
