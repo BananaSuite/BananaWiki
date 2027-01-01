@@ -52,6 +52,11 @@ class HostingLimiter(SqlLimiter):
     TABLE = "hosting_rate_limit_hits"
 
 
+def prune() -> int:
+    """Forget the hits of over a day ago, and those of a time still to come (see SqlLimiter.prune)."""
+    return HostingLimiter(_session()).prune()
+
+
 def hit(bucket: str, limit: int, window: int, key: str | None = None) -> bool:
     """Record one hit; False when *key* (default: the client's network, see below) is over the limit."""
     return HostingLimiter(_session()).hit(key or client_network(), bucket, limit, window)

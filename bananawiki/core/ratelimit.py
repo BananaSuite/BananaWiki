@@ -17,7 +17,7 @@ import time
 from collections import OrderedDict, deque
 
 from .sqlite import Session
-from .timeutil import sql_in
+from .timeutil import CLOCK_SLACK, sql_in, to_sql, utcnow
 
 
 class MemoryLimiter:
@@ -129,7 +129,10 @@ class SqlLimiter:
         self.db.execute(f"DELETE FROM {self.TABLE} WHERE ip = ? AND bucket = ?", (key, bucket))
 
     def prune(self, older_than_seconds: int = 86400) -> int:
+        """Forget old hits, and those of a time still to come: a wrong clock left them, and they would count
+        against their address until that day."""
         cursor = self.db.execute(
-            f"DELETE FROM {self.TABLE} WHERE hit_at < ?", (sql_in(seconds=-older_than_seconds),)
+            f"DELETE FROM {self.TABLE} WHERE hit_at < ? OR hit_at > ?",
+            (sql_in(seconds=-older_than_seconds), to_sql(utcnow() + CLOCK_SLACK)),
         )
         return cursor.rowcount

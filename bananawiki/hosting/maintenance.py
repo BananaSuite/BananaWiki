@@ -59,6 +59,7 @@ from . import (
     email,
     events,
     instances,
+    limits,
     notifications,
     signouts,
 )
@@ -105,7 +106,7 @@ def _per_account(name: str, step: str, ids: list[str], action: Callable[[str], A
 
 
 def _prune() -> None:
-    db.execute("DELETE FROM hosting_rate_limit_hits WHERE hit_at < ?", (sql_in(days=-1),))
+    limits.prune()
     db.execute("DELETE FROM hosting_login_attempts WHERE attempted_at < ?", (sql_in(days=-1),))
     db.execute("DELETE FROM hosting_account_sessions WHERE expires_at < ? OR revoked_at < ?",
                (sql_in(days=-30), sql_in(days=-30)))

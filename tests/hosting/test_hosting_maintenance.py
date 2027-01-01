@@ -284,3 +284,11 @@ def test_maintenance_shim_delegates(monkeypatch):
     except SystemExit as exit_:
         assert exit_.code == 0
     assert seen == {"called": True}
+
+
+def test_pass_forgets_counters_that_are_over_or_still_to_come(portal, query):
+    """A hit dated years ahead (the clock was wrong) would count against its address until that day."""
+    for key, moment in (("old", sql_in(days=-2)), ("now", sql_in()), ("ahead", "2099-01-01 00:00:00")):
+        query("INSERT INTO hosting_rate_limit_hits (ip, bucket, hit_at) VALUES (?, 'login', ?)", (key, moment))
+    maintenance.run_once(portal)
+    assert [row["ip"] for row in query("SELECT ip FROM hosting_rate_limit_hits WHERE bucket = 'login'")] == ["now"]

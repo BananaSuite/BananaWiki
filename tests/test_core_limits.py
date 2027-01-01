@@ -214,3 +214,18 @@ def test_logged_values_cannot_start_a_new_log_line():
     assert one_line("acme\r\n2026-10-09 ERROR forged") == "acme  2026-10-09 ERROR forged"
     assert one_line(42) == "42"
     assert one_line is logformat.one_line, "one helper, which the standard-library-only controller can import too"
+
+
+def test_old_hits_and_those_of_a_time_still_to_come_are_forgotten(app, db):
+    """A hit dated years ahead (the clock was wrong) would lock its address out until that day."""
+    for key, moment in (("old", "2020-01-01 00:00:00"), ("ahead", "2099-01-01 00:00:00")):
+        db.execute("INSERT INTO rate_limit_hits (ip, bucket, hit_at) VALUES (?, 'login:ip', ?)", (key, moment))
+
+    def prune():
+        limiter = SqlLimiter(wiki_db.session)
+        limiter.record("now", "login:ip")
+        assert limiter.exceeded("ahead", "login:ip", 1, 60)
+        assert limiter.prune(3600) == 2
+        assert limiter.exceeded("now", "login:ip", 1, 60) and not limiter.exceeded("ahead", "login:ip", 1, 60)
+
+    in_app(app, prune)
