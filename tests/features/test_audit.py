@@ -64,6 +64,16 @@ def test_retention_prunes_old_entries(app, owner_client, db, monkeypatch):
     assert pruned is not None and '"deleted": 1' in pruned["details"], "pruning leaves a trace"
 
 
+def test_an_unusable_retention_falls_back_to_a_year(app, client, monkeypatch):
+    """"²" is a digit to Python but no number: it used to fail every page."""
+    from bananawiki.wiki import settings
+
+    for value, days in (("²", 365), ("-5", 365), ("many", 365), (" 30 ", 30)):
+        monkeypatch.setenv("BW_AUDIT_RETENTION_DAYS", value)
+        assert settings.fixed_values()["audit_log_retention_days"] == days
+        assert client.get("/login").status_code == 200
+
+
 def test_disabled_feature_records_nothing(app, client, make_user, login, db):
     with app.test_request_context(), connection_scope():
         registry.set_enabled("audit", False)

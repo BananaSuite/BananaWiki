@@ -13,6 +13,7 @@ from typing import Any
 from flask import current_app, g, has_request_context
 
 from ..core import crypto
+from ..core.numbers import ascii_int
 from ..core.sqlite import column_names
 from ..core.timeutil import is_future
 from .db import db
@@ -56,8 +57,8 @@ def fixed_values() -> dict[str, Any]:
     for name, value in FIXED.items():
         if isinstance(value, tuple):
             variable, default = value
-            raw = os.environ.get(variable, "").strip()
-            values[name] = int(raw) if raw.isdigit() else default
+            number = ascii_int(os.environ.get(variable, "").strip())
+            values[name] = default if number is None else number
         else:
             values[name] = value
     return values
