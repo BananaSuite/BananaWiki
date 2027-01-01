@@ -317,13 +317,9 @@ def delete_orphan_files(min_age_seconds: int = ORPHAN_MIN_AGE_SECONDS) -> int:
     cutoff = time.time() - min_age_seconds
     known = set(db.column("SELECT filename FROM page_attachments"))
     removed = 0
-    with os.scandir(folder) as entries:
-        for entry in entries:
-            if entry.name.startswith(".") or entry.name in known or not entry.is_file(follow_symlinks=False):
-                continue
-            if entry.stat(follow_symlinks=False).st_mtime > cutoff:
-                continue
-            storage.delete(FOLDER, entry.name)
+    for name in storage.older_files(folder, cutoff):
+        if name not in known:
+            storage.delete(FOLDER, name)
             removed += 1
     return removed
 
