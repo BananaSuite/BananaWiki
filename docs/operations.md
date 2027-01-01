@@ -85,6 +85,36 @@ too slowly, for `BW_WRITE_TIMEOUT` seconds and was disconnected (see
 
 ## Updates
 
+### Every program at once
+
+```sh
+sudo bananasuite check     # what would be updated; changes nothing
+sudo bananasuite update    # update everything installed on this server
+sudo bananasuite list
+```
+
+It finds BananaWiki (wikis and the hosting portal), BananaChat and BananaGit
+from what their installers leave behind, whatever they were named, and the
+BananaVibe of the person who ran `sudo` (pipx).
+
+* **Everything is checked first.** When one program cannot be checked, nothing
+  is changed: fix it, leave it out with `--skip NAME`, or update the others
+  with `--keep-going`.
+* **Order:** the hosting portal, wikis, BananaChat, BananaGit, BananaVibe.
+  Each runs its own updater, with its own backup, health check, rollback,
+  update source and signature rules. A failed update stops the rest unless you
+  add `--keep-going`.
+* **Answer:** a table of what is installed now, or `--json`. Exit code 0 means
+  everything is current, 1 that nothing could be done, 2 that something needs
+  attention.
+* `--only NAME` updates one program. NAME is a product or the name of its
+  command.
+
+The command appears with the first install, update or restart run by a release
+that has it. Before that, `sudo bananawiki suite update` is the same command.
+Programs installed another way (Docker Compose, a checkout started by hand)
+are not found.
+
 ### Managed servers
 
 ```sh
