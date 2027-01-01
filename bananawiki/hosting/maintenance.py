@@ -50,7 +50,18 @@ from flask import Flask
 
 from ..core import logformat
 from ..core.timeutil import now_sql, sql_in
-from . import accounts, api_tokens, attention, domains, email, events, instances, notifications, signouts
+from . import (
+    accounts,
+    api_tokens,
+    attention,
+    connected,
+    domains,
+    email,
+    events,
+    instances,
+    notifications,
+    signouts,
+)
 from .db import connection_scope, db
 
 log = logging.getLogger("bananawiki.hosting.maintenance")
@@ -60,9 +71,10 @@ _stop = threading.Event()
 def _delete_account(account_id: str) -> None:
     accounts.check_deletable(account_id)
     # What the administrator chose when scheduling it, for the account's accounts in the wikis and apps.
-    linked = accounts.linked_choice((accounts.get(account_id) or {}).get("pending_deletion_linked"))
+    account = accounts.get(account_id) or {}
+    linked = accounts.linked_choice(account.get("pending_deletion_linked"))
     instances.terminate_all(account_id, actor_id=None)
-    accounts.delete(account_id, linked=linked)
+    accounts.delete(account_id, linked=linked, choices=connected.load_choices(account.get("pending_deletion_choices")))
 
 
 def _per_account(name: str, step: str, ids: list[str], action: Callable[[str], Any]) -> int:
@@ -101,6 +113,7 @@ def _prune() -> None:
     db.execute("DELETE FROM hosting_oauth_access_tokens WHERE expires_at < ?", (now_sql(),))
     api_tokens.prune()
     signouts.prune()
+    connected.prune()
     email.prune()
 
 

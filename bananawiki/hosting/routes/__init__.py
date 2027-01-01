@@ -6,7 +6,17 @@ from flask import Flask
 
 
 def register(app: Flask) -> None:
-    from . import account, admin, admin_links, api, auth, dashboard, oauth, public  # noqa: F401 - admin_links adds views to admin
+    from . import (  # noqa: F401 - admin_connected and admin_links add views to admin
+        account,
+        admin,
+        admin_connected,
+        admin_links,
+        api,
+        auth,
+        dashboard,
+        oauth,
+        public,
+    )
 
     for module in (public, auth, account, dashboard, admin, api, oauth):
         app.register_blueprint(module.bp)

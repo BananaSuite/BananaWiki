@@ -17,7 +17,16 @@ from pathlib import Path
 from typing import Any
 
 from ...core.timeutil import utcnow
-from . import DomainCheck, LogTail, RuntimeFailure, TenantSpec, TenantStatus, WikiAccount, WikiUser
+from . import (
+    DomainCheck,
+    LogTail,
+    MadeAccount,
+    RuntimeFailure,
+    TenantSpec,
+    TenantStatus,
+    WikiAccount,
+    WikiUser,
+)
 
 
 @dataclass
@@ -202,6 +211,34 @@ class FakeRuntime:
             raise RuntimeFailure("user_not_found", wiki_user_id)
         link = tenant.links.pop(wiki_user_id, None)
         return link["account_id"] if link else None
+
+    def create_linked_user(self, spec: TenantSpec, *, username: str, role: str, account_id: str,
+                           portal_username: str, similar: bool, actor: str) -> MadeAccount:
+        self._record("create_linked_user", username)
+        tenant = self._tenant(spec)
+        theirs = next((uid for uid, link in tenant.links.items() if link["account_id"] == account_id), None)
+        if theirs is not None:
+            return MadeAccount(theirs, theirs, "already_linked")
+        taken = {name.lower() for name in tenant.users}
+        free = next(name for name in (username, *(f"{username}{n}" for n in range(2, 100))) if name.lower() not in taken)
+        if free != username and not similar:
+            return MadeAccount(reason="username_taken", suggestion=free)
+        tenant.users[free] = WikiUser(free, role, "2026-01-01 00:00:00")
+        tenant.passwordless.add(free)
+        tenant.links[free] = {"account_id": account_id, "portal_username": portal_username,
+                              "linked_at": "2026-01-01 00:00:00"}
+        return MadeAccount(free, free)
+
+    def delete_linked_user(self, spec: TenantSpec, wiki_user_id: str, *, account_id: str, actor: str) -> str:
+        self._record("delete_linked_user", wiki_user_id)
+        tenant = self._tenant(spec)
+        if wiki_user_id not in tenant.users or tenant.links.get(wiki_user_id, {}).get("account_id") != account_id:
+            return "not_linked"
+        admins = [user.username for user in tenant.users.values() if user.role in ("admin", "owner")]
+        if admins == [wiki_user_id]:
+            return "last_admin"
+        del tenant.users[wiki_user_id], tenant.links[wiki_user_id]
+        return ""
 
     def set_user_password(self, spec: TenantSpec, username: str, password: str, role: str) -> None:
         self._record("set_user_password", username)

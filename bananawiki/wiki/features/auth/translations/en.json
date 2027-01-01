@@ -281,6 +281,7 @@
   "auth.methods.hosting": "{signin}",
   "auth.methods.hosting_about": "{signin} is the sign-in service of {portal}: you sign in with your {portal} account, and this wiki never sees its password.",
   "auth.password.closed": "This wiki only takes {signin} sign-ins, so accounts have no password here.",
+  "auth.password.sso_only": "A hosting administrator made this account. It opens only with {signin}, so it has no password.",
   "auth.password.prompt": "This wiki takes passwords again. Set one below to sign in with your username too.",
   "auth.password.setup.link_intro": "No password yet?",
   "auth.password.setup.link": "Set one with {signin}",

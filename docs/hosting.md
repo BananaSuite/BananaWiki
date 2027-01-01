@@ -1037,6 +1037,85 @@ wiki's container, so each view counts against a per-network limit):
   `platform`, refused while an active administrator or owner of the wiki has
   no link.
 
+### Connected accounts
+
+**Admin → Accounts → an account → Connected accounts** lists the account's
+accounts in the apps (BananaChat, BananaGit, …) and wikis, at most one in each,
+and manages them.
+
+* **Create account** (an app) or **Create an account in a wiki** (by its
+  address, with a role): the administrator types the username, which can be the
+  same as on the portal or any other. With **If it is taken, use a similar
+  one** ticked the app or wiki picks the closest free name (`jane2`); otherwise
+  it refuses and names a free one. An account that already exists is never
+  connected by its name: that takes its own password, or the
+  [account links](#account-links) of the wiki or app.
+* **No passwords.** The new account has none and is connected at once. Its
+  holder cannot set one (in BananaGit, nor have one reset by email), so a
+  borrowed session or mailbox never becomes a second way in around the portal
+  and its two-step verification. The first sign-in still asks for their
+  consent. An administrator of the wiki or app who sets a password makes it an
+  ordinary account. A wiki's administrators and owner may set one, because the
+  recovery page needs it. The dialog warns when the hosting account does not
+  use two-step verification.
+* **Disconnect** asks what happens to the account there:
+  * *Keep it, without an owner*: it stays with everything it made. Without a
+    password it is closed: its sessions and API tokens end, and BananaGit also
+    disables its sign-in, which stops its SSH keys and access tokens, until an
+    administrator there gives it a password or connects it again. With a
+    password it goes on as an ordinary account.
+  * *Delete it too*: as **Delete**.
+* **Delete** deletes the account there and keeps the hosting account. What it
+  wrote stays, credited to a deleted account. The last administrator of a wiki
+  or app is never deleted, nor a BananaGit user who owns repositories or
+  packages or belongs to an organization; the page says so beforehand.
+* Everything is in the moderation log (`connected.created`,
+  `connected.unlinked`, `connected.deleted`, and `oauth.admin_unlinked` for a
+  wiki) and in the log of the wiki or app. **Tell the person by email** sends a
+  message with the address and the username.
+
+Wikis are changed at once, through the runtime. Apps take a few seconds: they
+ask the portal what to do, and the page waits for the answer.
+
+**Both sides have to allow it for an app:**
+
+| Where | Switch | Starts |
+| --- | --- | --- |
+| Portal | **Admin → Apps → the app → Accounts managed from the portal** | On for approved apps an administrator registered, off for the others |
+| BananaChat | **Admin → Settings → Sign-in → Let hosting administrators manage accounts here** | Off |
+| BananaGit | `[bananagit] PORTAL_MANAGES_ACCOUNTS = true` in `app.ini` | Off |
+
+It works whatever the app's own sign-up setting says, so BananaGit can keep
+registration closed. Switching it on means that the portal's administrators can
+create and delete accounts in the app: do it only for a portal you run or trust
+with that. They never become administrators of the app this way.
+
+**For an app of your own.** The app asks for its tasks every few seconds with
+its client credentials (HTTP Basic), as it asks for sign-outs. The portal never
+opens a connection to it.
+
+* `GET /oauth/accounts/tasks` (add `?scope=email` to be told the confirmed
+  email address of the accounts to create) answers
+  `{"tasks": [{"id", "action", "account_id", "portal_username", "username",
+  "similar", "user_id", "created_at", "expires_at"}]}`, or 403
+  `accounts_not_managed` while the portal's switch is off. `account_id` is the
+  `sub` of the sign-in, `action` is:
+  * `check`: nothing to do, just say which account it is connected to;
+  * `create`: create `username` without a password and connect it. When the
+    name cannot be used, take a similar one if `similar` is true, else refuse;
+  * `unlink` and `delete`: only when the connected account is `user_id`.
+* `POST /oauth/accounts/tasks/<id>` with `{"status": "done" | "refused",
+  "reason", "suggestion", "user"}`. `user` is the account connected afterwards
+  (`{"id", "username", "has_password", "is_admin", "blocker", "linked_at"}`)
+  or null; `blocker` is why it could not be deleted, if so. Reasons:
+  `username_taken`, `username_invalid`, `already_linked`, `account_linked`,
+  `not_linked`, `signin_off`, `account_inactive`, `last_admin`, `protected`,
+  `owns_repositories`, `in_organizations`, `owns_packages` and `failed`.
+* A task is listed until it is answered or 10 minutes old, so carrying one out
+  twice must change nothing. An app sees and answers only its own tasks. The
+  portal offers the buttons only while the app has asked in the last 90
+  seconds: an app that does not want this simply does not ask.
+
 ### How members sign in to a wiki
 
 A wiki signs its members in with their wiki accounts, with hosting accounts, or
@@ -1168,7 +1247,9 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
 
 * accounts: approve, deny, suspend, delete, act as the account
   ([time-limited](#acting-as-an-account)), promote, flag email,
-  remove the email address (while addresses are not required);
+  remove the email address (while addresses are not required), and create,
+  disconnect and delete its accounts in the wikis and apps
+  ([Connected accounts](#connected-accounts));
 * wikis: every lifecycle action above plus suspend (the expiry clock stops),
   extend, set storage limits and upload policy, move between owners,
   duplicate, restart, bulk actions, import an archive (chunked upload),
@@ -1227,8 +1308,10 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   account or it allowed an app (BananaChat, BananaGit, …), listed by name:
   * **Keep them, unlinked** (the default): each wiki and app ends the
     account's sessions and drops the link shortly after; its account there
-    stays as an ordinary account (its own password, if it has one, still
-    works). Event reason `deleted`.
+    stays. With a password of its own it goes on as an ordinary account;
+    without one it is closed until an administrator there gives it one or
+    connects it again (as after [Disconnect](#connected-accounts)). Event
+    reason `deleted`.
   * **Delete them too**: each wiki and app deletes its account within a
     minute. What it wrote stays: wiki pages and their history show
     *Deleted account* as the author, BananaGit shows *Ghost* on its issues,
@@ -1239,10 +1322,12 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
     app's audit log or BananaGit's system notices say why). Event reason
     `deleted_everywhere`; the portal's moderation history records
     `account.deleted_everywhere` instead of `account.deleted`.
+  * **Choose for each one**: one of the two for each wiki and app.
 
 An account with neither gets a plain confirmation. A scheduled deletion
-remembers the choice (`accounts.pending_deletion_linked`, portal schema 19) and
-applies it when the time is up; cancelling it forgets it. On the command line,
+remembers the choice (`accounts.pending_deletion_linked`, portal schema 19, and
+`accounts.pending_deletion_choices`, schema 22, for single ones) and applies it
+when the time is up; cancelling it forgets it. On the command line,
 `bananawiki hosting-admin account delete NAME --linked delete` deletes them too
 (`keep` is the default). The bulk action has an *Also delete their accounts in
 the wikis and apps* box.

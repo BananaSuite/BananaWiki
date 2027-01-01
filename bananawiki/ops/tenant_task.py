@@ -438,11 +438,112 @@ def link_users(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
     return {"linked": linked, "refused": refused}
 
 
+def _signin_mode(cfg: Any, db: Any) -> str:
+    """How members sign in, as the wiki works it out (``signin_modes.current``)."""
+    return cfg.platform_signin_mode or str(db.scalar("SELECT signin_mode FROM site_settings WHERE id = 1") or "both")
+
+
+def _name_problem(db: Any, name: str) -> str:
+    """Why *name* cannot be given to a new account ("" when it can), by the wiki's own rules: reserved names,
+    and names an account gave up in a rename, are not free."""
+    from bananawiki.wiki.accounts import RESERVED_USERNAMES
+
+    if not USERNAME.fullmatch(name) or name.lower() in RESERVED_USERNAMES:
+        return "username_invalid"
+    taken = db.scalar("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (name,)) or \
+        db.scalar("SELECT 1 FROM username_history WHERE old_username = ? COLLATE NOCASE", (name,))
+    return "username_taken" if taken else ""
+
+
+def _similar_name(db: Any, name: str) -> str:
+    """The closest free name: ``jane2``, ``jane3``..., then with a random end."""
+    base = name[:46]
+    for number in range(2, 100):
+        if not _name_problem(db, f"{base}{number}"):
+            return f"{base}{number}"
+    while True:
+        candidate = f"{base[:42]}_{secrets.token_hex(3)}"
+        if not _name_problem(db, candidate):
+            return candidate
+
+
+def create_linked_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
+    """Create an account without a password and link it to a hosting account, in one transaction.
+
+    It opens only through the portal's sign-in (``users.sso_only``): its stored hash is that of a random value
+    nobody knows. A refusal changes nothing and is an answer, not an error: ``reason``, with a free name in
+    ``suggestion``, or the account the hosting account already has here.
+    """
+    username, account_id = _text(request, "username", limit=50).strip(), _text(request, "account_id", limit=128)
+    portal_username = _text(request, "portal_username", limit=MAX_FIELD, required=False)
+    role = request.get("role", "user")
+    if role not in ("user", "editor", "admin"):
+        raise TaskError("invalid", "unknown role")
+    if not _ACCOUNT_ID.fullmatch(account_id):
+        raise TaskError("invalid", "invalid account id")
+    actor = _actor(request)
+    hashed = _hash(cfg, secrets.token_urlsafe(32))
+    with _session(cfg) as db, db.transaction():
+        mine = db.one("SELECT u.id, u.username FROM platform_oauth_links l JOIN users u ON u.id = l.user_id "
+                      "WHERE l.account_id = ?", (account_id,))
+        if mine is not None:
+            return {"reason": "already_linked", "user_id": mine["id"], "username": mine["username"]}
+        if _signin_mode(cfg, db) == "local":
+            return {"reason": "signin_off"}
+        problem = _name_problem(db, username)
+        if problem:
+            # A reserved name ("admin") has a free one next to it too; one the wiki cannot store has none.
+            similar = _similar_name(db, username) if USERNAME.fullmatch(username) else ""
+            if not similar or not request.get("similar"):
+                return {"reason": problem, "suggestion": similar}
+            username = similar
+        user = {"id": _new_user_id(db), "username": username}
+        db.insert("users", {**user, "password": hashed, "password_set": 0, "sso_only": 1, "role": role,
+                            "intro_required": int(bool(db.scalar(
+                                "SELECT new_user_intro_enabled FROM site_settings WHERE id = 1"))),
+                            "created_at": _now()})
+        db.execute("INSERT INTO platform_oauth_links (account_id, user_id, portal_username, linked_at) "
+                   "VALUES (?, ?, ?, ?)", (account_id, user["id"], portal_username, _now()))
+        via = {"username": username, "via": "hosting administrator", "hosting_admin": actor}
+        _audit(db, "user.created", user, {**via, "role": role})
+        _audit(db, "user.platform_linked", user, {**via, "rule": "created"})
+    return {"user_id": user["id"], "username": username}
+
+
+def delete_linked_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
+    """Delete an account while it is linked to the hosting account the request names, as :func:`remove_user`.
+
+    As when a hosting account is deleted with its accounts, the last owner or administrator and a protected
+    account stay; the refusal is an answer (``reason``) and changes nothing.
+    """
+    user_id, account_id = _text(request, "user_id", limit=128), _text(request, "account_id", limit=128)
+    with _session(cfg) as db, db.transaction():
+        user = db.one("SELECT u.* FROM users u JOIN platform_oauth_links l ON l.user_id = u.id "
+                      "WHERE u.id = ? AND l.account_id = ?", (user_id, account_id))
+        if user is None:
+            return {"reason": "not_linked"}
+        if user["is_superuser"]:
+            return {"reason": "protected"}
+        if user["role"] == "owner" and db.scalar("SELECT COUNT(*) FROM users WHERE role = 'owner'") <= 1:
+            return {"reason": "last_admin"}
+        if user["role"] in ("admin", "owner") and not user["suspended"] and db.scalar(
+                "SELECT COUNT(*) FROM users WHERE role IN ('admin', 'owner') AND suspended = 0") <= 1:
+            return {"reason": "last_admin"}
+        _audit(db, "user.deleted", user, {"username": user["username"], "via": "hosting administrator",
+                                          "hosting_admin": _actor(request)})
+        _delete_user(cfg, db, user["id"])
+    return {}
+
+
 def unlink_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
-    """Drop a wiki account's link to a hosting account and end the sessions that came through it."""
+    """Drop a wiki account's link to a hosting account and end the sessions that came through it.
+
+    An account without a password (made from the portal, or at a first sign-in through it) opens for nobody
+    then, until an administrator here gives it one: its other sessions and its API tokens end too.
+    """
     user_id = _text(request, "user_id", limit=128)
     with _session(cfg) as db, db.transaction():
-        user = db.one("SELECT id, username FROM users WHERE id = ?", (user_id,))
+        user = db.one("SELECT id, username, password_set FROM users WHERE id = ?", (user_id,))
         if user is None:
             raise TaskError("user_not_found", user_id)
         account_id = db.scalar("SELECT account_id FROM platform_oauth_links WHERE user_id = ?", (user_id,))
@@ -450,6 +551,8 @@ def unlink_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
         ended = db.execute("UPDATE user_sessions SET revoked_at = ?, revoked_reason = 'platform_signout' "
                            "WHERE user_id = ? AND revoked_at IS NULL AND auth_method LIKE 'platform_oauth%'",
                            (_now(), user_id)).rowcount
+        if account_id is not None and not user["password_set"]:
+            _revoke(db, [user_id])
         if account_id is not None:
             _audit(db, "user.platform_unlinked", user, {"username": user["username"], "via": "hosting administrator",
                                                         "hosting_admin": _actor(request)})
@@ -482,9 +585,6 @@ def remove_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
 
     Without the wiki application, the boards get no activity or history entry for it.
     """
-    from bananawiki.wiki.accounts import hand_over_canvases
-    from bananawiki.wiki.features.kanban.service import release
-
     username = _username(request)
     with _session(cfg) as db, db.transaction():
         user = db.one("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE", (username,))
@@ -492,14 +592,21 @@ def remove_user(cfg: Any, request: dict[str, Any]) -> dict[str, Any]:
             raise TaskError("user_not_found", username)
         if user["role"] == "owner":
             raise TaskError("protected_user", username)
-        release(db, user["id"])
-        hand_over_canvases(db, user["id"])
-        # As the chat feature does (groups.forget_addresses): group messages stay, their addresses go.
-        db.execute("UPDATE group_messages SET ip_address = '' WHERE sender_id = ?", (user["id"],))
-        files = _erase_conversations(db, user["id"])
-        db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
-        db.after_commit(lambda: _remove_chat_files(cfg, files))
+        _delete_user(cfg, db, user["id"])
     return {}
+
+
+def _delete_user(cfg: Any, db: Any, user_id: str) -> None:
+    from bananawiki.wiki.accounts import hand_over_canvases
+    from bananawiki.wiki.features.kanban.service import release
+
+    release(db, user_id)
+    hand_over_canvases(db, user_id)
+    # As the chat feature does (groups.forget_addresses): group messages stay, their addresses go.
+    db.execute("UPDATE group_messages SET ip_address = '' WHERE sender_id = ?", (user_id,))
+    files = _erase_conversations(db, user_id)
+    db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    db.after_commit(lambda: _remove_chat_files(cfg, files))
 
 
 def _erase_conversations(db: Any, user_id: str) -> list[str]:
@@ -786,6 +893,7 @@ ACTIONS: dict[str, Callable[[Any, dict[str, Any]], dict[str, Any]]] = {
     "remove_user": remove_user, "reset_admin": reset_admin, "analytics": analytics, "apply_policy": apply_policy,
     "quarantine": quarantine, "snapshot": snapshot, "restore_db": restore_db, "discard": discard,
     "list_links": list_links, "link_users": link_users, "unlink_user": unlink_user,
+    "create_linked_user": create_linked_user, "delete_linked_user": delete_linked_user,
 }
 
 

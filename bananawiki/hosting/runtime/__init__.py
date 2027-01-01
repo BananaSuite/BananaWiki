@@ -280,6 +280,21 @@ class WikiAccount:
 
 
 @dataclass(frozen=True)
+class MadeAccount:
+    """A wiki's answer to :meth:`Runtime.create_linked_user`: the account it made, or why it refused.
+
+    ``reason`` is empty, or ``username_taken`` (with a free name in ``suggestion``), ``username_invalid``,
+    ``already_linked`` (the hosting account has an account there: ``username``) or ``signin_off`` (the wiki's
+    administrators take only its own accounts, so nobody could open it).
+    """
+
+    user_id: str = ""
+    username: str = ""
+    reason: str = ""
+    suggestion: str = ""
+
+
+@dataclass(frozen=True)
 class DomainCheck:
     """Result of the DNS checks for a custom domain claim.
 
@@ -446,7 +461,19 @@ class Runtime(Protocol):
 
     def unlink_user(self, spec: TenantSpec, wiki_user_id: str, *, actor: str) -> str | None:
         """Drop the wiki account's link (and end its sessions that came through it); returns the hosting
-        account id it was linked to, or None. Raises ``user_not_found``."""
+        account id it was linked to, or None. An account without a password also loses its other sessions and
+        its API tokens: nobody can open it. Raises ``user_not_found``."""
+
+    def create_linked_user(self, spec: TenantSpec, *, username: str, role: str, account_id: str,
+                           portal_username: str, similar: bool, actor: str) -> MadeAccount:
+        """Create a wiki account without a password and link it to the hosting account *account_id* in one step
+        (:class:`MadeAccount`). With *similar*, a name that is taken becomes the closest free one. *role* is
+        user/editor/admin. Audited in the wiki as made by *actor*."""
+
+    def delete_linked_user(self, spec: TenantSpec, wiki_user_id: str, *, account_id: str, actor: str) -> str:
+        """Delete the wiki account *wiki_user_id* while it is linked to *account_id*, handing over what others
+        need as :meth:`remove_user` does; returns "" or why the wiki refused: ``not_linked`` (linked to another
+        account or none meanwhile, or gone), ``last_admin`` or ``protected``."""
 
     def reset_admin_password(self, spec: TenantSpec, admin_username: str, new_password: str) -> str:
         """Set *new_password* (with ``force_password_change=1``) on the user

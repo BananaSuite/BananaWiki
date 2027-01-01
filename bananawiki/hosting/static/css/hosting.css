@@ -467,6 +467,14 @@ fieldset.plain:disabled > .field > label { opacity: .65; }
   border-radius: var(--radius); background: transparent; color: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .alert__close:hover { background: var(--surface-3); }
 
+/* Dialogs (<dialog>, opened with data-dialog-open): one question or a short form over the page. */
+.dialog { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.1rem 1.2rem 1.2rem; overflow-y: auto;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-box); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.dialog .form { max-width: none; }
+.dialog h2 { margin: 0; color: var(--heading); font-size: 1.05rem; overflow-wrap: anywhere; }
+.dialog .alert { margin: 0; }
+
 /* Tables: ruled rows on a surface, small muted column names */
 .table-wrap { max-width: 100%; overflow-x: auto; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: var(--radius-box);
   background: var(--row); }

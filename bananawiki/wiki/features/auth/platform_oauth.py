@@ -31,7 +31,9 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   the link was made after it, and then ends every platform session of the
   linked account up to the time it is applied (they all came through it).
   A deleted portal account (``deleted``) has its link dropped the same way:
-  the wiki account stays, as an ordinary account of this wiki. When the
+  the wiki account stays, as an ordinary account of this wiki (one without a
+  password stays closed until an administrator here gives it one:
+  :func:`_close_orphan`). When the
   portal's administrator chose to delete the accounts linked to it too
   (``deleted_everywhere``), the wiki account is deleted as well, as an
   administrator here would delete it: what it wrote stays, credited to a
@@ -623,6 +625,15 @@ def _delete_linked_user(user_id: str) -> dict[str, Any] | None:
     return user
 
 
+def _close_orphan(user_id: str) -> None:
+    """An account without a password that lost its portal account: nobody may open it until an administrator here
+    gives it one, so its API tokens stop too, as when it is disconnected from the portal."""
+    from ..api_service.tokens import revoke_all_for_user
+
+    if db.scalar("SELECT 1 FROM users WHERE id = ? AND password_set = 0", (user_id,)):
+        revoke_all_for_user(user_id)
+
+
 def apply_signouts() -> int:
     """Job: carry out the portal's sign-outs for this wiki; returns how many sessions ended.
 
@@ -675,6 +686,8 @@ def apply_signouts() -> int:
                     gone = _delete_linked_user(dropped) if reason in DELETING_REASONS else None
                     if gone is not None:
                         deleted.append(gone)
+                    else:
+                        _close_orphan(dropped)
                 cursor = max(cursor, event_id)
             _save_signout_cursor(cursor)
         for user in deleted:

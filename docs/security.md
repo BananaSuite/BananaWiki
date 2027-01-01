@@ -208,6 +208,14 @@ With hosting accounts only:
   their password, for the recovery page. API tokens, device cookies and the
   userbot key are not affected. With the option off, passwords stay and can
   be set as before.
+* **Accounts created from the portal** ([Connected
+  accounts](hosting.md#connected-accounts), `users.sso_only`) have no password
+  in any mode: their holders cannot set one, and only the sign-in with SSO
+  opens them. An administrator of the wiki who sets one makes it an ordinary
+  account. Administrators and owners may set their own, for the recovery page.
+  When such an account, or any other without a password, is disconnected, its
+  sessions and API tokens end, and it stays closed until an administrator gives
+  it a password or connects it again.
 * **When the wiki takes passwords again**, the members whose password was
   removed are asked to set one at their next sign-in. With both ways open,
   the sign-in with SSO opens **Settings → Security** with a note, once.

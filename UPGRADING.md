@@ -4,6 +4,38 @@ Updates keep the database, files, secret key and addresses. This page lists
 what needs a decision or an action; the [changelog](CHANGELOG.md) lists every
 change.
 
+## Upgrading from 1.9.8 to the next release
+
+On a hosting platform, in this order:
+
+1. **The runtime agent and the portal.** The portal creates and deletes wiki
+   accounts with two new tenant tasks (`create_linked_user`,
+   `delete_linked_user`). The agent is
+   updated with the release (`banana update`); until it runs the new code, the
+   page says the runtime is unavailable.
+2. **The wikis**, as usual.
+3. **BananaChat and BananaGit.** Each then needs its own switch before the
+   portal can manage its accounts:
+   * BananaChat: **Admin → Settings → Sign-in → Let hosting administrators
+     manage accounts here**;
+   * BananaGit: `PORTAL_MANAGES_ACCOUNTS = true` under `[bananagit]` in
+     `app.ini`, then restart.
+
+What changes without doing anything:
+
+* The portal's own switch (**Admin → Apps → an app → Accounts managed from the
+  portal**) starts on for approved apps an administrator registered and off for
+  every other. Until the app's switch is on too, nothing happens.
+* A wiki account **without a password** that is disconnected from its hosting
+  account, or kept when the hosting account is deleted, also loses its sessions
+  and API tokens. Give it a password or connect it again to reopen it.
+  Accounts with a password are not affected.
+* The wiki database moves from schema 30 to 31 (`users.sso_only`) and the
+  portal's from 21 to 22. 1.9.8 cannot open them afterwards, so back up first
+  if you may want to go back.
+
+A wiki on its own, without a hosting portal, needs nothing.
+
 ## Upgrading from 1.9.7 to 1.9.8
 
 On a hosting portal, check `HOSTING_TERMS_VERSION` (below); nothing else has to

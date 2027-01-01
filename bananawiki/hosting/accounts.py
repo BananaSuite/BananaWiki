@@ -787,18 +787,20 @@ def linked_accounts(account_id: str) -> dict[str, list[str]]:
     """Where *account_id* has accounts it signs in to: ``{"wikis": [addresses], "apps": [names]}``.
 
     Wikis are the running ones the portal links the account to a wiki account in, apps the ones it
-    allowed. The deletion pages show these, and ask what to do with them only when there are any.
+    allowed or that say an account there is connected to it. The bulk pages and the command line use these
+    names; the pages of one account ask about each (:func:`.connected.connections`).
     """
     wikis = db.column(
         "SELECT DISTINCT i.subdomain FROM hosting_oauth_account_links l JOIN instances i ON i.id = l.instance_id "
         "WHERE l.account_id = ? AND i.status != 'terminated' ORDER BY i.subdomain", (account_id,))
     apps = db.column(
-        "SELECT DISTINCT a.name FROM hosting_oauth_app_grants g JOIN hosting_oauth_apps a ON a.id = g.app_id "
-        "WHERE g.account_id = ? ORDER BY a.name COLLATE NOCASE", (account_id,))
+        "SELECT DISTINCT a.name FROM hosting_oauth_apps a WHERE EXISTS (SELECT 1 FROM hosting_oauth_app_grants g "
+        "WHERE g.app_id = a.id AND g.account_id = ?) OR EXISTS (SELECT 1 FROM hosting_app_accounts c "
+        "WHERE c.app_id = a.id AND c.account_id = ?) ORDER BY a.name COLLATE NOCASE", (account_id, account_id))
     return {"wikis": [str(w) for w in wikis], "apps": [str(a) for a in apps]}
 
 
-def delete(account_id: str, *, linked: str = "keep") -> None:
+def delete(account_id: str, *, linked: str = "keep", choices: dict[str, str] | None = None) -> None:
     """Erase an account's personal data and credentials, keeping a tombstone row.
 
     The tombstone keeps retained (terminated) wikis attributable until their
@@ -806,15 +808,19 @@ def delete(account_id: str, *, linked: str = "keep") -> None:
     portal's pages call it right after a deletion, maintenance on every pass). The
     caller checks :func:`check_deletable`, then terminates or transfers the
     account's wikis first. *linked* (:data:`LINKED_CHOICES`) says whether the
-    wikis and apps keep the accounts linked to it, unlinked, or delete them.
+    wikis and apps keep the accounts linked to it, unlinked, or delete them;
+    *choices* the same for single ones (``{"wiki:<id>" or "app:<id>": choice}``).
     """
-    if linked not in LINKED_CHOICES:
-        raise ValueError(f"Unknown choice for linked accounts: {linked}")
+    reasons = {"keep": "deleted", "delete": "deleted_everywhere"}
+    for choice in (linked, *(choices or {}).values()):
+        if choice not in reasons:
+            raise ValueError(f"Unknown choice for linked accounts: {choice}")
     try:
         with db.transaction():
             db.execute("UPDATE hosting_account_sessions SET revoked_at = ? WHERE account_id = ? "
                        "AND revoked_at IS NULL", (now_sql(), account_id))
-            signouts.queue(account_id, "deleted_everywhere" if linked == "delete" else "deleted")
+            signouts.queue(account_id, reasons[linked],
+                           choices={key: reasons[choice] for key, choice in (choices or {}).items()})
             cancel_transfers(account_id, incoming=True)
             db.execute("DELETE FROM hosting_oauth_grants WHERE account_id = ?", (account_id,))
             db.execute("DELETE FROM hosting_api_tokens WHERE account_id = ?", (account_id,))
@@ -829,7 +835,7 @@ def delete(account_id: str, *, linked: str = "keep") -> None:
                 "pending_deletion_at": None, "totp_enabled": 0, "totp_secret_encrypted": "",
                 "totp_recovery_hashes": "[]", "signup_use_case": "", "email_verification_token_hash": "",
                 "password_reset_token_hash": "", "email_flagged_previous": "", "deleted_at": now_sql(),
-                "pending_deletion_linked": "keep",
+                "pending_deletion_linked": "keep", "pending_deletion_choices": "",
             }, "id = ?", (account_id,))
             db.execute("UPDATE accounts SET session_version = session_version + 1, mfa_epoch = mfa_epoch + 1 "
                        "WHERE id = ?", (account_id,))
@@ -837,13 +843,17 @@ def delete(account_id: str, *, linked: str = "keep") -> None:
         raise ServiceError("hosting.accounts.delete_failed") from error
 
 
-def schedule_deletion(account_id: str, seconds: int, reason: str, actor_id: str, *, linked: str = "keep") -> None:
+def schedule_deletion(account_id: str, seconds: int, reason: str, actor_id: str, *, linked: str = "keep",
+                      choices: dict[str, str] | None = None) -> None:
+    from .connected import dump_choices  # imports this module
+
     seconds = max(1, min(int(seconds), MAX_SCHEDULE_SECONDS))
     with db.transaction():
         db.update("accounts", {"pending_deletion": 1, "pending_deletion_at": now_sql(),
                                "pending_deletion_seconds": seconds,
                                "pending_deletion_reason": (reason or "")[:REASON_MAX_LENGTH],
-                               "pending_deletion_linked": linked_choice(linked)}, "id = ?", (account_id,))
+                               "pending_deletion_linked": linked_choice(linked),
+                               "pending_deletion_choices": dump_choices(choices or {})}, "id = ?", (account_id,))
         # Platform sign-in refuses the account from now on (oauth.account_may_sign_in): end its wiki sessions too.
         signouts.queue(account_id, "deletion_scheduled")
         cancel_transfers(account_id)
@@ -853,7 +863,8 @@ def schedule_deletion(account_id: str, seconds: int, reason: str, actor_id: str,
 
 def cancel_deletion(account_id: str, actor_id: str) -> None:
     db.update("accounts", {"pending_deletion": 0, "pending_deletion_at": None, "pending_deletion_seconds": 86400,
-                           "pending_deletion_reason": "", "pending_deletion_linked": "keep"}, "id = ?", (account_id,))
+                           "pending_deletion_reason": "", "pending_deletion_linked": "keep",
+                           "pending_deletion_choices": ""}, "id = ?", (account_id,))
     events.record("account", account_id, "account.deletion_cancelled", actor_id)
     _publish_routes()
 

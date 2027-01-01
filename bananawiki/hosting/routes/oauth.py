@@ -8,8 +8,10 @@ endpoints refuse their credentials.
 Browser-facing: ``/oauth/authorize`` (consent) and ``/oauth/revoke``.
 Server-to-server (called by the wiki, CSRF-exempt, never using the portal
 session): ``/oauth/token``, ``/oauth/userinfo`` (alias ``/oauth/me``),
-``/oauth/verify``, ``/oauth/link``, ``/oauth/unlink``, ``/oauth/link-status``
-and ``/oauth/signouts``.
+``/oauth/verify``, ``/oauth/link``, ``/oauth/unlink``, ``/oauth/link-status``,
+``/oauth/signouts`` and, for apps only, ``/oauth/accounts/tasks``: the accounts
+the portal's administrators ask the app to create, disconnect or delete
+(:mod:`..connected`).
 
 ``prompt=create`` (OpenID "Initiating User Registration") without a portal session shows the portal's
 sign-up form (every rule of ``/signup``; the sign-in form with a note while sign-up is closed), naming the
@@ -67,7 +69,7 @@ from flask import Blueprint, abort, g, jsonify, redirect, render_template, reque
 from ...core.numbers import ascii_int
 from ...core.timeutil import sql_in
 from ...core.web import allow_form_action, csrf_exempt, safe_next
-from .. import accounts, acting, auth, events, limits, oauth, oauth_apps, signouts, urls
+from .. import accounts, acting, auth, connected, events, limits, oauth, oauth_apps, signouts, urls
 from ..db import db
 from ..limits import rate_limit
 
@@ -557,6 +559,65 @@ def signout_events():
                                     "wiki_user_id": row["wiki_user_id"], "reason": row["reason"],
                                     "at": row["created_at"]} for row in rows],
                         "latest": latest, "more": len(rows) >= signouts.PAGE_SIZE})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _managing_app(data: dict[str, Any]) -> tuple[dict[str, Any] | None, Any]:
+    """(the app asking, None) while the portal manages accounts in it, or (None, the refusal)."""
+    client, refusal = _any_client(data, 401, "invalid_client")
+    if client is None:
+        return None, refusal
+    if not _is_app(client) or not connected.managed(client):
+        return None, _json_error(403, "accounts_not_managed")
+    return client, None
+
+
+@bp.get("/oauth/accounts/tasks")
+@auth.public
+@auth.exempt(*auth.GATES)
+@_enabled
+@limits.server_to_server
+def account_tasks():
+    """What the portal's administrators ask this app to do with its accounts, oldest first (:mod:`..connected`).
+
+    Only an app an administrator switched this on for gets any (403 ``accounts_not_managed`` otherwise), and
+    asking is how an app says its own administrators agree. ``scope=email`` adds the confirmed address of a
+    person whose account is to be created. Each task is carried out at most until ``expires_at`` and answered
+    with :func:`account_task_answer`; until then it is listed again, so doing one twice must be harmless.
+    """
+    app, refusal = _managing_app({})
+    if app is None:
+        return refusal
+    scope = "email" if "email" in (request.args.get("scope") or "").split() else ""
+    connected.seen(app, scope)
+    response = jsonify({"tasks": connected.tasks_for(app, scope)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.post("/oauth/accounts/tasks/<int:task_id>")
+@auth.public
+@auth.exempt(*auth.GATES)
+@csrf_exempt
+@_enabled
+@limits.server_to_server
+def account_task_answer(task_id: int):
+    """The app's answer to one of its tasks, as JSON: ``{"status": "done"|"refused", "reason", "suggestion",
+    "existing", "user": {"id", "username", "has_password", "is_admin", "blocker", "linked_at"} or null}``."""
+    app, refusal = _managing_app({})
+    if app is None:
+        return refusal
+    answer = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(answer, dict) or task_id >= 2**63:
+        return _json_error(400, "invalid_request")
+    try:
+        known = connected.finish(app, task_id, answer)
+    except ValueError:
+        return _json_error(400, "invalid_request")
+    if not known:
+        return _json_error(404, "unknown_task")
+    response = jsonify({"ok": True})
     response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -64,6 +64,7 @@ from . import (
     FAILURE_CODES,
     DomainCheck,
     LogTail,
+    MadeAccount,
     RuntimeFailure,
     TenantSpec,
     TenantStatus,
@@ -799,6 +800,24 @@ class AgentRuntime:
         result = self._task(spec.data_dir_name, {"action": "unlink_user", "user_id": wiki_user_id, "actor": actor[:200]})
         account_id = result.get("account_id")
         return account_id[:200] if isinstance(account_id, str) and account_id else None
+
+    def create_linked_user(self, spec: TenantSpec, *, username: str, role: str, account_id: str,
+                           portal_username: str, similar: bool, actor: str) -> MadeAccount:
+        self._existing(self._cfg(), spec.data_dir_name)
+        result = self._task(spec.data_dir_name, {
+            "action": "create_linked_user", "username": username, "role": role, "account_id": account_id,
+            "portal_username": portal_username[:200], "similar": bool(similar), "actor": actor[:200]})
+        made = MadeAccount(*(value[:200] if isinstance(value, str) else ""
+                             for value in (result.get(key) for key in ("user_id", "username", "reason", "suggestion"))))
+        if not made.reason and not (made.user_id and made.username):
+            raise RuntimeFailure("failed", "the wiki did not say which account it made")
+        return made
+
+    def delete_linked_user(self, spec: TenantSpec, wiki_user_id: str, *, account_id: str, actor: str) -> str:
+        self._existing(self._cfg(), spec.data_dir_name)
+        result = self._task(spec.data_dir_name, {"action": "delete_linked_user", "user_id": wiki_user_id,
+                                                 "account_id": account_id, "actor": actor[:200]})
+        return str(result.get("reason") or "")[:40]
 
     def set_user_password(self, spec: TenantSpec, username: str, password: str, role: str) -> None:
         self._existing(self._cfg(), spec.data_dir_name)

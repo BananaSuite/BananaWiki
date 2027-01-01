@@ -245,6 +245,8 @@ def create(owner: dict[str, Any], name: str, description: str, homepage_url: str
             "client_secret_hash": oauth.hash_secret(secret), "status": "approved" if approved else "pending",
             "reviewed_by": actor_id if approved else None, "reviewed_at": now if approved else None,
             "created_at": now, "updated_at": now,
+            # An administrator's own app is one the platform trusts with its accounts (:mod:`.connected`).
+            "manages_accounts": int(bool(approved and owner.get("is_admin"))),
         })
         # The log, not the table, is counted above: apps deleted since still count.
         events.record("account", owner["id"], "oauth.app.created", actor_id, f"{name} ({app_id})")
@@ -371,6 +373,8 @@ def remove_access(account_id: str, app_id: str, *, sign_out: bool = True) -> boo
                    (account_id, app["client_id"]))
         db.execute("DELETE FROM hosting_oauth_authorization_codes WHERE account_id = ? AND client_id = ?",
                    (account_id, app["client_id"]))
+        if not sign_out:  # the app no longer connects an account to this one
+            db.execute("DELETE FROM hosting_app_accounts WHERE account_id = ? AND app_id = ?", (account_id, app["id"]))
     return bool(removed)
 
 
@@ -378,8 +382,11 @@ def remove_access(account_id: str, app_id: str, *, sign_out: bool = True) -> boo
 
 
 def forget_account(account_id: str) -> None:
-    """A deleted account: its consent goes, and the apps it registered with their tokens."""
+    """A deleted account: its consent goes, what its apps were asked to do, and the apps it registered with
+    their tokens."""
     db.execute("DELETE FROM hosting_oauth_app_grants WHERE account_id = ?", (account_id,))
+    db.execute("DELETE FROM hosting_app_accounts WHERE account_id = ?", (account_id,))
+    db.execute("DELETE FROM hosting_app_account_tasks WHERE account_id = ?", (account_id,))
     for app in db.all("SELECT id, name, client_id, account_id FROM hosting_oauth_apps WHERE account_id = ?",
                       (account_id,)):
         _revoke_app_tokens(app)
@@ -396,3 +403,4 @@ def merge_accounts(source_id: str, target_id: str) -> None:
                    "VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id, app_id) DO UPDATE SET scope = excluded.scope",
                    (target_id, grant["app_id"], merged, grant["granted_at"], grant["last_used_at"]))
     db.execute("DELETE FROM hosting_oauth_app_grants WHERE account_id = ?", (source_id,))
+    db.execute("DELETE FROM hosting_app_account_tasks WHERE account_id = ? AND state = 'waiting'", (source_id,))

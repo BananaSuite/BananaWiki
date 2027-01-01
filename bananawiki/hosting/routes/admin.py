@@ -38,6 +38,7 @@ from .. import (
     auth,
     banners,
     collaborators,
+    connected,
     domains,
     easter,
     events,
@@ -219,7 +220,19 @@ def account_page(account_id: str):
                            email_removable=accounts.email_removable(),
                            can_act=not auth.impersonating() and acting.may_act_as(account(), target),
                            act_minutes=acting.minutes(), act_app_signin=acting.app_signin_enabled(),
-                           linked=accounts.linked_accounts(account_id))
+                           connections=connected.connections(account_id), choices=_planned(target),
+                           **connected_context(target))
+
+
+def _planned(target: dict[str, Any]) -> dict[str, str]:
+    """What a scheduled deletion does with single connected accounts, by key."""
+    return connected.load_choices(target.get("pending_deletion_choices"))
+
+
+def connected_context(target: dict[str, Any]) -> dict[str, Any]:
+    """What ``hosting/admin/_connected.html`` shows, beside its ``target``."""
+    return {"wikis": connected.wikis(target["id"]), "apps": connected.apps(target["id"]),
+            "oauth_on": oauth.enabled(), "wiki_roles": connected.WIKI_ROLES}
 
 
 @bp.post("/admin/accounts/create")
@@ -323,16 +336,18 @@ def delete_account(account_id: str):
     target = _account_or_404(account_id)
     if request.method == "GET":
         return render_template("hosting/admin/delete_account.html", target=target,
-                               owned=instances.owned_by(account_id), linked=accounts.linked_accounts(account_id))
+                               owned=instances.owned_by(account_id), connections=connected.connections(account_id))
     try:
         _not_self(target)
         transfer_to = (request.form.get("transfer_username") or "").strip() \
             if request.form.get("instance_action") == "transfer" else ""
         _terminate_or_transfer(target, transfer_to)
         address, username = target["email"], target["username"]
-        linked = accounts.linked_choice(request.form.get("linked_accounts"))
-        accounts.delete(account_id, linked=linked)
-        events.record("account", account_id, _DELETED_EVENT[linked], account()["id"])
+        linked, choices = connected.choices_from_form(request.form, account_id)
+        named = ", ".join(item["name"] for item in connected.connections(account_id) if choices.get(item["key"]) == "delete")
+        accounts.delete(account_id, linked=linked, choices=choices)
+        events.record("account", account_id, _DELETED_EVENT[linked], account()["id"],
+                      f"Also deleted in: {named}" if named else "")
     except ServiceError as error:
         flash_error(error)
         return redirect(url_for("admin.delete_account", account_id=account_id))
@@ -384,8 +399,8 @@ def schedule_deletion(account_id: str):
             raise ServiceError("hosting.accounts.owns_main_wiki", slug=main)
         seconds = seconds_from_form("deletion") or 86400
         reason = (request.form.get("deletion_reason") or "").strip()
-        accounts.schedule_deletion(account_id, seconds, reason, account()["id"],
-                                   linked=accounts.linked_choice(request.form.get("linked_accounts")))
+        linked, choices = connected.choices_from_form(request.form, account_id)
+        accounts.schedule_deletion(account_id, seconds, reason, account()["id"], linked=linked, choices=choices)
     except ServiceError as error:
         flash_error(error)
         return back(url_for("admin.account_page", account_id=account_id))
@@ -1510,7 +1525,8 @@ def apps_page():
 def app_page(app_id: str):
     app = _app_or_404(app_id)
     return render_template("hosting/admin/app.html", app=app, owner=accounts.get(app["account_id"]),
-                           reviewer=accounts.get(app["reviewed_by"]) if app.get("reviewed_by") else None)
+                           reviewer=accounts.get(app["reviewed_by"]) if app.get("reviewed_by") else None,
+                           app_listening=connected.listening(app))
 
 
 @bp.post("/admin/apps/<app_id>/review")

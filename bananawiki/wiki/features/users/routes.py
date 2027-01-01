@@ -174,8 +174,8 @@ def change_password():
     try:
         from ..auth import hosting_passwords
 
-        closed = hosting_passwords.refusal(user)
-        if closed:  # only hosting accounts sign in: members have no password here
+        closed = hosting_passwords.own_refusal(user)
+        if closed:  # only hosting accounts sign in, or the account was made from the portal
             raise service.ProfileError(closed)
         if not service.password_ok(user, request.form.get("current_password")):
             raise service.ProfileError("auth.error.current_password_wrong")

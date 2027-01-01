@@ -1,0 +1,121 @@
+{#- Portal admin → an account → Connected accounts (bananawiki/hosting/connected.py): its account in each wiki and
+    app. Asked for again by hosting.js (data-connected) while an app is still answering, so it stands alone. -#}
+{% import "hosting/_macros.html" as ui with context %}
+{%- set can_create = oauth_on and not target.suspended and target.approval_status == 'approved' and not target.pending_deletion %}
+
+{#- One end for an account there: kept without an owner, or deleted. -#}
+{% macro end_dialogs(item, action) %}
+{%- set id = item.key|replace(':', '-') %}
+<dialog class="dialog" id="disconnect-{{ id }}" aria-labelledby="disconnect-{{ id }}-title">
+  <form method="post" action="{{ action }}" class="form">{{ ui.csrf() }}
+    <h2 id="disconnect-{{ id }}-title">{{ t('hosting.connected.disconnect_title', username=item.username, name=item.name) }}</h2>
+    <p>{{ t('hosting.connected.disconnect_body', account=target.username) }}</p>
+    <fieldset class="plain"><legend>{{ t('hosting.connected.then') }}</legend>
+      <label class="check"><input type="radio" name="then" value="keep" checked><span>{{ t('hosting.connected.keep') }}<small>{{ t('hosting.connected.keep_hint' if item.has_password else 'hosting.connected.keep_hint_no_password', name=item.name) }}</small></span></label>
+      <label class="check"><input type="radio" name="then" value="delete"{% if item.blocker %} disabled{% endif %}><span>{{ t('hosting.connected.delete') }}<small>{{ t('hosting.connected.blocker.' ~ item.blocker, name=item.name) if item.blocker else t('hosting.connected.delete_hint') }}</small></span></label>
+    </fieldset>
+    <div class="btn-row"><button class="btn btn--danger" type="submit">{{ t('hosting.connected.disconnect') }}</button>
+      <button class="btn btn--ghost" type="button" data-dialog-close>{{ t('common.cancel') }}</button></div>
+  </form>
+</dialog>
+{% if not item.blocker %}
+<dialog class="dialog" id="delete-{{ id }}" aria-labelledby="delete-{{ id }}-title">
+  <form method="post" action="{{ action }}" class="form">{{ ui.csrf() }}<input type="hidden" name="then" value="delete">
+    <h2 id="delete-{{ id }}-title">{{ t('hosting.connected.delete_title', username=item.username, name=item.name) }}</h2>
+    <p>{{ t('hosting.connected.delete_hint') }} {{ t('hosting.connected.delete_body', account=target.username) }}</p>
+    <div class="btn-row"><button class="btn btn--danger" type="submit">{{ t('hosting.connected.delete_button') }}</button>
+      <button class="btn btn--ghost" type="button" data-dialog-close>{{ t('common.cancel') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endmacro %}
+
+{% macro end_buttons(item) %}
+{%- set id = item.key|replace(':', '-') %}
+<button class="btn btn--small" type="button" data-dialog-open="disconnect-{{ id }}" aria-haspopup="dialog">{{ t('hosting.connected.disconnect') }}</button>
+{% if not item.blocker %}<button class="btn btn--small btn--danger-quiet" type="button" data-dialog-open="delete-{{ id }}" aria-haspopup="dialog">{{ t('hosting.connected.delete_button') }}</button>{% endif %}
+{% endmacro %}
+
+{#- What every new account gets, and what its safety rests on. -#}
+{% macro new_account_fields(id, value, scope='') %}
+    {{ ui.field('username', t('hosting.connected.username'), value, required=true, hint=t('hosting.connected.username_hint'), attrs={'maxlength': 64, 'autocomplete': 'off', 'autocapitalize': 'none', 'spellcheck': 'false'}, id='username-' ~ id) }}
+    {{ ui.check('similar', t('hosting.connected.similar'), checked=true, hint=t('hosting.connected.similar_hint')) }}
+    {{ caller() if caller }}
+    {% if target.email %}{{ ui.check('notify', t('hosting.connected.notify'), checked=true) }}{% endif %}
+    <p class="small muted">{{ t('hosting.connected.no_password_note') }}{% if 'email' in scope and target.email and target.email_verified_at %} {{ t('hosting.connected.email_note') }}{% endif %}</p>
+    {% if not target.totp_enabled %}<div class="alert alert--warning"><div class="alert__body">{{ t('hosting.connected.no_two_step', username=target.username) }}</div></div>{% endif %}
+{% endmacro %}
+
+<p class="small muted">{{ t('hosting.connected.intro', username=target.username) }}</p>
+{% if not oauth_on %}<div class="alert alert--warning" role="status"><div class="alert__body">{{ t('hosting.connected.signin_off') }}</div></div>{% endif %}
+{% if apps or wikis %}
+<div class="table-wrap"><table class="table table--stack">
+  <thead><tr><th>{{ t('hosting.connected.where') }}</th><th>{{ t('hosting.connected.account') }}</th><th><span class="visually-hidden">{{ t('hosting.admin.actions') }}</span></th></tr></thead>
+  <tbody>
+  {% for item in apps %}
+  <tr>
+    <td data-label="{{ t('hosting.connected.where') }}"><a href="{{ url_for('admin.app_page', app_id=item.id) }}">{{ item.name }}</a></td>
+    <td data-label="{{ t('hosting.connected.account') }}">
+      {% if item.username %}<strong>{{ item.username }}</strong>{% if item.is_admin %} <span class="badge">{{ t('hosting.links.role.admin') }}</span>{% endif %}{% if not item.has_password %} <span class="badge">{{ t('hosting.links.no_password') }}</span>{% endif %}{% if item.linked_at %} <span class="small muted nowrap">{{ t('hosting.links.since', date=item.linked_at|date) }}</span>{% endif %}
+      {% elif item.waiting and item.waiting.action == 'check' %}<span class="muted">{{ t('hosting.connected.waiting.check') }}</span>
+      {% elif item.managed and item.listening %}<span class="muted">{{ t('hosting.connected.none') }}</span>
+      {% else %}<span class="muted">{{ t('hosting.connected.signs_in') if item.signs_in else t('hosting.connected.unknown') }}</span>{% endif %}
+      {% if item.waiting and item.waiting.action != 'check' %}<br><span class="small" role="status">{{ t('hosting.connected.waiting.' ~ item.waiting.action, name=item.name, username=item.waiting.username) }}</span>{% endif %}
+      {% if item.problem %}{% set p = item.problem %}<br><span class="small field-error" role="alert">
+        {%- if p.state == 'expired' %}{{ t('hosting.connected.expired', name=item.name) }}
+        {%- else %}{{ t('hosting.connected.reason.' ~ p.reason ~ ('_suggestion' if p.reason == 'username_taken' and p.suggestion else ''), name=item.name, username=p.username, suggestion=p.suggestion) }}{% endif -%}</span>{% endif %}
+      {% if not item.managed %}<br><span class="small muted">{{ t('hosting.connected.not_managed') }}</span>
+      {% elif not item.listening %}<br><span class="small muted">{{ t('hosting.connected.not_listening', name=item.name) }}</span>{% endif %}
+    </td>
+    <td class="actions"><div class="btn-row">
+      {% if item.managed and item.listening and not (item.waiting and item.waiting.action != 'check') %}
+      {% if item.username %}{{ end_buttons(item) }}
+      {% elif can_create and not item.waiting %}<button class="btn btn--small btn--primary" type="button" data-dialog-open="create-{{ item.id }}" aria-haspopup="dialog">{{ t('hosting.connected.create') }}</button>{% endif %}
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+  {% for item in wikis %}
+  <tr>
+    <td data-label="{{ t('hosting.connected.where') }}"><a href="{{ url_for('admin.instance', instance_id=item.id) }}">{{ t('hosting.admin.linked_wiki', name=item.name) }}</a></td>
+    <td data-label="{{ t('hosting.connected.account') }}"><strong>{{ item.username }}</strong>{% if item.linked_at %} <span class="small muted nowrap">{{ t('hosting.links.since', date=item.linked_at|date) }}</span>{% endif %}</td>
+    <td class="actions"><div class="btn-row">{{ end_buttons(item) }}</div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">{{ t('hosting.connected.empty') }}</p>{% endif %}
+<div class="btn-row">
+  {% if can_create %}<button class="btn btn--small" type="button" data-dialog-open="create-wiki" aria-haspopup="dialog">{{ t('hosting.connected.create_wiki') }}</button>{% endif %}
+  {% if apps %}{{ ui.post(url_for('admin.connected_refresh', account_id=target.id), t('hosting.connected.check_again'), 'btn btn--small btn--ghost', hidden={'force': '1'}) }}{% endif %}
+</div>
+{% if oauth_on and not can_create %}<p class="small muted">{{ t('hosting.connected.error.account_inactive', username=target.username) }}</p>{% endif %}
+
+{% for item in apps if item.managed and item.listening and not (item.waiting and item.waiting.action != 'check') %}
+{% if item.username %}{{ end_dialogs(item, url_for('admin.connected_app_disconnect', account_id=target.id, app_id=item.id)) }}
+{% elif can_create and not item.waiting %}
+<dialog class="dialog" id="create-{{ item.id }}" aria-labelledby="create-{{ item.id }}-title">
+  <form method="post" action="{{ url_for('admin.connected_app_create', account_id=target.id, app_id=item.id) }}" class="form">{{ ui.csrf() }}
+    <h2 id="create-{{ item.id }}-title">{{ t('hosting.connected.create_title', name=item.name) }}</h2>
+    {{ new_account_fields(item.id, (item.problem.suggestion if item.problem else '') or target.username, item.scope) }}
+    <div class="btn-row"><button class="btn btn--primary" type="submit">{{ t('hosting.connected.create') }}</button>
+      <button class="btn btn--ghost" type="button" data-dialog-close>{{ t('common.cancel') }}</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endfor %}
+{% for item in wikis %}{{ end_dialogs(item, url_for('admin.connected_wiki_disconnect', account_id=target.id, instance_id=item.id)) }}{% endfor %}
+{% if can_create %}
+<dialog class="dialog" id="create-wiki" aria-labelledby="create-wiki-title">
+  <form method="post" action="{{ url_for('admin.connected_wiki_create', account_id=target.id) }}" class="form">{{ ui.csrf() }}
+    <h2 id="create-wiki-title">{{ t('hosting.connected.create_wiki_title') }}</h2>
+    {{ ui.field('wiki', t('hosting.connected.wiki'), required=true, hint=t('hosting.connected.wiki_hint'), attrs={'maxlength': 300, 'autocomplete': 'off', 'autocapitalize': 'none', 'spellcheck': 'false', 'inputmode': 'url'}, id='create-wiki-address') }}
+    {% call new_account_fields('wiki', target.username) %}
+    <div class="field"><label for="create-wiki-role">{{ t('hosting.connected.role') }}</label>
+      <select id="create-wiki-role" name="role">{% for role in wiki_roles %}<option value="{{ role }}">{{ t('hosting.connected.role.' ~ role) }}</option>{% endfor %}</select></div>
+    {% endcall %}
+    <div class="btn-row"><button class="btn btn--primary" type="submit">{{ t('hosting.connected.create') }}</button>
+      <button class="btn btn--ghost" type="button" data-dialog-close>{{ t('common.cancel') }}</button></div>
+  </form>
+</dialog>
+{% endif %}

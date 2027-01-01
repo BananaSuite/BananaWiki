@@ -1,0 +1,17 @@
+{#- What becomes of each connected account when the hosting account is deleted: all kept, all deleted, or one by one.
+    Expects `connections` (connected.connections) and `ui`; the fields are read by connected.choices_from_form. -#}
+<fieldset class="plain"><legend>{{ t('hosting.admin.linked_legend') }}</legend>
+  <p class="small">{{ t('hosting.admin.linked_body') }}</p>
+  <ul class="plain-list">{% for item in connections %}<li>{{ t('hosting.admin.linked_wiki', name=item.name) if item.kind == 'wiki' else item.name }}{% if item.username %}: <strong>{{ item.username }}</strong>{% endif %}{% if item.blocker %} <span class="small muted">{{ t('hosting.connected.blocker.' ~ item.blocker, name=item.name) }}</span>{% endif %}</li>{% endfor %}</ul>
+  <label class="check"><input type="radio" name="linked_accounts" value="keep" checked><span>{{ t('hosting.admin.linked_keep') }}<small>{{ t('hosting.admin.linked_keep_hint') }}</small></span></label>
+  <label class="check"><input type="radio" name="linked_accounts" value="delete"><span>{{ t('hosting.admin.linked_delete') }}<small>{{ t('hosting.admin.linked_delete_hint') }}</small></span></label>
+  {% if connections|length > 1 %}
+  <label class="check"><input type="radio" name="linked_accounts" value="each"><span>{{ t('hosting.connected.each') }}</span></label>
+  <fieldset class="plain indented" data-enabled-by="linked_accounts=each">
+    {% for item in connections %}{% set field_id = 'linked-' ~ item.key|replace(':', '-') %}
+    <div class="cluster"><label for="{{ field_id }}">{{ t('hosting.admin.linked_wiki', name=item.name) if item.kind == 'wiki' else item.name }}</label>
+      <select id="{{ field_id }}" name="linked:{{ item.key }}"><option value="keep">{{ t('hosting.connected.each_keep') }}</option><option value="delete"{% if item.blocker %} disabled{% endif %}>{{ t('hosting.connected.each_delete') }}</option></select></div>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+</fieldset>

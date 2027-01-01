@@ -1,6 +1,6 @@
 /* Portal behaviours: mobile menu, the "Go to" menu, theme label, remembered sections (opened for a field the
-   browser refuses), dismissible banners, resumable archive uploads and the custom domain checklist. No inline
-   handlers. */
+   browser refuses), dismissible banners, resumable archive uploads, the custom domain checklist and an
+   account's connected accounts. No inline handlers. */
 (function () {
   "use strict";
   var BW = window.BW;
@@ -191,7 +191,34 @@
     // Custom domain page: look at the DNS records every half minute until the domain is verified; the server
     // verifies it as soon as both records are right, and the page then reloads to show it active.
     document.querySelectorAll("[data-domain-check][data-url]").forEach(watchDomain);
+
+    // An account's page, for administrators: the apps say within seconds which account it has there.
+    document.querySelectorAll("[data-connected][data-url]").forEach(watchConnected);
   });
+
+  // Ask for the section again while an app still has something to answer. It is replaced only when it changed and
+  // nobody is in the middle of it: an open dialog keeps what was typed there, and the focus stays where it is.
+  function watchConnected(box) {
+    var url = box.getAttribute("data-url");
+    var shown = null;
+    var failures = 0;
+    function check() {
+      if (document.hidden) { window.setTimeout(check, 2000); return; }
+      BW.fetchJSON(url, { method: "POST", body: new FormData() }).then(function (data) {
+        failures = 0;
+        var busy = box.querySelector("dialog[open]") || box.contains(document.activeElement);
+        if (typeof data.html === "string" && data.html !== shown && !busy) {
+          box.innerHTML = data.html;  // rendered and escaped by the portal
+          shown = data.html;
+        }
+        if (data.poll > 0 || (busy && data.html !== shown)) window.setTimeout(check, Math.max(2, data.poll) * 1000);
+      }).catch(function () {
+        failures += 1;
+        if (failures < 5) window.setTimeout(check, 4000 * failures);
+      });
+    }
+    check();
+  }
 
   function watchDomain(box) {
     var url = box.getAttribute("data-url");

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Connected accounts, managed from the portal
+
+* **An account's page on the portal (Admin → Accounts → an account) shows its connected accounts**: at most one in each app (BananaChat, BananaGit, …) and each wiki, with its username there.
+* **Administrators create the account from there.** For an app they choose the username (the same, another one, or a similar one when it is taken); for a hosted wiki they also enter the wiki's address and a role. The account is created without a password and connected, and opens with SSO. Nobody hands over a temporary password any more.
+* **Disconnect asks what happens to the account**: keep it without an owner, or delete it too. **Delete** removes it directly. What cannot be done (the last administrator, a BananaGit user who owns repositories) is said before and after.
+* **Deleting a hosting account** offers **Choose for each one** beside *Keep them* and *Delete them too*. A scheduled deletion remembers the choices.
+* Apps need both sides' permission: the portal's (**Admin → Apps → an app → Accounts managed from the portal**) and the app's own, which is off by default. They fetch what to do with their own client credentials, so no app opens a new address. See [Connected accounts](docs/hosting.md#connected-accounts).
+* Portal schema 22, wiki schema 31.
+
+### Security
+
+* **Accounts created from the portal stay without a password.** Their holders cannot set one; an administrator of the wiki or app who does makes it an ordinary account. Wiki administrators keep the right to one, for the recovery page.
+* **An account without a password no longer stays open when it loses its hosting account.** Disconnecting it, or deleting the hosting account and keeping it, now also ends the sessions and API tokens it had in a wiki, until an administrator gives it a password or connects it again.
+
 ## 1.9.8 — 2026-12-30
 
 ### Sign in with SSO

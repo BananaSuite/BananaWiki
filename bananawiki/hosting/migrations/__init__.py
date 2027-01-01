@@ -23,6 +23,8 @@ appended, never edited.
        in the wikis and apps.
 20     Wikis no longer have an easy mode (:mod:`.v20_no_easy_mode`).
 21     Confirming an email address is optional: platforms that required it stop.
+22     An account's accounts in the wikis and apps, made and managed from the
+       portal (:mod:`.v22_connected_accounts`).
 =====  =====================================================================
 
 Each module's docstring has the details.
@@ -46,6 +48,7 @@ from . import (
     v19_linked_account_deletion,
     v20_no_easy_mode,
     v21_optional_email_confirmation,
+    v22_connected_accounts,
 )
 
 APPLICATION_ID = 0x42574850  # "BWHP"
@@ -61,6 +64,7 @@ MIGRATIONS = (
     v19_linked_account_deletion.upgrade,  # 18 -> 19
     v20_no_easy_mode.upgrade,  # 19 -> 20
     v21_optional_email_confirmation.upgrade,  # 20 -> 21
+    v22_connected_accounts.upgrade,  # 21 -> 22
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SCHEMA_VERSION = 20  # the version schema.sql describes

@@ -24,6 +24,7 @@ Add new ones at the end of :data:`MIGRATIONS`; never edit a released one.
 28     No member passwords while a wiki takes hosting accounts only.
 29     Unused tables, settings and columns removed (:mod:`.v29_cleanup`).
 30     What signing in through the portal is called.
+31     Accounts made from the portal, which never use a password.
 =====  =====================================================================
 
 Each module's docstring has the details.
@@ -49,6 +50,7 @@ from . import (
     v28_hosting_only_passwords,
     v29_cleanup,
     v30_signin_name,
+    v31_sso_only,
 )
 
 APPLICATION_ID = 0x42574B49  # "BWKI"
@@ -65,6 +67,7 @@ MIGRATIONS = (
     v28_hosting_only_passwords.upgrade,  # 27 -> 28
     v29_cleanup.upgrade,  # 28 -> 29
     v30_signin_name.upgrade,  # 29 -> 30
+    v31_sso_only.upgrade,  # 30 -> 31
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SCHEMA_VERSION = 29  # the version schema.sql describes

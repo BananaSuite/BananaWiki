@@ -29,6 +29,16 @@
   <p class="hint hint--block">{{ t('hosting.admin.apps.review_hint') }}</p>
 </section>
 
+{% if app.status == 'approved' %}
+<section class="card" id="accounts">
+  <h2>{{ t('hosting.admin.apps.accounts_title') }}</h2>
+  <p>{{ t('hosting.admin.apps.accounts_is_on' if app.manages_accounts else 'hosting.admin.apps.accounts_is_off', app=app.name) }}</p>
+  {% if app.manages_accounts %}<p class="small {{ 'muted' if app_listening else 'field-error' }}">{{ t('hosting.admin.apps.accounts_listening' if app_listening else 'hosting.connected.not_listening', name=app.name, app=app.name) }}</p>{% endif %}
+  {{ ui.post(url_for('admin.app_manage_accounts', app_id=app.id), t('hosting.admin.apps.accounts_switch_off' if app.manages_accounts else 'hosting.admin.apps.accounts_switch_on'), 'btn btn--small', hidden={'manages_accounts': '0' if app.manages_accounts else '1'}) }}
+  <p class="hint hint--block">{{ t('hosting.admin.apps.accounts_hint') }}</p>
+</section>
+{% endif %}
+
 <details class="card card--danger">
   <summary>{{ t('hosting.apps.delete_title') }}</summary>
   <p>{{ t('hosting.admin.apps.delete_body') }}</p>

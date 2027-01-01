@@ -23,6 +23,9 @@ are asked to set one at their next sign-in:
   Nobody is signed in by that page, and it never says whether an account exists.
 
 Turning the option off keeps every password and lets members set one, as before version 28.
+
+In every mode, an account the portal's administrators made (``users.sso_only``) has no password and cannot
+give itself one while the portal signs in here (:func:`own_refusal`); an administrator of the wiki can.
 """
 
 from __future__ import annotations
@@ -60,10 +63,19 @@ def refusal(user: dict[str, Any] | None) -> str | None:
     return None
 
 
+def own_refusal(user: dict[str, Any] | None) -> str | None:
+    """Why *user* may not give itself a password right now (a translation key), or None: as :func:`refusal`,
+    and an account made from the portal opens only through the portal. While the wiki signs in with its own
+    accounts alone it may choose one (:mod:`.routes_password_setup`): nothing else would let it in."""
+    if user and user.get("sso_only") and signin_modes.platform_allowed() and not keeps_password(user):
+        return "auth.password.sso_only"
+    return refusal(user)
+
+
 @bp.app_template_global("password_refusal")
 def _template_refusal() -> str | None:
     """For the password form (``users/_password_section.html``): why the signed-in account has none here."""
-    return refusal(auth.current_user())
+    return own_refusal(auth.current_user())
 
 
 def _carry_over_api_tokens(user_id: str, old_hash: str, new_hash: str) -> None:

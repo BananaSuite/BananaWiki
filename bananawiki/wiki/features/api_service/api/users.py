@@ -235,7 +235,7 @@ def update_user(user_id: str):
             try:
                 from ...auth import hosting_passwords
 
-                closed = hosting_passwords.refusal(target)
+                closed = hosting_passwords.own_refusal(target)
                 if closed:
                     raise accounts.AccountError(closed)
                 accounts.set_password(target["id"], new_password, expected_password_hash=caller()["password"])

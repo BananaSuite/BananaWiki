@@ -34,6 +34,7 @@ A deleted account sends ``deleted`` or ``deleted_everywhere``, as the administra
 and keeps the account it linked, as an ordinary account of its own; after ``deleted_everywhere`` it
 deletes that account too (its contributions stay, credited to a deleted account), unless it is the
 last administrator there, which keeps it unlinked. Both only reach a link made at or before the event.
+The administrator may choose per wiki and app, so one deletion can send either to each of them (*choices*).
 Wikis and apps from before this release only end the sessions.
 """
 
@@ -70,12 +71,14 @@ def _wikis_of(account_id: str, instance_id: str | None) -> list[dict[str, Any]]:
 
 
 def _apps_of(account_id: str) -> list[str]:
-    """The apps that may hold sessions of *account_id*: allowed by it, or holding one of its tokens."""
+    """The apps that may hold sessions of *account_id*: allowed by it, holding one of its tokens, or saying that
+    an account there is connected to it (one made from the portal that nobody opened yet)."""
     return [row["id"] for row in db.all(
         "SELECT a.id FROM hosting_oauth_apps a WHERE "
         "EXISTS (SELECT 1 FROM hosting_oauth_app_grants g WHERE g.app_id = a.id AND g.account_id = ?) "
-        "OR EXISTS (SELECT 1 FROM hosting_oauth_access_tokens t WHERE t.client_id = a.client_id AND t.account_id = ?)",
-        (account_id, account_id))]
+        "OR EXISTS (SELECT 1 FROM hosting_oauth_access_tokens t WHERE t.client_id = a.client_id AND t.account_id = ?) "
+        "OR EXISTS (SELECT 1 FROM hosting_app_accounts c WHERE c.app_id = a.id AND c.account_id = ?)",
+        (account_id, account_id, account_id))]
 
 
 def known_to(client: dict[str, Any], account_id: str) -> bool:
@@ -87,27 +90,31 @@ def known_to(client: dict[str, Any], account_id: str) -> bool:
     return bool(_wikis_of(account_id, client["id"]))
 
 
-def queue(account_id: str, reason: str, *, instance_id: str | None = None) -> int:
+def queue(account_id: str, reason: str, *, instance_id: str | None = None,
+          choices: dict[str, str] | None = None) -> int:
     """Ask every wiki and app of *account_id* (or only the wiki *instance_id*) to sign it out; returns how many
-    wikis were asked (apps are not counted: the portal's messages speak of wikis)."""
-    if reason not in REASONS:
-        raise ValueError(f"Unknown sign-out reason: {reason}")
+    wikis were asked (apps are not counted: the portal's messages speak of wikis). *choices* gives some of
+    them another reason, by ``wiki:<id>`` or ``app:<id>``."""
+    choices = choices or {}
+    for given in (reason, *choices.values()):
+        if given not in REASONS:
+            raise ValueError(f"Unknown sign-out reason: {given}")
     if not account_id:
         return 0
     now = now_sql()
     rows = _wikis_of(account_id, instance_id)
     with db.transaction():
         for row in rows:
-            wiki_user_id = str(row["wiki_user_id"])[:128]
+            wiki_user_id, why = str(row["wiki_user_id"])[:128], choices.get(f"wiki:{row['instance_id']}", reason)
             # A newer event reaches every session and link an identical older one does, so repeated
             # sign-outs replace it: an account keeps at most one event per wiki, wiki account and reason.
             # Ids are AUTOINCREMENT, so the new event's id is always beyond the wiki's cursor.
             db.execute("DELETE FROM hosting_oauth_signouts WHERE instance_id = ? AND account_id = ? "
-                       "AND wiki_user_id = ? AND reason = ?", (row["instance_id"], account_id, wiki_user_id, reason))
+                       "AND wiki_user_id = ? AND reason = ?", (row["instance_id"], account_id, wiki_user_id, why))
             db.insert("hosting_oauth_signouts", {"instance_id": row["instance_id"], "account_id": account_id,
-                                                 "wiki_user_id": wiki_user_id, "reason": reason, "created_at": now})
+                                                 "wiki_user_id": wiki_user_id, "reason": why, "created_at": now})
         for app_id in [] if instance_id else _apps_of(account_id):
-            queue_for_app(account_id, app_id, reason)
+            queue_for_app(account_id, app_id, choices.get(f"app:{app_id}", reason))
     return len(rows)
 
 
