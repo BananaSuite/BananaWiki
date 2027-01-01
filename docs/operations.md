@@ -471,7 +471,65 @@ sudo bananawiki config set tenant-quotas auto   # or required, off
 keep every wiki from starting. When quotas start to apply, the maintenance
 service restarts each running wiki within 5 minutes to put it under quota (a
 stopped wiki's files are all examined, once). To move the wiki storage to
-XFS, see [UPGRADING](../UPGRADING.md#wiki-storage-and-hard-quotas).
+XFS, see [below](#moving-the-wiki-storage-to-xfs-on-an-attached-block-volume).
+
+#### Moving the wiki storage to XFS on an attached block volume
+
+Project quotas are enabled at mount time, so the root filesystem usually
+cannot provide them. Put the whole installation directory on a dedicated XFS
+filesystem: the managed restore renames `data/`, so mount the installation
+directory itself, not `data/` or `data/instances/`. A block volume, a spare
+disk or an unused partition all work.
+
+1. Check the space used with `sudo du -sh /opt/bananawiki`. Provide a device
+   of at least twice that size plus room to grow (update snapshots are staged
+   on it). If your provider attaches a block volume, do not let it mount the
+   volume automatically.
+2. Find the device with `lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS` (below
+   `DEVICE`, such as `/dev/sdb`). Unless it already holds an empty XFS
+   filesystem, run `sudo mkfs.xfs DEVICE`. This erases the device: check the
+   name twice. Note its UUID with `sudo blkid -s UUID -o value DEVICE`.
+3. Mount it and check:
+   `sudo mkdir -m 700 /mnt/bananawiki-xfs && sudo mount -o prjquota DEVICE /mnt/bananawiki-xfs`,
+   then `findmnt -no FSTYPE,OPTIONS /mnt/bananawiki-xfs` shows `xfs` and
+   `prjquota`.
+4. Stop the platform: `sudo bananawiki updates disable`,
+   `sudo bananawiki backup` (keep a copy of the package off the server), then
+   `sudo bananawiki stop`.
+5. Copy everything: `sudo rsync -aHAX --numeric-ids /opt/bananawiki/ /mnt/bananawiki-xfs/`.
+6. Swap: `sudo umount /mnt/bananawiki-xfs`,
+   `sudo mv /opt/bananawiki /opt/bananawiki.before-xfs`,
+   `sudo mkdir /opt/bananawiki`, then add
+   `UUID=UUID /opt/bananawiki xfs defaults,prjquota,nofail 0 0` to
+   `/etc/fstab`, run `sudo systemctl daemon-reload && sudo mount /opt/bananawiki`
+   and check `findmnt -no FSTYPE,OPTIONS /opt/bananawiki` shows `prjquota`
+   (a `remount` cannot add it).
+7. `sudo bananawiki config get tenant-quotas` shows `hard_quotas: true` (if
+   the agent still runs under an older controller's units, run
+   `sudo bananawiki restart` first). Optionally run
+   `sudo bananawiki config set tenant-quotas required`. Then
+   `sudo bananawiki start`. Each wiki is put under quota as it starts; raise
+   `HOSTING_AGENT_MAX_INODES` first for wikis with more than 200,000 files.
+8. Re-enable automatic updates if you use them, and delete
+   `/opt/bananawiki.before-xfs` once everything works.
+
+To undo the move while `/opt/bananawiki.before-xfs` still exists:
+
+1. `sudo bananawiki stop`, `sudo umount /opt/bananawiki`, and remove the line
+   from `/etc/fstab`.
+2. `sudo rmdir /opt/bananawiki && sudo mv /opt/bananawiki.before-xfs /opt/bananawiki`,
+   then `sudo systemctl daemon-reload` and `sudo bananawiki start`.
+3. The wikis start without hard quotas and the platform warns that they are
+   no longer available. Run `sudo bananawiki config set tenant-quotas off` to
+   turn the warning into a notice.
+4. Re-enable automatic updates (`sudo bananawiki updates enable` with your
+   usual options).
+
+Changes made to the wikis after step 5 stay on the XFS filesystem.
+
+A custom `INSTANCES_DIR` outside the installation also needs a reviewed
+`ReadWritePaths` override for the agent unit (see
+[hosting](hosting.md)).
 
 ### Signed releases
 
