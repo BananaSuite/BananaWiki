@@ -124,3 +124,12 @@ def test_the_sign_in_page_says_what_leaving_the_box_unticked_means(client, app_f
     assert "Leave this unticked on a shared or public computer." in page
     page = app_factory(environ={"BW_IDLE_MINUTES": "0"}).test_client().get("/login").get_data(as_text=True)
     assert 'id="remember-hint"' not in page
+
+
+@pytest.mark.parametrize("target", ["https://evil.example/", "//evil.example", "/\\evil.example", "http://[::1", "\n\n"])
+def test_the_idle_page_never_leaves_the_wiki(client, make_user, login, target):
+    """The address came from the query unchecked: a link to the wiki could send its members anywhere."""
+    from urllib.parse import quote
+
+    login(client, make_user("marta"))
+    assert client.get("/session/idle?next=" + quote(target)).headers["Location"] == "/"
