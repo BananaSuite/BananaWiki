@@ -18,11 +18,14 @@ import pwd
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from .stopping import clean_stop
 
 BIN_DIR = Path("/usr/local/bin")
 UNIT_DIR = Path("/etc/systemd/system")
@@ -31,6 +34,8 @@ MARKER = "# Managed by BananaSuite"
 #: What one program may take: building a tenant image and waiting for hundreds of wikis is slow.
 UPDATE_TIMEOUT = 4 * 3600
 CHECK_TIMEOUT = 600
+#: What putting the installed release back may take, once an updater is asked to stop.
+STOP_TIMEOUT = 3600
 #: The answers of an updater that mean "this program now runs what its source offers".
 DONE = {"complete", "current"}
 PACKAGES = {"BananaWiki": "bananawiki/__init__.py", "BananaChat": "bananachat/__init__.py"}
@@ -167,13 +172,26 @@ def _run(command: list[str], timeout: int, user: str = "", *, show: bool = False
                    "env": {"PATH": os.environ.get("PATH", os.defpath), "HOME": account.pw_dir, "USER": user,
                            "LOGNAME": user, "LANG": "C.UTF-8"}}
     try:
-        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=None if show else subprocess.PIPE, text=True, errors="replace",
-                              timeout=timeout, check=False, **options)
-    except subprocess.TimeoutExpired:
-        raise SuiteError(f"no answer within {timeout // 60} minutes") from None
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=None if show else subprocess.PIPE, text=True, errors="replace", **options)
     except OSError as error:
         raise SuiteError(f"could not run {command[0]}: {error.strerror or error}") from None
+    with process:
+        try:
+            output, errors = process.communicate(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
+            # Never killed: an updater that is asked to stop first puts the installed release back. Ctrl+C reached it
+            # as well, so it is only waited for; after a time limit or a SIGTERM to this command it is asked here.
+            if str(error) != "SIGINT":
+                process.send_signal(signal.SIGINT)
+            try:
+                process.communicate(timeout=STOP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                process.kill()
+            if isinstance(error, KeyboardInterrupt):
+                raise
+            raise SuiteError(f"no answer within {timeout // 60} minutes") from None
+        return subprocess.CompletedProcess(command, process.returncode, output, errors)
 
 
 def _answer(text: str) -> dict[str, Any]:
@@ -334,7 +352,17 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace, *, bin_dir: Path = BIN_DIR, unit_dir: Path = UNIT_DIR,
         git_root: Path = Path("/opt/bananagit")) -> int:
-    """``suite list|check|update``. 0: everything is fine; 1: nothing could be done; 2: something needs attention."""
+    """``suite list|check|update``. 0: everything is fine; 1: nothing could be done; 2: something needs attention;
+    130: interrupted, once the program being updated had put its installed release back."""
+    try:
+        with clean_stop():
+            return _run_action(args, bin_dir, unit_dir, git_root)
+    except KeyboardInterrupt:
+        print(f"{COMMAND}: interrupted. Run '{COMMAND} check' to see what is left to update.", file=sys.stderr)
+        return 130
+
+
+def _run_action(args: argparse.Namespace, bin_dir: Path, unit_dir: Path, git_root: Path) -> int:
     user = os.environ.get("SUDO_USER", "")
     user = "" if user == "root" else user
     try:

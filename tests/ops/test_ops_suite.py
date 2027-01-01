@@ -69,7 +69,7 @@ class Server:
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.delenv("SUDO_USER", raising=False)
-    real = subprocess.run
+    real = subprocess.Popen
 
     def through_sh(command, **options):
         # The wrappers start /usr/bin/python3; the pretend programs are shell scripts.
@@ -79,7 +79,7 @@ def server(tmp_path, monkeypatch):
             command = ["sh", f"{root}/current/banana", "--root", root, *command[1:]]
         return real(command, **options)
 
-    monkeypatch.setattr(suite.subprocess, "run", through_sh)
+    monkeypatch.setattr(suite.subprocess, "Popen", through_sh)
     return Server(tmp_path)
 
 

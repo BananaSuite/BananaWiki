@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from bananawiki.ops import suite
+
 ROOT = Path(__file__).resolve().parents[2]
 # A command that stops a service, waits, and starts it again on its way out, slowly.
 COMMAND = """
@@ -28,6 +30,18 @@ try:
             subprocess.run(["sleep", "0.5"], check=True)
             print("started", file=log)
             raise
+except KeyboardInterrupt:
+    sys.exit(130)
+"""
+SUITE = """
+import sys
+from bananawiki.ops import suite
+from bananawiki.ops.stopping import clean_stop
+program = suite.Program("BananaWiki", "bananawiki", "1", [], [sys.executable, "-c", sys.argv[2], sys.argv[1]])
+program.update = True
+try:
+    with clean_stop():
+        suite.update_all([program], keep_going=False)
 except KeyboardInterrupt:
     sys.exit(130)
 """
@@ -58,6 +72,29 @@ def test_the_first_signal_cleans_up_and_the_next_ones_wait_for_it(tmp_path, numb
     _output, errors = process.communicate(timeout=20)
     assert process.returncode == 130 and log.read_text().split("\n") == ["stopped", "putting back", "started", ""]
     assert errors.count("Stopping.") == 1 and "Traceback" not in errors
+
+
+@pytest.mark.parametrize("everyone", [True, False])
+def test_bananasuite_waits_for_the_updater_it_interrupts(tmp_path, everyone):
+    """Ctrl+C reaches both; ``kill`` only bananasuite, which then asks the updater. It used to kill the updater a
+    quarter of a second later, in the middle of putting the installed release back."""
+    log = tmp_path / "log"
+    process = start(SUITE, str(log), COMMAND)
+    wait_for(log, "stopped")
+    if everyone:
+        os.killpg(process.pid, signal.SIGINT)
+    else:
+        process.send_signal(signal.SIGTERM)
+    process.communicate(timeout=20)
+    assert process.returncode == 130 and log.read_text().endswith("putting back\nstarted\n")
+
+
+def test_an_updater_that_takes_too_long_is_asked_to_stop_not_killed(tmp_path, monkeypatch):
+    log = tmp_path / "log"
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    with pytest.raises(suite.SuiteError, match="no answer within"):
+        suite._run([sys.executable, "-c", COMMAND, str(log)], 2)
+    assert log.read_text().endswith("putting back\nstarted\n")
 
 
 def test_the_command_says_it_was_interrupted_and_records_it(tmp_path, monkeypatch, capsys):
