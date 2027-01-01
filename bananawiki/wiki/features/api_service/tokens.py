@@ -38,7 +38,7 @@ from typing import Any
 from flask import current_app
 
 from ....core import crypto
-from ....core.timeutil import is_past, now_sql, parse, sql_in, to_sql, utcnow
+from ....core.timeutil import is_past, now_sql, parse, recent, sql_in, to_sql
 from ... import settings
 from ...db import db
 from ..audit.service import record
@@ -249,8 +249,7 @@ def authenticate(raw: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
 
 def touch(token: dict[str, Any]) -> None:
     """Record use, at most once a minute per token to spare the database."""
-    last = parse(token.get("last_used_at"))
-    if last is None or (utcnow() - last).total_seconds() >= LAST_USED_RESOLUTION_SECONDS:
+    if not recent(parse(token.get("last_used_at")), LAST_USED_RESOLUTION_SECONDS):
         db.execute("UPDATE api_service__tokens SET last_used_at = ? WHERE id = ?", (now_sql(), token["id"]))
 
 

@@ -37,7 +37,7 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
-from ..core.timeutil import is_past, now_sql, parse, sql_in, utcnow
+from ..core.timeutil import is_past, now_sql, parse, recent, sql_in
 from . import accounts, events, instances, notifications, oauth, oauth_apps, urls, wiki_links
 from .db import db
 from .errors import ServiceError
@@ -88,8 +88,7 @@ def managed(app: dict[str, Any] | None) -> bool:
 
 def listening(app: dict[str, Any]) -> bool:
     """Whether *app* asked for its tasks lately: its administrators allow it, and it is running."""
-    seen = parse(app.get("accounts_seen_at"))
-    return seen is not None and (utcnow() - seen).total_seconds() <= LISTENING_SECONDS
+    return recent(parse(app.get("accounts_seen_at")), LISTENING_SECONDS + 1)
 
 
 def app_url(app: dict[str, Any]) -> str:
@@ -101,8 +100,7 @@ def app_url(app: dict[str, Any]) -> str:
 
 
 def _older(moment: str | None, seconds: int) -> bool:
-    at = parse(moment)
-    return at is None or (utcnow() - at).total_seconds() > seconds
+    return not recent(parse(moment), seconds + 1)
 
 
 def apps(account_id: str) -> list[dict[str, Any]]:

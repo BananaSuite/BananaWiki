@@ -548,3 +548,10 @@ def test_userbot_sdk_against_a_running_wiki(api_app, make_user):
             raise AssertionError("expected a scope error")
     finally:
         server.shutdown()
+
+
+def test_the_time_a_token_was_used_is_right_again_after_a_wrong_clock(api_app, client, admin, db):
+    token = issue(api_app, admin, ["pages"])
+    db.execute("UPDATE api_service__tokens SET last_used_at = '2099-01-01 00:00:00'")
+    assert call(client, "GET", "/pages", token).status_code == 200
+    assert db.scalar("SELECT last_used_at FROM api_service__tokens") <= sql_in(seconds=5)

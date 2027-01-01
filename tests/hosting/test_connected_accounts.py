@@ -205,6 +205,16 @@ def test_an_app_that_does_not_listen_gets_nothing(web, login, people, git, app_s
     assert query("SELECT COUNT(*) AS n FROM hosting_app_account_tasks", one=True)["n"] == 0
 
 
+def test_times_a_wrong_clock_left_are_replaced(web, login, people, connected_git, app_side, query):
+    later = "2099-01-01 00:00:00"
+    query("UPDATE hosting_oauth_apps SET accounts_seen_at = ?", (later,))
+    query("UPDATE hosting_app_accounts SET checked_at = ?", (later,))
+    assert _poll(app_side, connected_git).status_code == 200
+    assert query("SELECT accounts_seen_at FROM hosting_oauth_apps", one=True)["accounts_seen_at"] < later
+    web.post(f"/admin/accounts/{people['jane']['id']}/connected/refresh", headers={"Accept": "application/json"})
+    assert [task["action"] for task in _poll(app_side, connected_git).get_json()["tasks"]] == ["check"]
+
+
 def test_an_overdue_task_is_never_carried_out(web, login, people, git, app_side, query, ctx):
     from bananawiki.hosting import connected
 
