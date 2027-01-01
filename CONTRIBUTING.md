@@ -39,7 +39,7 @@ each other as a package, so the repository root has to be on the path.
 
 `tests/conftest.py` documents the fixtures (`app`, `client`, `csrf_client`,
 `db`, `make_user`, `login`, `admin`, `admin_client`, `app_factory`).
-`tests/test_upgrade_from_1x.py` starts the current code on a real 1.4
+`tests/test_upgrade_from_1_8.py` starts the current code on a real 1.8
 instance. Please keep it passing, because existing installations upgrade in
 place. CI runs ruff, the tests on Python 3.11 to 3.14, `pip-audit` and
 ShellCheck, and it builds both container images and starts them read-only.
