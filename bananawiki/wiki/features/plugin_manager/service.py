@@ -261,6 +261,14 @@ def password_ok(password: str) -> bool:
     return bool(account) and bool(password) and account_password_ok(account, password)
 
 
+def _written(path: Path) -> float:
+    """When *path* was written; 0 once another worker deleted it."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
 def backup_database(plugin_id: str) -> Path:
     """Copy the database aside before plugin code first runs or plugin data is dropped."""
     cfg = _cfg()
@@ -275,7 +283,7 @@ def backup_database(plugin_id: str) -> Path:
         target = root / f"{stamp}-{safe_id}-{counter}.db"
     current_app.extensions["bananawiki.database"].backup_to(target)
     ours = sorted((p for p in root.iterdir() if _SNAPSHOT_NAME.fullmatch(p.name) and not p.is_symlink()),
-                  key=lambda p: p.stat().st_mtime, reverse=True)
+                  key=_written, reverse=True)
     for stale in ours[SNAPSHOT_KEEP:]:
         stale.unlink(missing_ok=True)
     return target
