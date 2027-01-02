@@ -430,6 +430,8 @@ fieldset.plain:disabled > .field > label { opacity: .65; }
 /* Rarely needed options, closed at the end of a settings section. */
 .form details.advanced { padding-top: .75rem; border-top: 1px solid var(--line); }
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+/* The filter above a list. */
+.cluster--filter { margin-bottom: 1rem; }
 .cluster > select, .cluster > input:not([type="checkbox"]):not([type="radio"]),
 .cluster > label > input:not([type="color"]):not([type="checkbox"]) { width: auto; }
 .cluster > label:has(> input[type="color"]) { display: inline-flex; align-items: center; gap: .4rem; }
@@ -601,6 +603,7 @@ fieldset.plain:disabled > .field > label { opacity: .65; }
 .badge--success { background-color: var(--success-bg); color: var(--success); }
 .badge--warning { background-color: var(--warning-bg); color: var(--warning); }
 .badge--danger { background-color: var(--danger-tint); color: var(--danger); }
+.badge--info { background-color: var(--info-bg); color: var(--info); }
 .badge--primary { background-color: color-mix(in srgb, var(--bw-primary) 18%, var(--surface)); color: var(--bw-accent); }
 .attention-dot, .count-pill { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem;
   border-radius: var(--radius-sm); background: var(--danger-strong); color: #ffffff; font-family: var(--font-mono); font-size: var(--font-size-xs);

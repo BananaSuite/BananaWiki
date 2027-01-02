@@ -523,6 +523,10 @@ account and address:
   value),
   attribution and role-history clean-up, REST API access granted or taken
   away.
+* **Internal flags:** flags created, changed or deleted (`flag.*`), and which
+  ones were put on or taken off an account (`user.flags_changed`); that an
+  account's internal name changed (`user.internal_name_changed`), never the
+  name.
 * **Public profiles:** an administrator's changes to a member's public
   profile from **Admin → Users → Profile** (`user.profile_moderated`: name,
   biography, birth date, picture, profile fields, tags, publishing,

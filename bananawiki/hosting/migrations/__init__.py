@@ -25,6 +25,8 @@ appended, never edited.
 21     Confirming an email address is optional: platforms that required it stop.
 22     An account's accounts in the wikis and apps, made and managed from the
        portal (:mod:`.v22_connected_accounts`).
+23     Internal flags on accounts, which only administrators see.
+24     An internal name for an account, which only administrators see.
 =====  =====================================================================
 
 Each module's docstring has the details.
@@ -49,6 +51,8 @@ from . import (
     v20_no_easy_mode,
     v21_optional_email_confirmation,
     v22_connected_accounts,
+    v23_internal_flags,
+    v24_internal_names,
 )
 
 APPLICATION_ID = 0x42574850  # "BWHP"
@@ -65,6 +69,8 @@ MIGRATIONS = (
     v20_no_easy_mode.upgrade,  # 19 -> 20
     v21_optional_email_confirmation.upgrade,  # 20 -> 21
     v22_connected_accounts.upgrade,  # 21 -> 22
+    v23_internal_flags.upgrade,  # 22 -> 23
+    v24_internal_names.upgrade,  # 23 -> 24
 )
 LATEST = BASELINE + len(MIGRATIONS)
 SCHEMA_VERSION = 20  # the version schema.sql describes

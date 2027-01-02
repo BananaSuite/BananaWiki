@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
+import pytest
+
 from bananawiki.hosting.db import connection_scope
 
 from .test_cross_wiki_sign_in import (  # noqa: F401 - the fixture
@@ -44,12 +46,12 @@ def _edit_page(env, user_id):
     return page["slug"]
 
 
-def _delete_portal_account(env, account, linked):
+def _delete_portal_account(env, account, linked, by_holder=False):
     from bananawiki.hosting import accounts
 
     with env["portal"].app_context(), connection_scope(env["portal"].extensions["bananawiki.hosting.database"]):
         accounts.check_deletable(account["id"])
-        accounts.delete(account["id"], linked=linked)
+        accounts.delete(account["id"], linked=linked, by_holder=by_holder)
 
 
 def _links(env, account_id):
@@ -102,3 +104,28 @@ def test_fetching_the_events_again_deletes_nothing_more(platform, make_account, 
     _wiki_sql(platform, "UPDATE platform_oauth_state SET signout_cursor = 0")
     _run_signouts(platform)
     assert _wiki_sql(platform, "SELECT id FROM users ORDER BY id") == users_before
+
+
+def test_a_holder_deletes_the_wiki_account_too(platform, make_account, login):  # noqa: F811
+    member, wiki, user = _member_on_wiki(platform, make_account, login)
+    _delete_portal_account(platform, member, "delete", by_holder=True)
+    _run_signouts(platform)
+    assert not _signed_in(platform, wiki)
+    assert _wiki_sql(platform, "SELECT id FROM users WHERE id = ?", (user["id"],)) == []
+
+
+@pytest.mark.parametrize(("by_holder", "allowed", "stays"), [
+    (True, 0, True),  # the wiki does not let suspended members delete their account: the portal is no way around it
+    (True, 1, False),
+    (False, 0, False),  # the portal's administrator decided
+])
+def test_a_suspended_member_cannot_erase_the_suspension_through_the_portal(
+        platform, make_account, login, by_holder, allowed, stays):  # noqa: F811
+    member, _wiki, user = _member_on_wiki(platform, make_account, login)
+    _wiki_sql(platform, "UPDATE users SET suspended = 1, suspend_reason = 'Spam' WHERE id = ?", (user["id"],))
+    _wiki_sql(platform, "UPDATE site_settings SET suspended_account_deletion_enabled = ?", (allowed,))
+    _delete_portal_account(platform, member, "delete", by_holder=by_holder)
+    _run_signouts(platform)
+    left = _wiki_sql(platform, "SELECT suspended, suspend_reason FROM users WHERE id = ?", (user["id"],))
+    assert left == ([{"suspended": 1, "suspend_reason": "Spam"}] if stays else [])
+    assert _links(platform, member["id"]) == [], "unlinked either way"

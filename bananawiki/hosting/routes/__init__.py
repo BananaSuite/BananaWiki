@@ -6,10 +6,11 @@ from flask import Flask
 
 
 def register(app: Flask) -> None:
-    from . import (  # noqa: F401 - admin_connected and admin_links add views to admin
+    from . import (  # noqa: F401 - admin_connected, admin_flags and admin_links add views to admin
         account,
         admin,
         admin_connected,
+        admin_flags,
         admin_links,
         api,
         auth,

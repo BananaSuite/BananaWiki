@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import secrets
 import time
+from typing import Any
 
 from flask import (
     Blueprint,
@@ -29,6 +30,7 @@ from .. import (
     api_tokens,
     attention,
     auth,
+    connected,
     instances,
     merges,
     mfa,
@@ -60,6 +62,13 @@ def _no_impersonation() -> None:
         abort(403)
 
 
+def _connections_kept(account_id: str) -> list[dict[str, Any]]:
+    """The accounts in wikis and apps that outlive *account_id* unless its holder deletes them too; not the ones
+    in its own wikis, which are terminated with it."""
+    own = {f"wiki:{inst['id']}" for inst in instances.owned_by(account_id)}
+    return [item for item in connected.connections(account_id) if item["key"] not in own]
+
+
 def _render_account(**extra):
     current = account()
     impersonated = auth.impersonating()
@@ -83,7 +92,7 @@ def _render_account(**extra):
         email_required=accounts.address_required(current), cooldown=accounts.cooldown_remaining(current),
         email_confirmation=confirmation, email_required_first=notifications.verification_required(),
         can_confirm_email=can_confirm and confirmation in ("unsent", "sent", "expired"),
-        merges=merges.for_account(current["id"]),
+        merges=merges.for_account(current["id"]), connections=_connections_kept(current["id"]),
         show_wiki_signins=oauth.enabled(), show_developer_apps=oauth.enabled() and (
             oauth_apps.enabled() or bool(oauth_apps.for_owner(current["id"]))), **extra,
     )
@@ -162,7 +171,8 @@ def delete_account():
     try:
         accounts.check_deletable(current["id"])
         instances.terminate_all(current["id"], actor_id=current["id"])
-        accounts.delete(current["id"])
+        linked, choices = connected.choices_from_form(request.form, current["id"])  # kept unless chosen
+        accounts.delete(current["id"], linked=linked, choices=choices, by_holder=True)
         accounts.purge_tombstones()  # at once, unless a terminated wiki still needs its owner
     except ServiceError as error:
         if error.key == "hosting.accounts.owns_main_wiki" and not current["is_admin"]:

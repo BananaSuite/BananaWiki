@@ -1,0 +1,27 @@
+{% extends "hosting/base.html" %}
+{% import "hosting/_macros.html" as ui with context %}
+{% from "hosting/admin/_flags.html" import flag_badges, flag_fields with context %}
+{% block title %}{{ t('hosting.flags.title') }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="{{ t('hosting.breadcrumbs') }}"><a href="{{ url_for('admin.account_list') }}">{{ t('hosting.admin.accounts') }}</a></nav>
+<h1>{{ t('hosting.flags.title') }}</h1>
+<p class="muted">{{ t('hosting.flags.intro') }}</p>
+{#- Each flag is changed on its own page, which has the one Save; here they are listed. -#}
+<div class="panel-list">
+{% if flags %}
+<section class="card"><div class="table-wrap"><table class="table table--stack">
+  <thead><tr><th>{{ t('hosting.flags.flag') }}</th><th>{{ t('hosting.flags.description') }}</th><th>{{ t('hosting.admin.accounts') }}</th><th><span class="visually-hidden">{{ t('hosting.admin.actions') }}</span></th></tr></thead>
+  <tbody>
+  {% for flag in flags %}
+  <tr><td>{{ flag_badges([flag]) }}</td>
+    <td data-label="{{ t('hosting.flags.description') }}">{{ flag.description or '—' }}</td>
+    <td data-label="{{ t('hosting.admin.accounts') }}"><a href="{{ url_for('admin.account_list', flag=flag.id) }}">{{ flag.holders }}</a></td>
+    <td class="actions"><a class="btn btn--small" href="{{ url_for('admin.flag_page', flag_id=flag.id) }}" aria-label="{{ t('hosting.flags.edit') }}: {{ flag.name }}">{{ t('hosting.flags.edit') }}</a></td></tr>
+  {% endfor %}
+  </tbody></table></div></section>
+{% endif %}
+<section class="card"><h2>{{ t('hosting.flags.new') }}</h2>
+<form method="post" action="{{ url_for('admin.create_flag') }}" class="form">{{ ui.csrf() }}{{ flag_fields(form, colors) }}
+  <p><button class="btn btn--primary" type="submit">{{ t('hosting.flags.create') }}</button></p></form></section>
+</div>
+{% endblock %}

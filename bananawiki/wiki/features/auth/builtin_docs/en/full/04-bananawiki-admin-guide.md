@@ -8,7 +8,7 @@ In **Administration → Site settings** you set the site name, time zone, sign-u
 
 ## Users and access
 
-Use **Administration → Users** to create accounts, reset passwords, change roles, suspend users, assign custom roles and set per-user permissions. Invite codes limit who can sign up. Owners and superusers can require two-step verification for administrators and reset it for an account that lost its authenticator app and recovery codes.
+Use **Administration → Users** to create accounts, reset passwords, change roles, suspend users, assign custom roles and set per-user permissions. Internal flags are labels only administrators see, for example to recognise the people you know among the accounts. Invite codes limit who can sign up. Owners and superusers can require two-step verification for administrators and reset it for an account that lost its authenticator app and recovery codes.
 
 ## Documentation
 

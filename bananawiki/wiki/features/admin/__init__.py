@@ -1,4 +1,4 @@
-"""Administration area: dashboard, accounts, custom roles, invite codes and sessions.
+"""Administration area: dashboard, accounts, custom roles, internal flags, invite codes and sessions.
 
 The admin layout
 ----------------
@@ -12,7 +12,7 @@ enabled feature and grouped by :mod:`.hub`. A feature adds an admin page by
                     area="admin", order=60)]
 
    (``order`` places it in its group: the dashboard is 0, users 10, roles 20,
-   invite codes 30, sessions 40; use 50 and up for other pages), and
+   internal flags 25, invite codes 30, sessions 40; use 50 and up for other pages), and
 
 2. writing a template that extends the layout and fills its blocks::
 
@@ -31,9 +31,11 @@ The dashboard renders the ``admin.dashboard`` slot, so features can add
 cards to it without owning a page.
 """
 
+from flask import render_template
+
 from ... import attention, auth
 from ...registry import AttentionSource, Feature, Job, NavItem
-from . import analytics, hub, jobs, routes  # noqa: F401 - registers the views
+from . import analytics, flags, hub, jobs, routes  # noqa: F401 - registers the views
 from .blueprint import bp
 from .service import pending_count, pending_oldest
 
@@ -53,6 +55,14 @@ def _pending_signups(user) -> int:
     return pending_count() if _is_admin(user) else 0
 
 
+def _profile_flags(profile_user) -> str:
+    """Slot ``profile.sections``: an account's internal flags and name, for administrators."""
+    if not _is_admin(auth.current_user()):
+        return ""
+    return render_template("admin/_profile_flags.html", profile_user=profile_user,
+                           flags=flags.store.of(profile_user["id"]), internal_name=flags.store.name_of(profile_user["id"]))
+
+
 FEATURE = Feature(
     id="admin",
     name="feature.admin.name",
@@ -64,6 +74,7 @@ FEATURE = Feature(
         NavItem("admin.nav.users", "admin.users", icon="users", area="admin", order=10, visible=_is_admin,
                 badge=attention.badge("admin.signups")),
         NavItem("admin.nav.roles", "admin.roles", icon="shield", area="admin", order=20, visible=_is_admin),
+        NavItem("admin.nav.flags", "admin.flags", icon="shapes", area="admin", order=25, visible=_is_admin),
         NavItem("admin.nav.codes", "admin.codes", icon="ticket", area="admin", order=30, visible=_is_admin),
         NavItem("admin.nav.sessions", "admin.sessions", icon="key", area="admin", order=40, visible=_is_admin),
         NavItem("admin.nav.codes", "admin.codes", icon="ticket", area="user", order=80, visible=_invite_manager),
@@ -72,6 +83,7 @@ FEATURE = Feature(
         AttentionSource("admin.signups", "attention.source.admin.signups", "admin.users", _pending_signups,
                         endpoint_args={"approval": "pending"}, oldest=lambda user: pending_oldest(), order=10),
     ],
+    slots={"profile.sections": _profile_flags},
     jobs=[
         Job("admin.account_cleanup", 900, jobs.account_cleanup),
         Job("admin.auto_logout", 300, jobs.auto_logout),

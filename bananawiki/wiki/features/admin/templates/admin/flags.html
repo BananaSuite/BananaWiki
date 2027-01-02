@@ -1,0 +1,40 @@
+{% extends "admin/_layout.html" %}
+{% import "macros/forms.html" as forms with context %}
+{% from "admin/_flags.html" import flag_badges, flag_fields with context %}
+{% block title %}{{ t('admin.flags.title') }}{% endblock %}
+{% block admin_content %}
+<header class="page-header"><h1>{{ t('admin.flags.title') }}</h1></header>
+<p class="muted">{{ t('admin.flags.intro') }}</p>
+{% if flags %}
+<div class="table-wrap">
+  <table class="table table--stack">
+    <thead><tr>
+      <th scope="col">{{ t('admin.flags.flag') }}</th>
+      <th scope="col">{{ t('common.description') }}</th>
+      <th scope="col">{{ t('admin.flags.holders') }}</th>
+      <th scope="col" class="actions"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+    </tr></thead>
+    <tbody>
+    {% for flag in flags %}
+      <tr>
+        <td>{{ flag_badges([flag]) }}</td>
+        <td data-label="{{ t('common.description') }}">{% if flag.description %}{{ flag.description }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td data-label="{{ t('admin.flags.holders') }}"><a class="text-link" href="{{ url_for('admin.users', flag=flag.id) }}">{{ flag.holders }}</a></td>
+        <td class="actions"><a class="btn btn--small" href="{{ url_for('admin.edit_flag', flag_id=flag.id) }}" aria-label="{{ t('common.edit') }}: {{ flag.name }}">{{ t('common.edit') }}</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">{{ t('admin.flags.none') }}</div>
+{% endif %}
+<section class="card">
+  <h2>{{ t('admin.flags.new') }}</h2>
+  <form method="post" action="{{ url_for('admin.create_flag') }}" class="form">
+    {{ forms.csrf() }}
+    {{ flag_fields(form, colors) }}
+    <div class="btn-row"><button class="btn btn--primary" type="submit">{{ t('admin.flags.create') }}</button></div>
+  </form>
+</section>
+{% endblock %}

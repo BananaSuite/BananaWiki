@@ -35,6 +35,9 @@ and keeps the account it linked, as an ordinary account of its own; after ``dele
 deletes that account too (its contributions stay, credited to a deleted account), unless it is the
 last administrator there, which keeps it unlinked. Both only reach a link made at or before the event.
 The administrator may choose per wiki and app, so one deletion can send either to each of them (*choices*).
+So may the holder who deletes their own account: that is stored as ``deleted_by_holder`` and sent as
+``deleted_everywhere`` with ``by_holder``, so a wiki can refuse what its own rules do not let the holder do
+(a suspended member deleting their account).
 Wikis and apps from before this release only end the sessions.
 """
 
@@ -47,9 +50,10 @@ from .db import db
 
 RETENTION_DAYS = 30
 PAGE_SIZE = 200
+HOLDER_DELETED = "deleted_by_holder"  # sent as "deleted_everywhere" with by_holder (see above)
 REASONS = frozenset({
     "signed_out", "access_removed", "password_changed", "suspended", "deleted", "deleted_everywhere",
-    "deletion_scheduled", "merged", "owner_changed",
+    HOLDER_DELETED, "deletion_scheduled", "merged", "owner_changed",
 })
 
 
@@ -127,6 +131,15 @@ def queue_for_app(account_id: str, app_id: str, reason: str) -> None:
                                                  "created_at": now_sql()})
 
 
+def _sent(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """*rows* as wikis and apps get them, which know ``deleted_everywhere`` and may not know ``by_holder``."""
+    for row in rows:
+        row["by_holder"] = row["reason"] == HOLDER_DELETED
+        if row["by_holder"]:
+            row["reason"] = "deleted_everywhere"
+    return rows
+
+
 def pending(instance_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[dict[str, Any]], int]:
     """``(events after *after*, the latest event id of the wiki)`` for one wiki, oldest first.
 
@@ -140,7 +153,7 @@ def pending(instance_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[
     )
     latest = int(db.scalar("SELECT MAX(id) FROM hosting_oauth_signouts WHERE instance_id = ?", (instance_id,),
                            default=0) or 0)
-    return rows, latest
+    return _sent(rows), latest
 
 
 def pending_for_app(app_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[list[dict[str, Any]], int]:
@@ -152,7 +165,7 @@ def pending_for_app(app_id: str, after: int, limit: int = PAGE_SIZE) -> tuple[li
     )
     latest = int(db.scalar("SELECT MAX(id) FROM hosting_oauth_app_signouts WHERE app_id = ?", (app_id,),
                            default=0) or 0)
-    return rows, latest
+    return _sent(rows), latest
 
 
 def prune(retention_days: int = RETENTION_DAYS) -> int:

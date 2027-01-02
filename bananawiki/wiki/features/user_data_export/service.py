@@ -15,7 +15,7 @@ What is never exported:
   on, since when and how many recovery codes are left);
 * what administrators keep about the account without showing it: hidden
   suspension reasons and end times, impersonation records, who changed a
-  role, internal tags;
+  role, internal tags, flags and names;
 * what the account did to others as an administrator (those rows describe
   the other accounts or the site);
 * content the account can no longer read: page, draft and proposal text,
@@ -226,6 +226,8 @@ NOT_EXPORTED = {
     "pages": "site content; the account's own edits are in page_history",
     "user_profiles": "profile/profile.json",
     "user_custom_tags": "labels administrators keep about the account, not shown to it",
+    "user_internal_flags": "labels only administrators see",
+    "user_internal_names": "administrators' note of who the person is, which only they see",
     "impersonation_logs": "administrators' records of viewing the wiki as the account",
     "api_service__idempotency": "stored API answers may hold secrets; a short-lived retry cache",
     "api_service__webhooks": "site configuration",

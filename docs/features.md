@@ -699,7 +699,8 @@ See [read aloud](tts.md) for installation and configuration.
   with contributions and custom fields when the owner published it.
 * **User profiles** feature (`user_profiles`): published profile pages,
   administrator-defined profile fields (**Admin → Profile fields**) and custom
-  tags. While it is off, profiles are visible only to their owners and
+  tags, which the member sees too (for labels only administrators see, use
+  [internal flags](#internal-flags)). While it is off, profiles are visible only to their owners and
   administrators. An administrator can disable a profile page; its owner
   cannot publish it again until an administrator enables it, even after
   deleting the profile (which removes its details, picture and profile field
@@ -847,7 +848,7 @@ Everything under **Admin** (`/admin/dashboard`), for administrators:
   lost its app and recovery codes). Pending sign-ups are approved or denied
   here.
 The menu groups the pages as **People and permissions** (users, roles,
-invite codes, sessions, account merges, profile fields, temporary
+internal flags, invite codes, sessions, account merges, profile fields, temporary
 items), **Content** (announcements, custom pages, proposed edits, pending
 deletions, reservations, page governance, documentation, bulk delete and
 export), **Features** (plugins, chats, assessments, read aloud, REST API,
@@ -911,6 +912,40 @@ federation), **Appearance** (appearance, languages) and **System**
   server asks for a typed confirmation word (`DELETE`, or the interface
   language's own, such as `ELIMINA` in Italian) and every bulk deletion is
   recorded in the audit log.
+
+### Internal flags
+
+What administrators note down about accounts for themselves: flags such as
+"Internal", "Friends" or "To check", and who the person is ("Luca, from the
+school"). They help where anyone can sign up and you want to recognise the
+people you know, without making them administrators or giving them a role.
+
+* **Admin → Internal flags** (`/admin/flags`) creates, changes and deletes the
+  flags: a name (40 characters), a description for the other administrators and
+  a colour, up to 100 flags. Renaming one changes it on every account that has
+  it; deleting one takes it off them.
+* **Admin → Users → an account → Internal information** sets any number of
+  flags, or adds a new one by typing its name, and the account's **internal
+  name** (100 characters), with or without flags.
+* The user list shows both. Its search also looks in the internal names, and it
+  filters by a flag or by accounts with *no flag and no name*: the people
+  nobody has identified yet.
+* They **change nothing an account can do**. So any administrator may write them
+  for any account, owners and other administrators included.
+* **Only administrators see them**: on the administration pages and on the
+  member's profile. Nobody else does, and neither does an administrator who is
+  viewing the wiki as a member. The REST API, webhooks and the member's own
+  [data export](#personal-data-export) leave them out. They are still
+  information about a person: take them into account when somebody asks you
+  which data you hold about them.
+* Merging two accounts joins their flags and keeps the target's internal name
+  (the source's when it has none); deleting an account removes them. The audit
+  log records every change (`flag.*`, `user.flags_changed`,
+  `user.internal_name_changed`), but never the name itself, because the log
+  outlives the account.
+
+The hosting portal has [its own](hosting.md#internal-flags) for hosting
+accounts.
 
 ## Needs your attention and notifications
 

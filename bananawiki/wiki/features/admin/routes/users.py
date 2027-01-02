@@ -14,8 +14,8 @@ from .... import permissions as perms
 from ....accounts import AccountError
 from ....features.pages import categories
 from ....templating import from_local_input
+from .. import flags, service
 from .. import roles as custom_roles
-from .. import service
 from ..blueprint import bp
 from .common import actor, back, endpoint_url, page_number, refuse, target_or_404
 
@@ -32,7 +32,8 @@ def users():
     pages = max(1, -(-total // service.USERS_PER_PAGE))
     return render_template(
         "admin/users.html", users=rows, total=total, page=min(page, pages), pages=pages, flt=flt,
-        custom_roles=custom_roles.list_roles(), pending=service.pending_count(),
+        custom_roles=custom_roles.list_roles(), pending=service.pending_count(), flags=flags.store.all(),
+        flags_in_use=flags.store.in_use(),
     )
 
 
@@ -80,6 +81,9 @@ def user_detail(user_id: str):
         summary=service.access_summary(target),
         profile_url=endpoint_url("users.profile", username=target["username"]),
         presets=service.SUSPENSION_PRESETS,
+        flags=flags.store.all(),
+        target_flags=flags.store.of(target["id"]),
+        internal_name=flags.store.name_of(target["id"]),
     )
 
 

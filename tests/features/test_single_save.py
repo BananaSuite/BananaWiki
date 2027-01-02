@@ -40,6 +40,7 @@ def site(app, db, make_user, login, client):
     client.post("/admin/profile-fields", data={"action": "create", "label": "Team", "field_type": "text"})
     client.post(f"/admin/users/{member['id']}/tags", data={"action": "add_tag", "tag_label": "Crew",
                                                            "tag_color": "#9b59b6"})
+    client.post("/admin/flags", data={"name": "Staff", "color": "info"})
     from bananawiki.wiki.features.canvas import service as canvas
 
     layout = in_app(app, lambda: canvas.create("Plan", "", owner["id"]))
@@ -48,6 +49,7 @@ def site(app, db, make_user, login, client):
         "member": member["id"], "canvas": layout["slug"], "page": page["slug"],
         "role": db.scalar("SELECT id FROM custom_roles WHERE name = 'Reviewers'"),
         "announcement": db.scalar("SELECT MAX(id) FROM announcements"),
+        "flag": db.scalar("SELECT id FROM internal_flags"),
         "custom_page": db.scalar("SELECT id FROM custom_pages WHERE path = '/landing'"),
     }
     assert all(ids.values()), ids
@@ -66,11 +68,11 @@ PAGES = [
     ("/admin/assessments", True), ("/admin/plugins", True), ("/admin/profile-fields", True),
     ("/admin/roles/create", False), ("/admin/roles/{role}", True), ("/admin/roles/base/user", True),
     ("/admin/roles/base/editor", True),
-    ("/admin/announcements/{announcement}/edit", True),
+    ("/admin/announcements/{announcement}/edit", True), ("/admin/flags/{flag}", True),
     ("/admin/users/{member}", False), ("/admin/users/{member}/permissions", True),
     ("/admin/users/{member}/profile", True),
     ("/admin/users/{member}/profile-fields", True), ("/admin/users/{member}/reservation-quota", True),
-    ("/admin/temporary", False), ("/admin/announcements", False), ("/admin/roles", False),
+    ("/admin/temporary", False), ("/admin/announcements", False), ("/admin/roles", False), ("/admin/flags", False),
     ("/settings", False), ("/settings/security", False), ("/settings/notifications", True),
     ("/settings/privacy", False), ("/settings/display", True), ("/settings/profile", True),
     ("/settings/profile-fields", True), ("/settings/reservation-quota", True),

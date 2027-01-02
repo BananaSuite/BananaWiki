@@ -1,0 +1,14 @@
+{#- Internal flags (hosting/flags.py), on administration pages only:
+    {% from "hosting/admin/_flags.html" import flag_badges, flag_fields with context %} -#}
+{% import "hosting/_macros.html" as ui with context %}
+
+{% macro flag_badges(flags) -%}
+{% for flag in flags %}<span class="badge{% if flag.color != 'neutral' %} badge--{{ flag.color }}{% endif %}"{% if flag.description %} title="{{ flag.description }}"{% endif %}>{{ flag.name }}</span>{% if not loop.last %} {% endif %}{% endfor %}
+{%- endmacro %}
+
+{% macro flag_fields(values, colors) -%}
+{{ ui.field('name', t('hosting.flags.name'), values.name, required=true, attrs={'maxlength': 40}) }}
+{{ ui.field('description', t('hosting.flags.description'), values.description, hint=t('hosting.flags.description_hint'), attrs={'maxlength': 200}) }}
+<div class="field"><label for="f-color">{{ t('hosting.flags.color') }}</label>
+  <select id="f-color" name="color">{% for color in colors %}<option value="{{ color }}"{% if values.color == color %} selected{% endif %}>{{ t('hosting.flags.color.' ~ color) }}</option>{% endfor %}</select></div>
+{%- endmacro %}

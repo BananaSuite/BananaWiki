@@ -7,7 +7,7 @@ import pytest
 from .hosting_support import PASSWORD
 
 ADMIN_GETS = ["/admin", "/admin/accounts", "/admin/wikis", "/admin/settings", "/global-settings", "/admin/banners",
-              "/admin/moderation",
+              "/admin/moderation", "/admin/flags",
               "/admin/merge-requests", "/admin/merge-accounts", "/admin/instances/import"]
 
 

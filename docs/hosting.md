@@ -1249,7 +1249,8 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   ([time-limited](#acting-as-an-account)), promote, flag email,
   remove the email address (while addresses are not required), and create,
   disconnect and delete its accounts in the wikis and apps
-  ([Connected accounts](#connected-accounts));
+  ([Connected accounts](#connected-accounts)), and mark it with
+  [internal flags](#internal-flags);
 * wikis: every lifecycle action above plus suspend (the expiry clock stops),
   extend, set storage limits and upload policy, move between owners,
   duplicate, restart, bulk actions, import an archive (chunked upload),
@@ -1297,6 +1298,29 @@ register theirs there too, or with `bananawiki hosting-admin app create`.
   the backup key to decrypt it (download it and keep it apart from the
   backups).
 
+### Internal flags
+
+On a platform where anyone can sign up, administrators can mark the accounts
+they know ("Internal", "Friends") or want to look at ("To check"), and write down
+who the person is, without making them administrators. **Accounts → Internal flags** (`/admin/flags`) creates the
+flags: a name, a description and a colour. An account's page (**Internal
+information**) sets any number of them, or adds a new one by its name, and the
+account's **internal name**, which works with or without flags. The account list
+shows both and filters by flag, or by accounts with neither.
+
+They change nothing an account can do, and only the portal's administrators see
+them: the account's own pages and data download, the portal API, the wikis and
+the apps do not mention them. They are still information about a person: take
+them into account when somebody asks you which data you hold about them. The
+account's history says who added or removed which flags (`account.flags.added`,
+`account.flags.removed`) and that the name changed
+(`account.internal_name.changed`), never the name itself. Merging two accounts
+joins their flags and keeps the target's name (the source's when it has none);
+deleting one removes them.
+
+Each wiki has [its own internal flags and names](features.md#internal-flags) for its
+members, which its administrators manage. The portal's are not copied to them.
+
 ### Deleting an account
 
 **Delete** on an account's page (and the bulk action on *Accounts*, and
@@ -1331,6 +1355,14 @@ when the time is up; cancelling it forgets it. On the command line,
 `bananawiki hosting-admin account delete NAME --linked delete` deletes them too
 (`keep` is the default). The bulk action has an *Also delete their accounts in
 the wikis and apps* box.
+
+People who **delete their own account** (**Your account → Delete account**) get
+the same choice for the accounts connected to it, one by one if they like.
+It is optional: without a choice they are kept, unlinked. Their own wikis are
+terminated either way. A wiki keeps, unlinked, the account of a member it
+suspended, unless **Admin → Site settings** lets suspended members delete their
+account: deleting the hosting account is no way around that. Apps learn that the
+holder decided from `by_holder` in the event, and apply their own rules.
 
 Only a link made before the deletion is touched, so a portal restored from an
 older backup, which sends its events again, never reaches an account linked

@@ -1,5 +1,6 @@
 {% extends "admin/_layout.html" %}
 {% import "macros/forms.html" as forms with context %}
+{% from "admin/_flags.html" import flag_badges with context %}
 {% block title %}{{ t('admin.users.title') }}{% endblock %}
 {% block admin_content %}
 <header class="page-header">
@@ -33,18 +34,29 @@
     </select>
   </div>
   {% endif %}
+  {% if flags_in_use %}
+  <div class="field">
+    <label for="f-flag">{{ t('admin.flags.flag') }}</label>
+    <select id="f-flag" name="flag">
+      <option value="">{{ t('common.all') }}</option>
+      {% for flag in flags %}<option value="{{ flag.id }}"{% if flt.flag == flag.id %} selected{% endif %}>{{ flag.name }}</option>{% endfor %}
+      <option value="none"{% if flt.flag == 'none' %} selected{% endif %}>{{ t('admin.flags.unknown') }}</option>
+    </select>
+  </div>
+  {% endif %}
   <button class="btn" type="submit">{{ t('admin.users.filter') }}</button>
 </form>
 
 <p class="muted small">{{ tn('admin.users.count', total) }}</p>
 {% if users %}
-{#- One card per person wherever the five columns do not fit (phones, the tablet admin column). -#}
+{#- One card per person wherever the columns do not fit (phones, the tablet admin column). -#}
 <div class="table-wrap">
   <table class="table table--stack">
     <thead><tr>
       <th scope="col">{{ t('admin.users.col.username') }}</th>
       <th scope="col">{{ t('admin.users.col.role') }}</th>
       <th scope="col">{{ t('common.status') }}</th>
+      {% if flags_in_use %}<th scope="col">{{ t('admin.flags.info') }}</th>{% endif %}
       <th scope="col">{{ t('admin.users.col.last_login') }}</th>
       <th scope="col">{{ t('common.created') }}</th>
     </tr></thead>
@@ -62,6 +74,7 @@
           {% else %}<span class="badge badge--success">{{ t('admin.users.status.active') }}</span>{% endif %}
           {% if user.chat_disabled %}<span class="badge">{{ t('admin.users.chat_disabled') }}</span>{% endif %}
         </td>
+        {% if flags_in_use %}<td data-label="{{ t('admin.flags.info') }}">{% if user.flags or user.internal_name %}{{ flag_badges(user.flags) }} {{ user.internal_name }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
         <td class="nowrap" data-label="{{ t('admin.users.col.last_login') }}">{{ user.last_login_at|time_ago if user.last_login_at else t('common.never') }}</td>
         <td class="nowrap" data-label="{{ t('common.created') }}">{{ user.created_at|date }}</td>
       </tr>

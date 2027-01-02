@@ -37,6 +37,7 @@ from ....core.timeutil import now_sql, sql_in
 from ... import accounts, attention, auth
 from ...db import db
 from ...registry import emit
+from ..admin import flags
 from ..admin.service import clear_overrides, protection_error
 from ..auth import platform_oauth
 from ..chat import dms as chat_dms
@@ -297,6 +298,9 @@ def _prepare_special_tables(source_id: str, target_id: str) -> list[str]:
     if "user_profile_fields__values" in existing:
         db.execute("UPDATE OR IGNORE user_profile_fields__values SET user_id = ? WHERE user_id = ?",
                    (target_id, source_id))
+    # Not with the other tables: what moved is counted in account_merge_logs, which the account can download
+    # (user_data_export), and it must not learn of its flags or internal name.
+    flags.store.move(source_id, target_id)
     source_profile = service.get_profile(source_id)
     target_profile = service.get_profile(target_id)
     if source_profile and target_profile:

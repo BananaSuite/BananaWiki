@@ -157,3 +157,61 @@ def test_delete_refuses_an_unknown_choice(portal, linked):
     with portal.app_context(), connection_scope(portal.extensions["bananawiki.hosting.database"]), \
             pytest.raises(ValueError):
         accounts.delete(linked["member"]["id"], linked="all")
+
+
+# The holder deletes their own account
+
+
+def _delete_own(client, **form):
+    from .hosting_support import PASSWORD
+
+    return client.post("/account/delete", data={"current_password": PASSWORD} | form)
+
+
+def test_the_holder_is_told_what_stays_and_may_choose(web, login, linked, make_wiki, make_account, query):
+    own = make_wiki(linked["member"], "mine")
+    query("INSERT INTO hosting_oauth_account_links (instance_id, account_id, wiki_user_id, wiki_username) "
+          "VALUES (?, ?, 'u-own', 'member')", (own["id"], linked["member"]["id"]))
+    login(web, linked["member"])
+    page = web.get("/account").get_data(as_text=True)
+    form = page[page.index('id="delete-account"'):]
+    assert "Your accounts in the wikis and apps" in form and "Wiki school" in form and "BananaChat" in form
+    assert "Wiki mine" not in form, "its own wikis are terminated with it: nothing to choose there"
+    assert 'name="linked_accounts" value="keep" checked' in form and 'value="delete" checked' not in form
+
+
+def test_a_holder_without_connected_accounts_is_asked_nothing_more(web, login, make_account):
+    login(web, make_account())
+    assert 'name="linked_accounts"' not in web.get("/account").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("form", [{}, {"linked_accounts": "keep"}, {"linked_accounts": "everything"}])
+def test_a_holders_connected_accounts_stay_unless_chosen(web, login, linked, query, form):
+    login(web, linked["member"])
+    assert _delete_own(web, **form).status_code == 302
+    assert _reasons(query, linked["member"]["id"]) == ({"deleted"}, {"deleted"})
+
+
+def test_a_holder_deletes_them_too_and_the_events_say_who_chose(web, login, linked, portal, query):
+    from bananawiki.hosting import signouts
+    from bananawiki.hosting.db import connection_scope
+
+    login(web, linked["member"])
+    _delete_own(web, linked_accounts="delete")
+    with portal.app_context(), connection_scope(portal.extensions["bananawiki.hosting.database"]):
+        sent = signouts.pending(linked["wiki"]["id"], 0)[0] + signouts.pending_for_app(linked["app"]["id"], 0)[0]
+    assert [(row["reason"], row["by_holder"]) for row in sent] == [("deleted_everywhere", True)] * 2
+
+
+def test_a_holder_chooses_for_each_one(web, login, linked, query):
+    login(web, linked["member"])
+    _delete_own(web, linked_accounts="each", **{f"linked:app:{linked['app']['id']}": "delete"})
+    assert _reasons(query, linked["member"]["id"]) == ({"deleted"}, {"deleted_by_holder"})
+
+
+def test_a_wrong_password_deletes_nothing(web, login, linked, query):
+    login(web, linked["member"])
+    _delete_own(web, current_password="wrong", linked_accounts="delete")
+    assert _reasons(query, linked["member"]["id"]) == (set(), set())
+    assert query("SELECT deleted_at FROM accounts WHERE id = ?", (linked["member"]["id"],), one=True) == {
+        "deleted_at": None}

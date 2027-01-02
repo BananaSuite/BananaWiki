@@ -1,0 +1,12 @@
+{#- On a member's profile, drawn only for administrators (admin/__init__.py). -#}
+{% if flags or internal_name %}
+{% from "admin/_flags.html" import flag_badges with context %}
+<section class="card" aria-labelledby="internal-flags-heading">
+  <div class="card__header">
+    <h2 id="internal-flags-heading">{{ t('admin.flags.info') }}</h2>
+    <a class="btn btn--small" href="{{ url_for('admin.user_detail', user_id=profile_user.id) }}#internal-flags">{{ t('admin.flags.change') }}</a>
+  </div>
+  <p>{{ flag_badges(flags) }} {{ internal_name }}</p>
+  <p class="small muted">{{ t('admin.flags.only_admins') }}</p>
+</section>
+{% endif %}

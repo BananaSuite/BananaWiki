@@ -144,6 +144,7 @@
   <summary>{{ t('hosting.account.delete_title') }}</summary>
   <p>{{ t('hosting.account.delete_body') }}</p>
   <form method="post" action="{{ url_for('account.delete_account') }}" class="form" data-confirm="{{ t('hosting.common.are_you_sure') }}">{{ ui.csrf() }}
+    {% if connections %}{% set by_holder = true %}{% include "hosting/admin/_connected_choice.html" %}{% endif %}
     {{ ui.field('current_password', t('hosting.field.current_password'), type='password', required=true, attrs={'autocomplete': 'current-password'}, id='delete-password') }}
     <p><button class="btn btn--danger" type="submit">{{ t('hosting.account.delete_button') }}</button></p>
   </form>

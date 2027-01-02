@@ -1,5 +1,6 @@
 {% extends "admin/_layout.html" %}
 {% import "macros/forms.html" as forms with context %}
+{% from "admin/_flags.html" import flag_badges with context %}
 {% block title %}{{ target.username }}{% endblock %}
 {% block admin_content %}
 {% set edit_url = url_for('admin.edit_user', user_id=target.id) %}
@@ -39,6 +40,7 @@
         {% if target.suspend_reason %}<br><span class="muted">{{ t('admin.suspend.reason') }}: {{ target.suspend_reason }}</span>{% endif %}
       {% else %}<span class="badge badge--success">{{ t('admin.users.status.active') }}</span>{% endif %}
     </dd>
+    {% if target_flags or internal_name %}<dt>{{ t('admin.flags.info') }}</dt><dd>{{ flag_badges(target_flags) }} {{ internal_name }}</dd>{% endif %}
     <dt>{{ t('admin.users.col.approval') }}</dt>
     <dd>{{ t('admin.approval.state.' ~ (target.approval_status or 'approved')) }}{% if target.approved_denied_at %} · {{ target.approved_denied_at|datetime }}{% endif %}</dd>
     <dt>{{ t('common.created') }}</dt><dd>{{ target.created_at|datetime }}</dd>
@@ -61,6 +63,24 @@
   </div>
 </section>
 {% endif %}
+
+{#- Also for an account this administrator may not change: these are notes and change nothing about it. -#}
+<section class="card" id="internal-flags">
+  <h2>{{ t('admin.flags.info') }}</h2>
+  <form method="post" action="{{ url_for('admin.user_flags', user_id=target.id) }}" class="form">
+    {{ forms.csrf() }}
+    {% if flags %}
+    {% for flag in flags %}<input type="hidden" name="shown_flags" value="{{ flag.id }}">{% endfor %}
+    <div class="check-grid" role="group" aria-label="{{ t('admin.flags.title') }}">
+      {% for flag in flags %}{{ forms.checkbox('flags', flag_badges([flag]), checked=flag.id in target_flags|map(attribute='id'), hint=flag.description, value=flag.id) }}{% endfor %}
+    </div>
+    {% endif %}
+    {{ forms.field('new_flag', t('admin.flags.add_new'), attrs={'maxlength': 40}) }}
+    {{ forms.field('internal_name', t('admin.flags.account_name'), internal_name, hint=t('admin.flags.account_name_hint'), attrs={'maxlength': 100, 'autocomplete': 'off'}) }}
+    <p class="hint">{{ t('admin.flags.only_admins') }}</p>
+    <div class="btn-row"><button class="btn" type="submit">{{ t('admin.flags.set') }}</button>{% if flags %}<a class="btn" href="{{ url_for('admin.flags') }}">{{ t('admin.flags.manage') }}</a>{% endif %}</div>
+  </form>
+</section>
 
 {% if not locked %}
 <section class="card">

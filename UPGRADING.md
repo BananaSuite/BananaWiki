@@ -4,6 +4,14 @@ Updates keep the database, files, secret key and addresses. This page lists
 what needs a decision or an action; the [changelog](CHANGELOG.md) lists every
 change.
 
+## Upgrading from 1.9.9-rev2 to the next release
+
+Nothing has to be changed by hand. The wiki database moves from schema 31 to 33
+and the portal's from 22 to 24 (three new tables each, for internal flags and
+names).
+1.9.9-rev2 cannot open them afterwards, so back up first if you may want to go
+back.
+
 ## Upgrading from 1.9.8 to 1.9.9-rev2
 
 On a hosting platform, in this order:

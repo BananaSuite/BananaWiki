@@ -1,0 +1,16 @@
+{% extends "hosting/base.html" %}
+{% import "hosting/_macros.html" as ui with context %}
+{% from "hosting/admin/_flags.html" import flag_fields with context %}
+{% block title %}{{ flag.name }}{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="{{ t('hosting.breadcrumbs') }}"><a href="{{ url_for('admin.flags_page') }}">{{ t('hosting.flags.title') }}</a></nav>
+<header class="page-header page-header--save"><h1>{{ flag.name }}</h1>
+  <div class="page-header__actions"><button class="btn btn--primary" type="submit" form="flag-form">{{ t('common.save') }}</button></div></header>
+<section class="card">
+<form method="post" action="{{ url_for('admin.edit_flag', flag_id=flag.id) }}" class="form" id="flag-form">{{ ui.csrf() }}{{ flag_fields(values, colors) }}</form>
+</section>
+<section class="card card--danger"><h2>{{ t('hosting.flags.delete') }}</h2>
+  <p>{{ tn('hosting.flags.delete_body', flag.holders) }}</p>
+  {{ ui.post(url_for('admin.delete_flag', flag_id=flag.id), t('hosting.flags.delete'), 'btn btn--danger', confirm=t('hosting.flags.delete_confirm', name=flag.name)) }}
+</section>
+{% endblock %}

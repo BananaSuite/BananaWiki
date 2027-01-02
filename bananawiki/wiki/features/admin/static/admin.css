@@ -44,6 +44,11 @@
 .perm-groups fieldset > .check + .check { margin-top: 0; }
 .category-list { display: grid; gap: .35rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   max-height: 18rem; overflow-y: auto; padding: .25rem; }
+/* Internal flags: a note may be long, so the badge wraps; an account's form shows a flag's note once it is ticked. */
+.badge--flag { white-space: normal; overflow-wrap: anywhere; }
+.flag-list { display: grid; gap: .5rem; }
+.flag-list__item { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .3rem 1rem; align-items: center; }
+.flag-list__item:not(:has(:checked)) > .flag-list__note { display: none; }
 .danger-zone { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
 .code-value { font-family: var(--font-mono); font-weight: 650; letter-spacing: .04em; white-space: nowrap; }
 /* A checkbox-only column stays narrow so the names line up from one table to the next. */

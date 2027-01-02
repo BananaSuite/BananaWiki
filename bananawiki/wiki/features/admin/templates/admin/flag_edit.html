@@ -1,0 +1,19 @@
+{% extends "admin/_layout.html" %}
+{% import "macros/forms.html" as forms with context %}
+{% from "admin/_flags.html" import flag_fields with context %}
+{% block title %}{{ flag.name }}{% endblock %}
+{% block admin_content %}
+<nav class="breadcrumbs" aria-label="{{ t('common.breadcrumbs') }}"><ol>
+  <li><a href="{{ url_for('admin.flags') }}">{{ t('admin.flags.title') }}</a></li><li aria-current="page">{{ flag.name }}</li>
+</ol></nav>
+<header class="page-header page-header--save"><h1>{{ flag.name }}</h1>{{ forms.page_save('flag-form') }}</header>
+<form method="post" action="{{ url_for('admin.edit_flag', flag_id=flag.id) }}" class="card form" id="flag-form">
+  {{ forms.csrf() }}
+  {{ flag_fields(values, colors) }}
+</form>
+<section class="card danger-zone">
+  <h2>{{ t('admin.flags.delete') }}</h2>
+  <p>{{ tn('admin.flags.delete_body', flag.holders) }}</p>
+  {{ forms.post_button(url_for('admin.delete_flag', flag_id=flag.id), t('admin.flags.delete'), 'btn btn--danger', confirm=t('admin.flags.delete_confirm', name=flag.name)) }}
+</section>
+{% endblock %}

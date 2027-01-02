@@ -29,6 +29,7 @@ from flask import has_request_context
 
 from bananawiki.core.numbers import ascii_int
 
+from ....core import flags as core_flags
 from ....core.timeutil import now_sql, to_sql, utcnow
 from ... import accounts, attention, auth
 from ... import permissions as perms
@@ -36,6 +37,7 @@ from ...accounts import AccountError
 from ...db import db
 from ...registry import emit
 from ..audit.service import record
+from . import flags
 
 MAX_SUSPEND_REASON = 500
 USERS_PER_PAGE = 50
@@ -155,6 +157,7 @@ class UserFilter:
     status: str = ""
     approval: str = ""
     custom_role: int | None = None
+    flag: int | str = ""
 
     @classmethod
     def from_args(cls, args: Any) -> UserFilter:
@@ -168,18 +171,20 @@ class UserFilter:
             status=status if status in ("active", "suspended") else "",
             approval=approval if approval in ("pending", "approved", "denied") else "",
             custom_role=ascii_int(custom),
+            flag=core_flags.choice(args.get("flag")),
         )
 
     def as_args(self) -> dict[str, Any]:
         values = {"q": self.query, "role": self.role, "status": self.status, "approval": self.approval,
-                  "custom_role": self.custom_role or ""}
+                  "custom_role": self.custom_role or "", "flag": self.flag}
         return {key: value for key, value in values.items() if value}
 
     def where(self) -> tuple[str, list[Any]]:
         clauses, params = ["1 = 1"], []
         if self.query:
-            clauses.append("u.username LIKE ? ESCAPE '\\'")
-            params.append(_like(self.query))
+            clauses.append("(u.username LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM user_internal_names n "
+                           "WHERE n.user_id = u.id AND n.name LIKE ? ESCAPE '\\'))")
+            params += [_like(self.query)] * 2
         if self.role:
             clauses.append("u.role = ?")
             params.append(self.role)
@@ -193,6 +198,12 @@ class UserFilter:
         if self.custom_role:
             clauses.append("u.custom_role_id = ?")
             params.append(self.custom_role)
+        if self.flag == core_flags.UNKNOWN:
+            clauses.append("NOT EXISTS (SELECT 1 FROM user_internal_flags f WHERE f.user_id = u.id) "
+                           "AND NOT EXISTS (SELECT 1 FROM user_internal_names n WHERE n.user_id = u.id)")
+        elif self.flag:
+            clauses.append("EXISTS (SELECT 1 FROM user_internal_flags f WHERE f.user_id = u.id AND f.flag_id = ?)")
+            params.append(self.flag)
         return " AND ".join(clauses), params
 
 
@@ -206,7 +217,7 @@ def list_users(flt: UserFilter, page: int = 1, per_page: int = USERS_PER_PAGE) -
         "ORDER BY u.username COLLATE NOCASE LIMIT ? OFFSET ?",
         [*params, per_page, (max(page, 1) - 1) * per_page],
     )
-    return rows, total
+    return flags.store.add_to(rows), total
 
 
 _SESSION_COLUMNS = ("s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.remember_me, s.auth_method, "
@@ -549,6 +560,24 @@ def toggle_chat(actor: dict[str, Any], target: dict[str, Any]) -> bool:
         db.execute("UPDATE users SET chat_disabled = ? WHERE id = ?", (int(disabled), target["id"]))
     _audit("user.chat_disabled" if disabled else "user.chat_enabled", actor, target)
     return disabled
+
+
+def change_flags(actor: dict[str, Any], target: dict[str, Any], form: core_flags.AccountForm) -> None:
+    """Change an account's internal flags and name.
+
+    Any administrator, for any account: they change nothing about the account, so the hierarchy that
+    protects owners and other administrators does not apply.
+    """
+    with db.transaction():
+        actor, target = _current_accounts(actor, target, manageable=False)
+        changes = flags.store.change(target["id"], form)
+    if changes.made:
+        flags.created(changes.made)
+    if changes.added or changes.removed:
+        _audit("user.flags_changed", actor, target, **{
+            key: ", ".join(names) for key, names in (("added", changes.added), ("removed", changes.removed)) if names})
+    if changes.renamed:
+        _audit("user.internal_name_changed", actor, target)
 
 
 def toggle_superuser(actor: dict[str, Any], target: dict[str, Any]) -> bool:

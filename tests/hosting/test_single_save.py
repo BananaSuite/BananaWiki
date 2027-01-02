@@ -27,21 +27,24 @@ def site(web, make_account, make_wiki, make_app, login, query):
     app = make_app(admin)
     login(web, admin)
     web.post("/admin/banners/create", data=BANNER)
+    web.post("/admin/flags/create", data={"name": "Staff", "color": "info"})
     web.post(f"/instances/{wiki['id']}/collaborators/add",
              data={"username": helper["username"], "role": "custom", "permissions": ["view"]})
     assert query("SELECT COUNT(*) AS n FROM instance_collaborators", one=True)["n"] == 1
     banner_id = query("SELECT id FROM hosting_banners", one=True)["id"]
-    return SimpleNamespace(admin=admin, owner=owner, helper=helper, wiki=wiki, app=app, banner_id=banner_id)
+    flag_id = query("SELECT id FROM hosting_flags", one=True)["id"]
+    return SimpleNamespace(admin=admin, owner=owner, helper=helper, wiki=wiki, app=app, banner_id=banner_id,
+                           flag_id=flag_id)
 
 
 def _settings_pages(s) -> list[str]:
     return ["/admin/settings", "/account", f"/account/developer-apps/{s.app['id']}", f"/admin/accounts/{s.owner['id']}",
             f"/admin/instances/{s.wiki['id']}", f"/instances/{s.wiki['id']}", f"/admin/banners/{s.banner_id}",
-            f"/instances/{s.wiki['id']}/collaborators"]
+            f"/admin/flags/{s.flag_id}", f"/instances/{s.wiki['id']}/collaborators"]
 
 
 def _other_pages(s) -> list[str]:
-    return ["/dashboard", "/admin", "/admin/accounts", "/admin/wikis", "/admin/banners", "/admin/moderation",
+    return ["/dashboard", "/admin", "/admin/accounts", "/admin/wikis", "/admin/banners", "/admin/flags", "/admin/moderation",
             "/admin/merge-requests", "/account/mfa", "/account/developer-apps", f"/instances/{s.wiki['id']}/domain",
             f"/instances/{s.wiki['id']}/analytics", f"/admin/accounts/{s.admin['id']}",
             f"/admin/instances/{s.wiki['id']}/account-links"]

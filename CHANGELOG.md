@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Internal flags and names on accounts
+
+* **Administrators can put one or more internal flags on an account** ("Internal", "Friends", "To check"…) and write down **who the person is** ("Luca, from the school"), for example to recognise the people they know where anyone can sign up. The name works with or without flags. Only administrators see them, and they change nothing an account can do.
+* **On a wiki:** **Admin → Internal flags** lists the flags (name, description, colour) and **Admin → Users → an account** sets them or adds a new one, and the internal name. The user list shows both, finds people by their internal name and filters by flag, or by accounts with neither; administrators also see them on the member's profile.
+* **On the hosting portal:** the same for hosting accounts, under **Admin → Accounts**. The portal's flags and each wiki's are separate and never copied.
+* The account is never told: its profile, its data export, the APIs and the apps do not mention any of it, and the logs say that a name changed, never the name. Merging two accounts joins their flags. See [Internal flags](docs/features.md#internal-flags).
+* Wiki schema 33, portal schema 24.
+
+### Deleting one's own hosting account
+
+* **The page now says what happens to the accounts in wikis and apps.** It lists them and says that they stay, which it did not mention before.
+* **Optional: delete them too**, all of them or one by one. Nothing changes for whoever does not choose it. A wiki that does not let suspended members delete their account keeps a suspended one. See [Deleting an account](docs/hosting.md#deleting-an-account).
+
 ## 1.9.9-rev2 — 2027-01-01
 
 ### Connected accounts, managed from the portal

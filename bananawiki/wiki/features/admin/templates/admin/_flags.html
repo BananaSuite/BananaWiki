@@ -1,0 +1,18 @@
+{#- Internal flags (admin/flags.py), on administration pages only:
+    {% from "admin/_flags.html" import flag_badges, flag_fields with context %} -#}
+{% import "macros/forms.html" as forms with context %}
+
+{% macro flag_badges(flags) -%}
+{% for flag in flags %}<span class="badge{% if flag.color != 'neutral' %} badge--{{ flag.color }}{% endif %}"{% if flag.description %} title="{{ flag.description }}"{% endif %}>{{ flag.name }}</span>{% if not loop.last %} {% endif %}{% endfor %}
+{%- endmacro %}
+
+{% macro flag_fields(values, colors) -%}
+{{ forms.field('name', t('common.name'), values.name, required=true, attrs={'maxlength': 40}) }}
+{{ forms.field('description', t('common.description'), values.description, hint=t('admin.flags.description_hint'), attrs={'maxlength': 200}) }}
+<div class="field">
+  <label for="f-color">{{ t('admin.flags.color') }}</label>
+  <select id="f-color" name="color">
+    {% for color in colors %}<option value="{{ color }}"{% if values.color == color %} selected{% endif %}>{{ t('admin.flags.color.' ~ color) }}</option>{% endfor %}
+  </select>
+</div>
+{%- endmacro %}

@@ -546,7 +546,8 @@ def signout_events():
     (a portal restored from an older backup) starts again from 0. Each event
     asks the wiki or app to end the sessions of its account linked to
     ``account_id`` that started at or before ``at``. Apps get an empty
-    ``wiki_user_id``: they keep their own link to the portal account.
+    ``wiki_user_id``: they keep their own link to the portal account. ``by_holder`` marks a
+    ``deleted_everywhere`` that the account's holder chose, not an administrator.
     """
     client, refusal = _any_client(request.args.to_dict(), 401, "invalid_client")
     if client is None:
@@ -557,7 +558,8 @@ def signout_events():
     rows, latest = (signouts.pending_for_app if _is_app(client) else signouts.pending)(client["id"], after)
     response = jsonify({"events": [{"id": row["id"], "account_id": row["account_id"],
                                     "wiki_user_id": row["wiki_user_id"], "reason": row["reason"],
-                                    "at": row["created_at"]} for row in rows],
+                                    "at": row["created_at"],
+                                    **({"by_holder": True} if row["by_holder"] else {})} for row in rows],
                         "latest": latest, "more": len(rows) >= signouts.PAGE_SIZE})
     response.headers["Cache-Control"] = "no-store"
     return response

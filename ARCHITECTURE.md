@@ -20,6 +20,7 @@ bananawiki/
     i18n.py        JSON translation catalogues
     mail.py        outgoing email: SMTP (STARTTLS/SSL), Brevo, Resend, test outbox
     attention.py   when to email someone about waiting requests (modes, throttling state)
+    flags.py       internal flags and names of accounts, which only administrators see (each application its own)
   wiki/            the wiki application
     app.py         create_app(): configuration, storage, features, request pipeline
     config.py      Config dataclass read from BW_* variables

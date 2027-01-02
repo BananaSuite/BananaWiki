@@ -8,7 +8,7 @@ Unter **Verwaltung → Website-Einstellungen** legst du den Namen der Website, d
 
 ## Konten und Zugriff
 
-Unter **Verwaltung → Benutzer** kannst du Konten erstellen, Passwörter zurücksetzen, Rollen ändern, Konten sperren, eigene Rollen zuweisen und Berechtigungen für einzelne Konten festlegen. Mit Einladungscodes schränkst du ein, wer sich registrieren darf. Eigentümer und Superuser können die Bestätigung in zwei Schritten für Administratoren verlangen und sie für ein Konto zurücksetzen, das seine Authenticator-App und seine Wiederherstellungscodes verloren hat.
+Unter **Verwaltung → Benutzer** kannst du Konten erstellen, Passwörter zurücksetzen, Rollen ändern, Konten sperren, eigene Rollen zuweisen und Berechtigungen für einzelne Konten festlegen. Interne Kennzeichen sehen nur Administratoren; damit erkennst du zum Beispiel Personen wieder, die du kennst. Mit Einladungscodes schränkst du ein, wer sich registrieren darf. Eigentümer und Superuser können die Bestätigung in zwei Schritten für Administratoren verlangen und sie für ein Konto zurücksetzen, das seine Authenticator-App und seine Wiederherstellungscodes verloren hat.
 
 ## Dokumentation
 

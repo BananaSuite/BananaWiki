@@ -19,7 +19,7 @@ from flask import current_app
 from ..core import passwords
 from ..core.crypto import sha256_hex
 from ..core.timeutil import is_past, now_sql, parse, recent, sql_in, utcnow
-from . import api_tokens, attention, events, invites, settings, signouts
+from . import api_tokens, attention, events, flags, invites, settings, signouts
 from .db import db
 from .errors import ServiceError
 
@@ -800,7 +800,8 @@ def linked_accounts(account_id: str) -> dict[str, list[str]]:
     return {"wikis": [str(w) for w in wikis], "apps": [str(a) for a in apps]}
 
 
-def delete(account_id: str, *, linked: str = "keep", choices: dict[str, str] | None = None) -> None:
+def delete(account_id: str, *, linked: str = "keep", choices: dict[str, str] | None = None,
+           by_holder: bool = False) -> None:
     """Erase an account's personal data and credentials, keeping a tombstone row.
 
     The tombstone keeps retained (terminated) wikis attributable until their
@@ -809,9 +810,10 @@ def delete(account_id: str, *, linked: str = "keep", choices: dict[str, str] | N
     caller checks :func:`check_deletable`, then terminates or transfers the
     account's wikis first. *linked* (:data:`LINKED_CHOICES`) says whether the
     wikis and apps keep the accounts linked to it, unlinked, or delete them;
-    *choices* the same for single ones (``{"wiki:<id>" or "app:<id>": choice}``).
+    *choices* the same for single ones (``{"wiki:<id>" or "app:<id>": choice}``). *by_holder*: the holder
+    deletes the account, not an administrator (:data:`.signouts.HOLDER_DELETED`).
     """
-    reasons = {"keep": "deleted", "delete": "deleted_everywhere"}
+    reasons = {"keep": "deleted", "delete": signouts.HOLDER_DELETED if by_holder else "deleted_everywhere"}
     for choice in (linked, *(choices or {}).values()):
         if choice not in reasons:
             raise ValueError(f"Unknown choice for linked accounts: {choice}")
@@ -829,6 +831,7 @@ def delete(account_id: str, *, linked: str = "keep", choices: dict[str, str] | N
 
             oauth_apps.forget_account(account_id)
             db.execute("DELETE FROM instance_collaborators WHERE account_id = ?", (account_id,))
+            flags.store.clear(account_id)
             db.update("accounts", {
                 "username": tombstone_name(account_id), "email": "", "password": "!", "suspended": 1,
                 "suspend_reason": "", "approval_status": "denied", "decision_reason": "", "pending_deletion": 0,
@@ -918,7 +921,7 @@ _PRIVATE = ("password", "email_verification_token_hash", "password_reset_token_h
 
 
 def export_data(account: dict[str, Any]) -> dict[str, Any]:
-    """What the account may download about itself (no credentials or secrets)."""
+    """What the account may download about itself (no credentials or secrets, and not its internal flags and name)."""
     instances = db.all(
         "SELECT id, subdomain, domain_mode, status, created_at, expires_at, declared_use_case "
         "FROM instances WHERE account_id = ? AND status != 'terminated'", (account["id"],),

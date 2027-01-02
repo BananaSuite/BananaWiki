@@ -29,6 +29,7 @@ from flask import (
 from markupsafe import Markup
 
 from ...core import downloads, eggs
+from ...core import flags as core_flags
 from ...core.timeutil import now_sql, sql_in
 from ...core.web import one_line
 from .. import (
@@ -43,6 +44,7 @@ from .. import (
     easter,
     events,
     features,
+    flags,
     instances,
     invites,
     merges,
@@ -141,10 +143,17 @@ def dashboard():
 @bp.get("/admin/accounts")
 @auth.admin_required
 def account_list():
-    """Every account, with bulk deletion, account creation and the invite codes."""
+    """Every account, or those with an internal flag or with neither flag nor internal name (``flag``), with bulk
+    deletion, account creation and the invite codes."""
+    shown, wanted = flags.store.add_to(accounts.all_accounts()), core_flags.choice(request.args.get("flag"))
+    if wanted == core_flags.UNKNOWN:
+        shown = [row for row in shown if not (row["flags"] or row["internal_name"])]
+    elif wanted:
+        shown = [row for row in shown if any(flag["id"] == wanted for flag in row["flags"])]
     return render_template(
-        "hosting/admin/accounts.html", accounts=accounts.all_accounts(), signup_mode=settings.signup_mode(),
+        "hosting/admin/accounts.html", accounts=shown, signup_mode=settings.signup_mode(),
         signup_approval=settings.approval_required(), invites=invites.list_all(),
+        flags=flags.store.all(), flag_filter=wanted, flags_in_use=flags.store.in_use(),
     )
 
 
@@ -218,6 +227,8 @@ def account_page(account_id: str):
                            deletion_at=sql_in(seconds=remaining) if remaining is not None else None,
                            domain_policy=settings.custom_domains_policy(), domains_configured=domains.configured(),
                            email_removable=accounts.email_removable(),
+                           flags=flags.store.all(), target_flags=flags.store.of(account_id),
+                           internal_name=flags.store.name_of(account_id),
                            can_act=not auth.impersonating() and acting.may_act_as(account(), target),
                            act_minutes=acting.minutes(), act_app_signin=acting.app_signin_enabled(),
                            connections=connected.connections(account_id), choices=_planned(target),

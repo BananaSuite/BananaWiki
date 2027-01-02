@@ -1,5 +1,6 @@
 {% extends "hosting/base.html" %}
 {% import "hosting/_macros.html" as ui with context %}
+{% from "hosting/admin/_flags.html" import flag_badges with context %}
 {% block title %}{{ target.username }}{% endblock %}
 {% block content %}
 {#- "Edit account" has the page's one Save, in the header; the other panels are actions with their own names. -#}
@@ -9,6 +10,7 @@
   <dt>ID</dt><dd class="mono">{{ target.id }}</dd>
   <dt>{{ t('hosting.field.email') }}</dt><dd>{% if target.email_flagged_invalid and target.email_flagged_previous %}<s>{{ target.email_flagged_previous }}</s>{% else %}{{ target.email or '—' }}{% endif %}{% if target.email_verified_at and not target.email_flagged_invalid %} <span class="badge badge--success">{{ t('hosting.admin.email_verified_badge') }}</span>{% endif %}{% if target.email_flagged_invalid %} <span class="badge badge--warning">{{ t('hosting.admin.email_flagged_badge') }}</span>{% endif %}</dd>
   {% if target.email_flagged_invalid and target.email_flag_reason %}<dt>{{ t('hosting.admin.flag_reason') }}</dt><dd>{{ target.email_flag_reason }}</dd>{% endif %}
+  {% if target_flags or internal_name %}<dt>{{ t('hosting.flags.info') }}</dt><dd>{{ flag_badges(target_flags) }} {{ internal_name }}</dd>{% endif %}
   <dt>{{ t('hosting.instance.created') }}</dt><dd>{{ target.created_at|datetime }}</dd>
   <dt>{{ t('hosting.admin.approval') }}</dt><dd>{{ t('hosting.approval.' ~ target.approval_status) }}{% if target.decision_reason %} — {{ target.decision_reason }}{% endif %}</dd>
   <dt>{{ t('hosting.mfa.title') }}</dt><dd>{{ t('hosting.admin.on') if target.totp_enabled else t('hosting.admin.off') }}</dd>
@@ -19,6 +21,14 @@
   {% if target.signup_use_case %}<dt>{{ t('hosting.signup.use_case') }}</dt><dd>{{ target.signup_use_case }}</dd>{% endif %}
 </dl></section>
 {% if not target.deleted_at %}
+<section class="card" id="internal-flags"><h2>{{ t('hosting.flags.info') }}</h2>
+<form method="post" action="{{ url_for('admin.account_flags', account_id=target.id) }}" class="form">{{ ui.csrf() }}
+  {% if flags %}{% for flag in flags %}<input type="hidden" name="shown_flags" value="{{ flag.id }}">{% endfor %}
+  <div class="check-grid" role="group" aria-label="{{ t('hosting.flags.title') }}">{% for flag in flags %}{{ ui.check('flags', flag_badges([flag]), flag.id in target_flags|map(attribute='id'), hint=flag.description, value=flag.id) }}{% endfor %}</div>{% endif %}
+  {{ ui.field('new_flag', t('hosting.flags.add_new'), attrs={'maxlength': 40}) }}
+  {{ ui.field('internal_name', t('hosting.flags.account_name'), internal_name, hint=t('hosting.flags.account_name_hint'), attrs={'maxlength': 100, 'autocomplete': 'off'}) }}
+  <p class="hint">{{ t('hosting.flags.only_admins') }}</p>
+  <div class="btn-row"><button class="btn" type="submit">{{ t('hosting.flags.set') }}</button>{% if flags %}<a class="btn" href="{{ url_for('admin.flags_page') }}">{{ t('hosting.flags.manage') }}</a>{% endif %}</div></form></section>
 <section class="card" id="connected"><h2>{{ t('hosting.connected.title') }}</h2>
 <div data-connected data-url="{{ url_for('admin.connected_refresh', account_id=target.id) }}" aria-live="polite">{% include "hosting/admin/_connected.html" %}</div></section>
 <section class="card"><h2>{{ t('hosting.admin.actions') }}</h2><div class="btn-row">

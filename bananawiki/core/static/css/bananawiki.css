@@ -714,6 +714,7 @@ label.btn:has(+ input.visually-hidden:focus-visible) { outline: 2px solid var(--
 .badge--danger { background: var(--danger-bg); color: var(--danger); box-shadow: none; }
 .badge--warning { background: var(--warning-bg); color: var(--warning); box-shadow: none; }
 .badge--success { background: var(--success-bg); color: var(--success); box-shadow: none; }
+.badge--info { background: var(--info-bg); color: var(--info); box-shadow: none; }
 .count-pill { min-width: 1.125rem; height: 1.125rem; padding: 0 .25rem; border-radius: var(--radius-sm); background: var(--danger-strong);
   color: #fff; font: 600 var(--font-size-xs)/1 var(--font-mono); font-variant-numeric: tabular-nums;
   display: inline-flex; align-items: center; justify-content: center; }

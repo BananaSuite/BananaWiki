@@ -50,6 +50,11 @@ Apri **Amministrazione** dal menu dell'account.
   pagine, bacheche e canvas e lavorano sui propri; gli editor modificano anche
   quelli di tutti), e i ruoli personalizzati per i gruppi che hanno bisogno di
   altro.
+* **Contrassegni interni**: etichette sugli account che vedono solo gli
+  amministratori, per esempio per riconoscere le persone che conosci quando
+  chiunque può registrarsi. Si impostano nella pagina di un account, in
+  **Utenti**, dove puoi anche scrivere chi è la persona (**Nome interno**). Non
+  cambiano ciò che l'account può fare.
 * **Eliminazione in blocco**, **Markdown in blocco**, **Registro di
   controllo**, **Server** e le pagine delle singole funzioni (annunci, chat,
   lettura ad alta voce…).

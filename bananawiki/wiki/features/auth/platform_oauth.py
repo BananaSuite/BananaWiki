@@ -38,7 +38,9 @@ Configured by ``BW_PLATFORM_OAUTH_*`` (see ``config.platform_oauth``). The rules
   (``deleted_everywhere``), the wiki account is deleted as well, as an
   administrator here would delete it: what it wrote stays, credited to a
   deleted account. The last administrator, the last owner and a protected
-  account are kept, unlinked.
+  account are kept, unlinked. So is a suspended one when the person deleted
+  the portal account themselves (``by_holder``), unless this wiki lets
+  suspended members delete their account.
 * Platform sign-in confirms a local link with the portal before trusting it
   (:func:`confirm_link`): the portal drops its links at once, the wiki only
   when the sign-out job runs.
@@ -84,7 +86,7 @@ from flask import current_app, g, session, url_for
 
 from ....core import crypto, http
 from ....core.timeutil import now_sql, parse, sql_in, to_sql
-from ... import accounts
+from ... import accounts, auth, settings
 from ...db import db
 from ...registry import emit
 
@@ -314,8 +316,6 @@ def fetch_profile(token: str) -> tuple[str, str]:
 def acting_refusal(identity: Identity) -> str | None:
     """Why a hosting administrator acting as a portal account may not sign in here (a translation key), or
     None (also when nobody acts)."""
-    from ... import settings
-
     if identity.act is None:
         return None
     if not settings.get("platform_allow_acting"):
@@ -592,7 +592,7 @@ def _signed_out_user(account_id: str, wiki_user_id: str) -> str | None:
     return None
 
 
-def _valid_event(event: Any, cursor: int) -> tuple[int, str, str, str, str] | None:
+def _valid_event(event: Any, cursor: int) -> tuple[int, str, str, str, str, bool] | None:
     if not isinstance(event, dict):
         return None
     event_id, account_id = event.get("id"), event.get("account_id")
@@ -603,18 +603,23 @@ def _valid_event(event: Any, cursor: int) -> tuple[int, str, str, str, str] | No
             or len(wiki_user_id) > 128 or at is None):
         return None
     # Never later than now: a sign-out cannot reach sessions that start after it is applied.
-    return event_id, account_id, wiki_user_id, min(to_sql(at), now_sql()), reason if isinstance(reason, str) else ""
+    return (event_id, account_id, wiki_user_id, min(to_sql(at), now_sql()), reason if isinstance(reason, str) else "",
+            event.get("by_holder") is True)
 
 
-def _delete_linked_user(user_id: str) -> dict[str, Any] | None:
+def _delete_linked_user(user_id: str, *, by_holder: bool) -> dict[str, Any] | None:
     """Delete the wiki account a deleted portal account was linked to; returns it, or None when it stays.
 
     Inside the job's transaction (a savepoint: a refusal changes nothing); the caller announces
     ``user.deleted`` once that has committed. The last owner or administrator and a protected account
-    stay, unlinked: an administrator here decides about them.
+    stay, unlinked: an administrator here decides about them. So does a suspended one *by_holder*, when
+    this wiki does not let suspended members delete their account: the portal is no way around that.
     """
     user = accounts.by_id(user_id)
     if user is None:
+        return None
+    if by_holder and auth.account_block(user) == "suspended" and not settings.get("suspended_account_deletion_enabled"):
+        log.info("Suspended wiki account %s kept, unlinked, after its holder deleted the portal account", user_id)
         return None
     try:
         accounts.delete(user, deleted_by=None, protect_last_admin=True, protect_superuser=True, emit_event=False)
@@ -671,7 +676,7 @@ def apply_signouts() -> int:
             return ended
         deleted: list[dict[str, Any]] = []
         with db.transaction():
-            for event_id, account_id, wiki_user_id, at, reason in sorted(events):  # type: ignore[type-var]
+            for event_id, account_id, wiki_user_id, at, reason, by_holder in sorted(events):  # type: ignore[type-var]
                 user_id = _signed_out_user(account_id, wiki_user_id)
                 if user_id is not None:
                     ended += end_sessions(user_id, at)
@@ -683,7 +688,8 @@ def apply_signouts() -> int:
                     log.info("Platform link of portal account %s dropped (%s)", account_id, reason)
                     # Only an account this wiki links (and linked before the event) is ever deleted: never
                     # one named by the portal alone, nor one linked again after a restored portal's replay.
-                    gone = _delete_linked_user(dropped) if reason in DELETING_REASONS else None
+                    gone = (_delete_linked_user(dropped, by_holder=by_holder) if reason in DELETING_REASONS
+                            else None)
                     if gone is not None:
                         deleted.append(gone)
                     else:

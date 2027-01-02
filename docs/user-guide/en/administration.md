@@ -46,6 +46,10 @@ the page tree.
 * **Roles**: what everyone with the role User or Editor may do (members
   create pages, boards and canvases and work on their own; editors also edit
   everyone's), and custom roles for groups that need something else.
+* **Internal flags**: labels for accounts that only administrators see, for
+  example to recognise the people you know when anyone can sign up. Set them on
+  an account's page under **Users**, where you can also write down who the
+  person is (**Internal name**). They change nothing the account can do.
 * **Bulk delete**, **Bulk Markdown**, **Audit log**, **Server** and the pages
   of individual features (announcements, chats, read aloud …).
 

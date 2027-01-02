@@ -8,7 +8,7 @@ In **Amministrazione → Impostazioni del sito** imposti nome del sito, fuso ora
 
 ## Utenti e accessi
 
-Usa **Amministrazione → Utenti** per creare account, reimpostare password, cambiare ruoli, sospendere utenti, assegnare ruoli personalizzati e impostare permessi per singolo utente. I codici d'invito limitano chi può iscriversi. Proprietari e superutenti possono richiedere la verifica in due passaggi agli amministratori e azzerarla per un account che ha perso l'app di autenticazione e i codici di recupero.
+Usa **Amministrazione → Utenti** per creare account, reimpostare password, cambiare ruoli, sospendere utenti, assegnare ruoli personalizzati e impostare permessi per singolo utente. I contrassegni interni sono etichette che vedono solo gli amministratori, per esempio per riconoscere le persone che conosci tra gli account. I codici d'invito limitano chi può iscriversi. Proprietari e superutenti possono richiedere la verifica in due passaggi agli amministratori e azzerarla per un account che ha perso l'app di autenticazione e i codici di recupero.
 
 ## Documentazione
 
