@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.9-rev3 — 2027-01-02
 
 ### Internal flags and names on accounts
 
